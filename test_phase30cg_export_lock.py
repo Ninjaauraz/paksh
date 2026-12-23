@@ -7,6 +7,7 @@ root (cleaned up on exit, never touches the real _site/_site.old/paksh.db).
 Run:  py test_phase30cg_export_lock.py
 """
 import shutil
+import sys
 import time
 from pathlib import Path
 from unittest import mock
@@ -14,7 +15,7 @@ from unittest import mock
 import export_static as es
 
 FAILURES = []
-FIXTURE_ROOT = Path("C:/paksh_project/paksh/_phase30cg_test_fixture")
+FIXTURE_ROOT = Path(__file__).resolve().parent / "_phase30cg_test_fixture"
 
 
 def check(label, cond):
@@ -79,7 +80,10 @@ def always_fail_rename(self, target):
 
 
 raised = False
-with mock.patch.object(Path, "rename", always_fail_rename):
+# 2026-12-24: a refused folder rename now falls back to _publish_in_place(). Here that fallback is made
+# to fail too, so these checks still cover the "nothing worked" outcome; section 8 covers the fallback.
+with mock.patch.object(Path, "rename", always_fail_rename), \
+     mock.patch.object(es, "_publish_in_place", side_effect=PermissionError("simulated: fallback refused too")):
     t0 = time.monotonic()
     try:
         es._publish_build(building, final)
@@ -164,6 +168,60 @@ check("14: a double failure (swap-in fails, restore-back also fails) still raise
       "than silently reporting success", double_raised)
 check("15: neither side was fabricated or corrupted by the double failure - build_dir "
       "still holds the pending build", (building / "index.html").read_text() == "double_failure_build")
+
+print("\n=== 8: a REAL handle on _site (a process whose working folder is inside it) ===")
+import os
+import subprocess
+final, building = fresh_fixture()
+make_build(building, tag="before_lock")
+es._publish_build(building, final)
+make_build(building, n_files=40, tag="locked_publish")
+(final / "stale.html").write_text("remove me", encoding="utf-8")
+(final / "gone").mkdir(exist_ok=True)
+(final / "gone" / "x.json").write_text("{}", encoding="utf-8")
+holder = subprocess.Popen([sys.executable, "-c", "import time; print('up', flush=True); time.sleep(60)"],
+                          cwd=str(final), stdout=subprocess.PIPE)
+holder.stdout.readline()
+try:
+    if os.name == "nt":
+        refused = False
+        try:
+            final.rename(old_dir)
+            old_dir.rename(final)
+        except OSError:
+            refused = True
+        check("16: precondition - Windows really refuses to rename the held folder", refused)
+    es._publish_build(building, final)
+finally:
+    holder.kill()
+    holder.wait()
+check("17: the new build is live despite the held folder", (final / "index.html").read_text() == "locked_publish")
+check("18: files and folders absent from the new build are gone", not (final / "stale.html").exists() and not (final / "gone").exists())
+check("19: no scratch folders are left behind", not building.exists() and not old_dir.exists())
+
+print("\n=== 9: file-by-file publish failing half-way restores the previous site exactly ===")
+make_build(building, n_files=40, tag="half_way")
+(final / "stale.html").write_text("keep on failure", encoding="utf-8")
+snap = lambda d: {str(p.relative_to(d)): p.read_text() for p in d.rglob("*") if p.is_file()}
+before_final, before_build = snap(final), snap(building)
+real_replace = os.replace
+
+
+def fail_on_index(src, dst):
+    if Path(src).name == "index.html" and Path(src).parent == building:
+        raise PermissionError("[WinError 32] simulated: index.html in use")
+    return real_replace(src, dst)
+
+
+raised = False
+with mock.patch.object(es.os, "replace", fail_on_index), mock.patch.object(es.time, "sleep", lambda s: None):
+    try:
+        es._publish_in_place(building, final)
+    except PermissionError:
+        raised = True
+check("20: the failure is raised, not hidden", raised)
+check("21: the previous site is restored byte for byte", snap(final) == before_final)
+check("22: the unpublished build is complete again and can be retried", snap(building) == before_build)
 
 shutil.rmtree(FIXTURE_ROOT, ignore_errors=True)
 

@@ -1039,6 +1039,82 @@ def _check_export_plausible(new_count: int, final_dir: Path):
             f"deliberate mass cleanup), rerun with PAKSH_ALLOW_EXPORT_COLLAPSE=1.")
 
 
+def _publish_in_place(build_dir: Path, final_dir: Path):
+    """Fallback publish for when Windows will not let the `_site` FOLDER be renamed.
+
+    A folder cannot be renamed while any program has it open - a terminal that has cd'd into it,
+    a local preview server, an Explorer window, a backup or antivirus scan. The FILES inside it can
+    still be replaced. In November 2026 five live cycles in a row failed and left a complete, unpublished
+    build sitting in `_site.building`, which is what a refused folder swap leaves behind.
+
+    Every step is journalled: each replaced or removed file is first moved to `_site.old`, so if
+    anything fails part-way, all moves are undone in reverse order and the error is raised. The
+    outcome is therefore still all-or-nothing: the new build is live, or the previous one is.
+    `index.html` and `vercel.json` go last, so the entry points never refer to files not there yet."""
+    old_dir = final_dir.parent / (final_dir.name + ".old")
+    _rmtree_safe(old_dir)
+    old_dir.mkdir(parents=True)
+    journal = []                                   # (moved_from, moved_to), in order
+
+    def move(src, dst):
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        last = None
+        for i in range(6):
+            try:
+                os.replace(src, dst)
+                journal.append((src, dst))
+                return
+            except OSError as e:
+                last = e
+                time.sleep(0.2 * (i + 1))
+        raise last
+
+    def files(d):
+        return {str(p.relative_to(d)): p for p in d.rglob("*") if p.is_file()}
+
+    try:
+        new, cur = files(build_dir), files(final_dir)
+        last_ones = ("vercel.json", "index.html")
+        order = sorted((r for r in new if r not in last_ones)) + [r for r in last_ones if r in new]
+        for rel in order:
+            if rel in cur:
+                move(cur[rel], old_dir / rel)
+            move(new[rel], final_dir / rel)
+        for rel in cur:
+            if rel not in new:
+                move(cur[rel], old_dir / rel)
+    except BaseException:
+        stuck = []
+        for src, dst in reversed(journal):
+            try:
+                src.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(dst, src)
+            except OSError as e:
+                stuck.append("%s (%s)" % (src, e))
+        if stuck:
+            print("  ! ROLLBACK INCOMPLETE - %d file(s) could not be put back, first: %s\n"
+                  "    Previous copies are in %s. Do NOT publish; see docs/RECOVERY.md."
+                  % (len(stuck), stuck[0], old_dir))
+        else:
+            _rmtree_quiet(old_dir)
+        raise
+    # drop folders the new build no longer has (deepest first; non-empty or busy ones are skipped)
+    for d in sorted((p for p in final_dir.rglob("*") if p.is_dir()), key=lambda p: -len(p.parts)):
+        try:
+            d.rmdir()
+        except OSError:
+            pass
+    _rmtree_quiet(build_dir)
+    _rmtree_quiet(old_dir)
+
+
+def _rmtree_quiet(path: Path):
+    try:
+        _rmtree_safe(path)
+    except OSError:
+        pass
+
+
 def _publish_build(build_dir: Path, final_dir: Path):
     """Swap a finished build into place. Windows can't atomically replace a directory in
     one call the way POSIX rename can (os.replace refuses when the destination is a
@@ -1063,7 +1139,12 @@ def _publish_build(build_dir: Path, final_dir: Path):
     _rmtree_safe(old_dir)                      # leftover from a previous interrupted swap
     moved_old_away = False
     if final_dir.exists():
-        _rename_safe(final_dir, old_dir)
+        try:
+            _rename_safe(final_dir, old_dir)
+        except OSError as e:
+            print("  ! _site is held open by another program (%s) - publishing file by file instead." % e)
+            _publish_in_place(build_dir, final_dir)
+            return
         moved_old_away = True
     try:
         # Phase 30C-G: THIS rename follows immediately after writing thousands of fresh
@@ -1078,13 +1159,16 @@ def _publish_build(build_dir: Path, final_dir: Path):
         # previous build and doesn't need this) gives that lock time to clear
         # naturally.
         _rename_safe(build_dir, final_dir, attempts=20, delay=1.0)
-    except OSError:
+    except OSError as e:
         if moved_old_away:
             # Restore the previous, known-good site rather than leaving `_site` missing.
             # If THIS rename also fails, that new exception propagates instead (chained
             # via __context__) - a double failure needs a human either way, but we still
             # try, since "still trying" costs nothing here.
             _rename_safe(old_dir, final_dir, attempts=20, delay=1.0)
+            print("  ! the finished build folder could not be renamed (%s) - publishing file by file instead." % e)
+            _publish_in_place(build_dir, final_dir)
+            return
         raise
     # Best-effort only past this point: the swap itself already succeeded (the new
     # _site is live), so a failure to clean up the now-unneeded old copy must never be

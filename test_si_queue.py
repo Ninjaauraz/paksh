@@ -205,7 +205,8 @@ finally:
 
 print("\nTEST 10: the pipeline hook")
 c = fresh("hook")
-add_event(c, 50)
+# run_cycle() uses the real clock (30-day scan), so this story must be recent in real time
+add_event(c, 50, updated=ISO(datetime.utcnow() - timedelta(hours=1)))
 c.close()
 out = q.run_cycle(limit=10, budget_s=30)
 check("10a: run_cycle scans, processes and reports (evidence off by default)", out["scan"]["queued"] == 1 and out["process"]["processed"] == 1 and out["process"]["evidence"] is False)

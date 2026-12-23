@@ -83,11 +83,20 @@ def _fake_get_connection():
     raise RuntimeError("no DB in this test - forces the deterministic fallback path")
 
 
+# build_storylines() only looks back 45 days from today, so fixed September dates expire. Shift every fixture
+# date so that 2026-09-22 always means "yesterday"; the gaps between events are what the tests are about.
+_SHIFT = sl.datetime.utcnow() - sl.timedelta(days=1) - sl.datetime(2026, 9, 22)
+
+
+def _recent(iso):
+    return (sl.datetime.fromisoformat(iso) + _SHIFT).isoformat()
+
+
 def _events(rows):
     """rows: list of (id, title, topic, created_at, summary)."""
     return [{
         "id": i, "title": title, "title_hi": "", "topic": topic, "region": "India",
-        "created_at": created_at, "published_at": created_at,
+        "created_at": _recent(created_at), "published_at": _recent(created_at),
         "dominant": None, "blindspot": None, "lean_counts": {},
         "summary": summary, "summary_points": [],
     } for (i, title, topic, created_at, summary) in rows]

@@ -67,11 +67,12 @@ from __future__ import annotations
 
 import json
 import re
+import os
 import sys
 from dataclasses import dataclass, field
 from typing import Optional
 
-sys.path.insert(0, r"C:\paksh_project\paksh")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import analyze          # read-only reuse: _gemini_generate/_extract_json - never calls INTO this module
 import cluster          # read-only reuse: _STOP/_GENERIC_KW only (Gate AA2) - same pattern
                          # context_retrieval.py already uses; never calls INTO cluster.py

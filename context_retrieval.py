@@ -40,6 +40,7 @@ scripts and PHASE21D_REPORT.md-equivalent chat report, not this file).
 from __future__ import annotations
 
 import re
+import os
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -47,7 +48,7 @@ from typing import Optional
 
 import numpy as np
 
-sys.path.insert(0, r"C:\paksh_project\paksh")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cluster        # read-only reuse: _keywords/_STOP/_HI_STOP/_GENERIC_KW/_text_of/_emb_key
 import database        # read-only reuse: get_articles_for_events/embeddings_get
 
