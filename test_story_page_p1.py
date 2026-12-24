@@ -41,23 +41,13 @@ def check(label, cond):
 src = (ROOT / "static" / "app.jsx").read_text(encoding="utf-8")
 NODE = shutil.which("node")
 
-print("=== 1: thin-coverage signal ===")
-check("1a: UI.thinCoverage exists with both EN and HI",
-      re.search(r'thinCoverage:\{en:"[^"]+",\s*hi:"[^"]+"\}', src) is not None)
-check("1b: wording is coverage-DEPTH language ('Early coverage'), not a confidence claim",
-      'thinCoverage:{en:"Early coverage"' in src
-      and not any(bad in src[src.find("thinCoverage"):src.find("thinCoverage") + 80].lower()
-                   for bad in ("uncertain", "unreliable", "unverified", "doubtful", "questionable")))
-isthin = re.search(r"const isThinCoverage\s*=\s*total\s*<=\s*3\s*;", src)
-check("1c: gated on the EXISTING `total` outlet count (same number already shown in metaLine), "
-      "threshold <=3, no new field introduced", isthin is not None)
-check("1d: the note is rendered in the meta line via ui(\"thinCoverage\",lang), same visual "
-      "register as the existing AUTO tag, not a new component",
-      re.search(r'\{isThinCoverage && <> · \{ui\("thinCoverage",lang\)\}</>\}', src) is not None)
-check("1e: total_sources/story.sources itself is not modified anywhere near this change "
-      "(no reassignment of `total`)",
-      not re.search(r"total\s*=\s*(?!story\.sources)", src[src.find("const isThinCoverage"):src.find("const isThinCoverage") + 200]))
-
+print("=== 1: the summary comes first, with no extra labels or sign-in prompts ===")
+_story = src[src.index("function StoryPage("):src.index("function PageWrap(")]
+check("1a: no 'Early coverage' label", "Early coverage" not in src and "thinCoverage" not in src)
+check("1b: no sign-in prompt inside a story", "Sign in" not in _story and 'go("login")' not in _story)
+check("1d: Report an issue stands on its own, with no disclaimer line above it",
+      "Written by AI" not in _story and "Report an issue" in _story)
+check("1c: a member is still told their reading is recorded, privately", "visible only to you" in _story)
 print("\n=== 2: Blindspot explanation reuses the existing Coverage-Gaps copy verbatim ===")
 method_note = re.search(
     r'const methodNote = lang==="hi"\s*\?\s*"([^"]+)"\s*:\s*"([^"]+)"', src)
@@ -72,7 +62,7 @@ if method_note and blindspot_ui:
     check("2d: the reused HI text is BYTE-IDENTICAL to BlindspotPage's methodNote", hi_new == hi_orig)
 check("2e: the explanation is gated on the SAME story.blindspot flag that already gates the "
       "existing BlindspotBadge (renders nothing when absent)",
-      re.search(r'\{story\.blindspot && <p className=[^>]*>\{gapSentence\(story,story\.blindspot,lang\)\} \{ui\("blindspotNote",lang\)\}</p>\}', src) is not None)
+      re.search(r'\{story\.blindspot && <p className=[^>]*>\{ui\("blindspotNote",lang\)\}</p>\}', src) is not None)
 check("2f: the existing BlindspotBadge line itself is untouched",
       '{story.blindspot && <BlindspotBadge side={story.blindspot} t={t} lang={lang} />}' in src)
 check("2g: no new section/modal component was introduced for this (it's a <p>, not a component)",
@@ -149,7 +139,7 @@ if NODE:
         check("4a: Babel compiles app.jsx without error", r.returncode == 0)
         check("4b: the compiled output contains the new thin-coverage/blindspot/related logic",
               tmp_out.exists() and all(s in tmp_out.read_text(encoding="utf-8")
-                                        for s in ("isThinCoverage", "blindspotNote", "story.storyline")))
+                                        for s in ("blindspotNote", "story.storyline")))
     finally:
         shutil.rmtree(tmp_out.parent, ignore_errors=True)
 else:

@@ -16,7 +16,7 @@ L = lambda n: json.loads((preview_site.SITE / "data" / n).read_text(encoding="ut
 big = max(L("events.json")["events"], key=lambda e: e.get("source_count") or 0)["id"]
 line = L("storylines.json")["storylines"][0]["id"]
 PAGES = {"home": "/", "home-hi": "/?lang=hi", "home-hindi-media": "/?lang=hi&feed=hindi-media", "story": "/story/%s" % big, "story-hi": "/story/%s?lang=hi" % big,
-         "gaps": "/blindspot", "gaps-hi": "/blindspot?lang=hi", "search": "/search?q=the+hindu", "publication": "/source/the_hindu", "topic": "/topic/Politics",
+         "gaps": "/blindspot", "gaps-hi": "/blindspot?lang=hi", "search": "/search?q=the+hindu", "sources": "/sources", "topic": "/topic/Politics",
          "storyline": "/storyline/%s" % line, "contact": "/contact", "privacy": "/privacy", "login": "/login", "missing": "/no-such-page"}
 SIZES = {"phone": (390, 844), "tablet": (820, 1180), "desktop": (1440, 900)}
 bad = []

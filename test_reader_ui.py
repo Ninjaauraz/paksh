@@ -27,8 +27,7 @@ if not NODE:
     raise SystemExit("SKIPPED: node is not installed, nothing was checked")
 JS = ("const BIAS={left:{en:'Left',hi:'वाम'},center:{en:'Centre',hi:'केंद्र'},right:{en:'Right',hi:'दक्षिण'}};const lbl=(s,l)=>BIAS[s][l];"
       + cut("    const _ts=(iso)", "    const timeAgo=") + cut("    const absDate=", "    const domSide=")
-      + cut("    /* ---------------- counting, in words", "    /* ---------------- dialogs")
-      + cut("    const wrapText=", "    async function drawShareCard"))
+      + cut("    /* ---------------- counting, in words", "    /* ---------------- dialogs"))
 
 
 def js(expr):
@@ -58,16 +57,12 @@ story = {"counts": {"left": 1, "center": 1, "right": 0}, "coverage": {"left": {"
 n = js("storyNumbers(%s)" % json.dumps(story))
 check("reports, publications, rated and votes are four different numbers",
       (n["reports"], n["pubs"], n["rated"], n["votes"], n["intl"]) == (5, 4, 3, 2, 1), n)
-t = js("numbersText(storyNumbers(%s),'en')" % json.dumps(story))
-check("the sentence explains why votes are fewer than rated publications", "5 reports from 4 publications" in t and "2 votes" in t and "same owner" in t, t)
-check("the Hindi sentence carries the same numbers", all(x in js("numbersText(storyNumbers(%s),'hi')" % json.dumps(story)) for x in ("5", "4", "3", "2")))
 
 print("\n=== coverage gaps ===")
 g = lambda l, c, r: json.dumps({"counts": {"left": l, "center": c, "right": r}})
 check("zero / low / insufficient are told apart", js("[gapState(%s,'left'),gapState(%s,'left'),gapState(%s,'left')]" % (g(0, 5, 4), g(1, 5, 4), g(0, 1, 1))) == ["zero", "low", "insufficient"])
 s = js("gapSentence(%s,'left','en')" % g(0, 5, 4))
 check("the wording says 'detected', never 'missing' or 'ignored'", "detected" in s and not any(w in s.lower() for w in ("missing", "ignored", "yet")), s)
-check("monitoring: ok, incomplete and unavailable", js("[monitoring({rated_publications:100,rated_publications_active:80}).state,monitoring({rated_publications:100,rated_publications_active:40}).state,monitoring({}).state]") == ["ok", "incomplete", "unavailable"])
 cs = json.dumps([{"gapSide": "left", "story": {"id": i, "headline": h}} for i, h in enumerate((
     "Cyclone Akvan makes landfall near Puri coast", "Cyclone Akvan makes landfall near the Puri coast today", "Parliament passes the new broadcasting bill"))])
 folded = js("foldSimilar(%s).map(c=>[c.story.id,c.similar.map(x=>x.id)])" % cs)
@@ -86,16 +81,13 @@ big = "Array.from({length:16000},(_,i)=>({id:i,title:'Story number '+i+' about t
 ms = js("(()=>{const e=%s;const t=Date.now();rankSearch(e,'budget 159');return Date.now()-t;})()" % big)
 check("16,000 stories are searched in under 400 ms (took %s ms)" % ms, ms < 400)
 
-print("\n=== comparison card text ===")
-m = "(x=>x.length*10)"
-check("text wraps inside the width", js("wrapText(%s,'one two three four',90,3)" % m) == ["one two", "three", "four"])
-check("too long, or a single word wider than the card, asks for a smaller size", js("[wrapText(%s,'one two three four',90,2),wrapText(%s,'unbreakablelongword',90,3)]" % (m, m)) == [None, None])
-
 print("\n=== source rules ===")
 check("no reader information goes to Google for icons", "google.com/s2" not in SRC)
 check("no placeholder address ships", "paksh.example" not in SRC)
 check("data is always fetched from an absolute path", 'fetch("/data/"' in SRC and "Date.now());" not in cut("async function apiGet", "async function loadAll"))
-check("setup never opens by itself", "{onboard && setup && <Onboarding" in SRC)
+check("setup never opens by itself", "{setup && <Onboarding" in SRC and "useState(false);   // the welcome steps open only" in SRC)
+check("nothing the reader did not ask for is laid over the news", "fixed inset-x-0" not in cut("    function ConsentBanner(", "    function PakshApp("))
+check("a photo that is missing or fails leaves no empty box", "if(!src || err) return null;" in SRC)
 check("the ad question is asked only when an ad unit exists", 'needAds={adsConsent==="" && !!ADSENSE_CLIENT}' in SRC)
 print("FAILED: " + ", ".join(F) if F else "ALL ASSERTIONS PASSED")
 raise SystemExit(1 if F else 0)
