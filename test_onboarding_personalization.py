@@ -149,14 +149,13 @@ check("12c: the pending action is cleared the moment it's read, so a re-render/r
       "const pending=readPendingAction(); writePendingAction(null);" in src)
 
 print("\n=== 13: returning users are not repeatedly onboarded ===")
-check("13a: the local 'already onboarded' flag still gates the first-run modal",
-      'return !localStorage.getItem("paksh-onboarded");' in src)
-check("13b: a returning SIGNED-IN reader on a device with no local flag is also recognised, "
-      "via the account's own prefs.onboarded - the local flag alone is not the only source",
-      "if(p.onboarded){ try{ localStorage.setItem(\"paksh-onboarded\",\"1\"); }catch(e){} setOnboard(false); }" in src)
+check("13a: setup never opens by itself - only from the footer's Choose sections",
+      "const [setup,setSetup]=useState(false);" in src and "onSetup={()=>setSetup(true)}" in src and src.count("setSetup(true)") == 1)
+check("13b: a returning SIGNED-IN reader's account flag is still copied to this device",
+      "if(p.onboarded){ try{ localStorage.setItem(\"paksh-onboarded\",\"1\"); }catch(e){} }" in src)
 check("13c: finishOnboarding writes the SAME flag to the account when signed in, so it's "
       "visible on a future device too",
-      'const finishOnboarding=()=>{ try{ localStorage.setItem("paksh-onboarded","1"); }catch(e){} setOnboard(false); if(auth) savePrefsRemote({ onboarded:true }); };' in src)
+      'const finishOnboarding=()=>{ try{ localStorage.setItem("paksh-onboarded","1"); }catch(e){} setSetup(false); if(auth) savePrefsRemote({ onboarded:true }); };' in src)
 
 print("\n=== 14: malformed/unavailable local storage fails safe ===")
 check("14a: readInterests fails safe (already checked in 1b)", True)

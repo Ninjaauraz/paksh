@@ -1572,7 +1572,7 @@ def _export():
             sm_conn = None
             _warn_recovery_unavailable(f"database connection failed: {_e}")
         story_urls = []
-        _index_rows, _outlet_events = [], {}
+        _index_rows = []
         for e in events:
             full = full_by_id.get(e["id"])
             if full is None:
@@ -1590,8 +1590,6 @@ def _export():
                 full["notes"] = _notes
             _names = {n for b in ("left", "center", "right") for n in (((full.get("coverage") or {}).get(b) or {}).get("sources") or [])}
             _index_rows.append((e, _names))
-            for _n in _names:
-                _outlet_events.setdefault(_n, []).append(e)
             _annotate_source_urls(full.get("sources"), _load_recovered_urls(sm_conn, full.get("sources")))
             # attach the saga thread this story belongs to (if any), so the Story page can show
             # "how this developed" without another fetch. Small payload (<=25 short entries).
@@ -1632,22 +1630,7 @@ def _export():
                            {"topic": _name, "counts": _langs, "more": len(_trows) > len(_tfirst), "events": _tfirst})
                 write_json(OUT / "data" / "topics" / f"{pages.topic_file(_name)}-all.json", {"topic": _name, "counts": _langs, "events": _trows})
 
-        # One page per rated publication: what Paksh says about it, and where it appears.
         _by_id = {e["id"]: e for e in events}
-        for x in SOURCES:
-            _evs = _outlet_events.get(x["name"], [])
-            write_json(OUT / "data" / "outlets" / f"{x['id']}.json", {
-                "source": {k: x.get(k) for k in SRC_FIELDS}, "n_stories": len(_evs),
-                "events": [feed_row(e, story_map, _now) for e in _evs[:30]]})
-            _f = OUT / "source" / f"{x['id']}.html"
-            _f.parent.mkdir(parents=True, exist_ok=True)
-            _f.write_text(pages.set_body(_page_meta_html(
-                shell, title="%s: rating, owner and coverage | Paksh" % x["name"],
-                description="How Paksh rates %s, why, who owns it, and recent stories where its reporting is compared with other publications." % x["name"],
-                canonical_url="%s/source/%s" % (SITE_URL, x["id"])),
-                pages.outlet_page(x, _evs[:20], len(_evs)),
-                pages.breadcrumb(SITE_URL, ("Paksh", "/"), ("Sources", "/sources"), (x["name"], "/source/%s" % x["id"]))),
-                encoding="utf-8")
 
         # 3b) Phase 40B: self-canonical HTML for topic + section hub pages, so they stop
         # inheriting the homepage's canonical (the verified Phase 40A conflict: these were
@@ -1892,8 +1875,9 @@ def _export():
                 *_editorial_section_routes,
                 # 4) keep the (absent) API 404 so the SPA's static-mode probe stays a fast 404
                 {"src": "/api/(.*)", "status": 404},
-                # 5) publication and developing-story pages; an unknown id is a real 404
-                {"src": "/(source|storyline)/([^/]+)/?$", "dest": "/$1/$2.html", "check": True},
+                # 5) a publication's own page is now its line on /sources; old addresses still arrive somewhere useful
+                {"src": "/source/([^/]+)/?$", "status": 308, "headers": {"Location": "/sources"}},
+                {"src": "/storyline/([^/]+)/?$", "dest": "/storyline/$1.html", "check": True},
                 # 5b) screens that exist only inside the app (see parsePath() in static/app.jsx - a new screen
                 #     must be added to both; test_static_pages.py compares the two lists)
                 {"src": "/search/?$", "dest": "/search.html"},
@@ -1933,7 +1917,6 @@ def _export():
         # ("Politics, every side") -> one entry per distinct topic present.
         section_paths = ["/topics", "/all-topics", "/blindspot", "/about", "/sources", "/support",
                          "/storylines", "/contact", "/privacy"]
-        section_paths += ["/source/%s" % x["id"] for x in SOURCES]
         section_paths += ["/storyline/%s" % x["id"] for x in storylines]
         topic_names = sorted({e.get("topic") for e in events if e.get("topic")})
         from urllib.parse import quote

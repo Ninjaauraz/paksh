@@ -87,6 +87,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         kind = TYPES.get(f.suffix, "application/octet-stream") if f else "text/plain"
         self.send_response(status)
+        if 300 <= status < 400:         # a moved address: say where it went
+            to = next((r["headers"]["Location"] for r in self.routes if r.get("status") == status and "has" not in r
+                       and "Location" in r.get("headers", {}) and re.match("^(?:%s)$" % r["src"].lstrip("^").rstrip("$"), path)), "/")
+            self.send_header("Location", to)
         for k, v in self.headers_out.items():
             if k.lower() != "strict-transport-security":
                 self.send_header(k, v.replace("; upgrade-insecure-requests", ""))

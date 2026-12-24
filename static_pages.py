@@ -278,26 +278,11 @@ def sources_table(sources):
     for k, label in SIDES:
         rows = [s for s in sources if s.get("lean") == k]
         out.append(section("%s (%d)" % (label, len(rows)), "<ul>%s</ul>" % "".join(
-            "<li>%s %s</li>" % (link("/source/%s" % s["id"], s["name"]),
-                                _SMALL % esc(" · ".join(x for x in (s.get("label"), s.get("owner"), "Hindi" if s.get("language") == "hi" else "") if x)))
+            "<li><strong>%s</strong> %s%s</li>" % (esc(s["name"]),
+                                _SMALL % esc(" · ".join(x for x in (s.get("label"), s.get("owner"), "Hindi" if s.get("language") == "hi" else "") if x)),
+                                _P % esc(s["rationale"]) if s.get("rationale") else "")
             for s in rows)))
     return "".join(out)
-
-
-def outlet_page(s, recent, n_stories):
-    facts = [("Rating", s.get("label")), ("Confidence in the rating", s.get("confidence")),
-             ("Status", s.get("review_status")), ("Last reviewed", s.get("last_reviewed")),
-             ("Owner", s.get("ownership") or s.get("owner")),
-             ("Language", "Hindi" if s.get("language") == "hi" else "English"), ("Website", s.get("website"))]
-    body = "<ul>%s</ul>" % "".join("<li><strong>%s:</strong> %s</li>" % (esc(a), esc(b)) for a, b in facts if b)
-    blocks = [body]
-    if s.get("rationale"):
-        blocks.append(section("Why this rating", _P % esc(s["rationale"])))
-    if recent:
-        blocks.append(section("Recent stories that include %s" % s["name"], story_list(recent)))
-    return page_body(esc(s["name"]), ["Ratings describe the publication, not any single article. They are assigned by editors "
-                                      "using a published rubric and are never set by AI. %s appears in %d stories on Paksh."
-                                      % (esc(s["name"]), n_stories)], *blocks)
 
 
 def breadcrumb(site, *trail):

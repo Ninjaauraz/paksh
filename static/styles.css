@@ -235,3 +235,7 @@
 /* ---- Smallest comfortable tap area (WCAG 2.2, 2.5.8): text buttons and footer links are at least 24px. ---- */
 button{min-height:24px;min-width:24px;}
 footer a{display:inline-block;min-height:24px;line-height:24px;}
+/* Sources: one line per publication until it is opened. */
+.pk-src>summary{list-style:none}
+.pk-src>summary::-webkit-details-marker{display:none}
+.pk-src[open] .pk-src-line{display:none}

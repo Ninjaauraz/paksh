@@ -95,7 +95,7 @@ big = [{"id": i, "lang": "hi" if i % 10 == 0 else "en", "published_at": "2026-11
 fst = pages.first_rows(big)
 check("a topic's first file has enough of both languages and only the newest", len(fst) < 120 and sum(r["lang"] == "hi" for r in fst) >= 30 and {r["id"] for r in fst} <= {r["id"] for r in big})
 evil = '"><script>alert(1)</script>'
-page = pages.outlet_page({"name": evil, "id": "x", "rationale": evil}, [{"id": 1, "title": evil}], 1)
+page = pages.page_body("Sources", [], pages.sources_table([{"name": evil, "id": "x", "lean": "left", "owner": evil, "rationale": evil}]), pages.story_list([{"id": 1, "title": evil}]))
 check("text from feeds cannot become markup", "<script>" not in page)
 shell = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
 out = pages.set_body(shell, page, pages.breadcrumb("https://x", ("</script>", "/")))
@@ -125,10 +125,13 @@ if (site / "data" / "search-index.json").exists():
     check("search covers every published story", len(ids) == len(set(ids)) == fr["event_count"], (len(ids), fr["event_count"]))
     ok = ["/", "/about", "/sources", "/blindspot", "/contact", "/privacy", "/storylines", "/topics", "/search", "/login", "/saved", "/story/%s" % ids[0], "/topic/Politics", "/section/economy"]
     check("real addresses answer 200", all(R(p)[0] == 200 and R(p)[1] for p in ok), [p for p in ok if R(p)[0] != 200 or not R(p)[1]])
-    gone = ["/nonsense", "/story/999999999", "/source/none", "/wp-admin", "/storyline/none", "/data/none.json", "/../paksh_paths.py"]
+    gone = ["/nonsense", "/story/999999999", "/wp-admin", "/storyline/none", "/data/none.json", "/../paksh_paths.py"]
     check("addresses that do not exist answer 404", all(R(p)[0] == 404 for p in gone), [(p, R(p)[0]) for p in gone if R(p)[0] != 404])
-    s_ids = [x["id"] for x in json.loads((site / "data" / "sources.json").read_text(encoding="utf-8"))["sources"]]
-    check("every rated publication has a page and a data file", all((site / "source" / (i + ".html")).exists() and (site / "data" / "outlets" / (i + ".json")).exists() for i in s_ids))
+    src_html = (site / "sources.html").read_text(encoding="utf-8")
+    names = [x["name"] for x in json.loads((site / "data" / "sources.json").read_text(encoding="utf-8"))["sources"]]
+    import html as _html
+    check("every rated publication is on the Sources page itself", all("<strong>%s</strong>" % _html.escape(n) in src_html or "<strong>%s</strong>" % n in src_html for n in names))
+    check("old publication addresses are sent to Sources", R("/source/the-hindu")[0] == 308 and "/source/" not in (site / "sitemap.xml").read_text(encoding="utf-8"))
     home = (site / "index.html").read_text(encoding="utf-8")
     check("the homepage HTML itself contains real headlines and links", home.count('href="/story/') >= 20 and "<h1" in home)
     t = {}
