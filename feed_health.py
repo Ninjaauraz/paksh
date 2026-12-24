@@ -155,7 +155,10 @@ def evaluate(sig, cfg, now, paused=None, previous=None):
     built = parse_utc(sig.get("built_at"))
     pub = classify_age(built, now, cfg["publication_hours"])
     detail = ""
-    if sig.get("stuck_build"):
+    if sig.get("half_published"):
+        detail = "the last publish was cut off half-way - the next export puts the previous site back first"
+        pub = FAILED
+    elif sig.get("stuck_build"):
         detail = "a finished build is waiting in _site.building - the last publish did not go through"
         pub = FAILED if pub in (HEALTHY, DELAYED) else pub
     out.append(stage("publication", pub, built, detail))
@@ -233,6 +236,7 @@ def gather(cfg):
         sig["stuck_build"] = (ROOT / "_site.building/sitemap.xml").exists() and waiting > (sig.get("built_at") or "")
     except (OSError, ValueError):
         pass
+    sig["half_published"] = (ROOT / "_site.publishing").exists()
     try:
         with open(ROOT / "live_log.txt", "rb") as f:
             f.seek(0, 2)

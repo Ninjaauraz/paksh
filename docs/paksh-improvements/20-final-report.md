@@ -3,7 +3,7 @@
 **State: READY FOR OWNER REVIEW.** Everything is on local branch `paksh-improvements`. Nothing was merged, pushed or deployed; live data was only read.
 
 ## Summary
-Publishing had stopped on 24 November and nothing told readers or the owner. The cause is handled, the site now says plainly how old its news is, its counts say what they count, every page has readable text for search engines, and one command shows whether things are healthy.
+*Corrected 24 Dec:* four cycles failed on 24-25 November, and the owner then paused updates on purpose; the long gap is the pause. Nothing on the site told readers either way. The failure we could see evidence for is handled, the site now says plainly how old its news is, its counts say what they count, every page has readable text for search engines, and one command shows whether things are healthy.
 
 Issues: 1 P0, 13 P1, 16 P2, 6 P3. See 03 for each one's status.
 

@@ -202,6 +202,11 @@ def _deploy():
         _log(f"  ! deploy skipped - cannot determine the current branch ({err.strip()[:120] or branch}).")
         return res
 
+    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_site.publishing")):
+        res["detail"] = "the last publish on this PC is unfinished"
+        _log("  ! deploy skipped - _site is only partly replaced. The next export puts the previous site back.")
+        return res
+
     msg = "live refresh " + datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     rc, _o, err = _git(git, ["add", "--", "_site"])
     if rc != 0:

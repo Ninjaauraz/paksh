@@ -5,7 +5,7 @@ Status: Fixed (on the branch, not live), Partial, Deferred, Blocked, Kept.
 
 | ID | P | Issue and evidence | Part | Cause | Change | Checked by | Risk | Status |
 |---|---|---|---|---|---|---|---|---|
-| P0-1 | P0 | Publishing stopped 24 Nov; five failed cycles | `export_static.py` | Windows refused the final folder swap; holder not proven | copy into place when refused; log child output | `test_phase30cg_export_lock` | low | Fixed; first live run still to be watched |
+| P0-1 | P0 | Four update cycles in a row failed on 24-25 Nov (the month-long gap after that was a deliberate pause) | `export_static.py` | Windows refused the final folder swap; holder not proven | copy into place when refused; log child output | `test_phase30cg_export_lock` | low | Fixed; first live run still to be watched |
 | P1-13 | P1 | Job lock could crash a job or be left behind when another process was reading it, so the always-on loop could wait for itself | `runlocked.py` | Windows refuses to delete an open file; one place crashed, another ignored it | retry up to 2 s, warn if still refused | `test_lock_release`, `test_launch_path_hardening` 16 times | low | Fixed |
 | P1-1 | P1 | "Today" and "most covered today" on month-old news | front page | label ignored dates | Indian-day rules, pause notice | `test_reader_ui`, `test_browser` | low | Fixed |
 | P1-2 | P1 | Nobody told that updates had failed | operations | no single health check | `feed_health.py`, `paksh.bat status`, pause mode | `test_feed_health` | low | Fixed |

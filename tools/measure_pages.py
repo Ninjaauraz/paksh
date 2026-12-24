@@ -10,7 +10,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 BASE, OUT = sys.argv[1].rstrip("/"), Path(sys.argv[2])
-STORY = sys.argv[3] if len(sys.argv) > 3 else "30931"
+STORY = sys.argv[3] if len(sys.argv) > 3 else "30806"
 PAGES = {"home": "/", "story": "/story/" + STORY, "gaps": "/blindspot", "sources": "/sources", "search": "/search?q=budget", "topic": "/topic/Politics"}
 OBS = """(()=>{window.__m={lcp:0,cls:0,long:0};
 new PerformanceObserver(l=>l.getEntries().forEach(e=>__m.lcp=e.startTime)).observe({type:'largest-contentful-paint',buffered:true});

@@ -7,10 +7,10 @@
 `site_watch.py` checks the public site from outside. A deliberate pause is recorded with `.\paksh.bat pause-notice "reason"`; for the GitHub check, set the repository variable `PAKSH_FEED_PAUSED` to 1.
 
 ## What it found
-FAILED: five failed cycles in a row on 24-25 Nov. Publications heard from: 176 against a usual 187 or so.
+FAILED: five unfinished cycles in a row on 24-25 Nov (four failed, the fifth was stopped by hand). Publications heard from: 176 against a usual 187 or so.
 
 ## Why publishing stopped
-The build finished, then the swap of `_site.building` into `_site` failed. A folder held open by another program is the strong inference; which program is **not proven**. The exporter now copies into the existing folder when Windows refuses the swap, tested against a real Windows folder lock.
+*Corrected 24 Dec after the independent review (see `docs/paksh-independent-review/03-publishing-investigation.md`).* Two separate things happened. On 24-25 November four update cycles in a row failed while publishing; Windows refusing the final folder swap is the strong inference for the last one, the program holding the folder is **not proven**. Then, at 02:08 on 25 November, the owner stopped the updates by hand. **The month without news is that stop, not the folder problem.** The exporter now copies into the existing folder when Windows refuses the swap, tested against a real Windows folder lock.
 
 ## What readers see during a gap
 The last good data stays up. The page says "Latest available coverage", gives the time of the newest report in IST, and says updates are paused or delayed. "Today" wording appears only for stories from the current Indian calendar day.

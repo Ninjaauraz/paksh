@@ -9,6 +9,7 @@ too. Plain `py -m http.server` does not do that. Serves this computer only. Neve
 """
 import argparse
 import gzip
+import hashlib
 import json
 import re
 import shutil
@@ -32,8 +33,9 @@ def rebuild_assets():
     ex._build_tailwind()
 
 
-def resolve(path, site=SITE, routes=None):
+def resolve(path, site=None, routes=None):
     """(status, file) for an address, using the host's own rules: real files first, then the rewrites in order."""
+    site = site or SITE
     routes = routes if routes is not None else json.loads((site / "vercel.json").read_text(encoding="utf-8")).get("routes", [])
 
     def file(p):
@@ -67,12 +69,22 @@ def resolve(path, site=SITE, routes=None):
 
 
 class Handler(BaseHTTPRequestHandler):
-    routes, headers_out = [], {}
+    routes, headers_out, caching = [], {}, []
     protocol_version = "HTTP/1.1"
 
     def do_GET(self):
-        status, f = resolve(urlsplit(self.path).path, routes=self.routes)
+        path = urlsplit(self.path).path
+        status, f = resolve(path, routes=self.routes)
         body = f.read_bytes() if f else b"Not found"
+        # Like the live host: unchanged files are answered with a short "not modified", fonts may be kept.
+        etag = '"%s"' % hashlib.md5(body).hexdigest()
+        cache = next((v for src, v in self.caching if re.match(src, path)), "public, max-age=0, must-revalidate")
+        if status == 200 and self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", cache)
+            self.end_headers()
+            return
         kind = TYPES.get(f.suffix, "application/octet-stream") if f else "text/plain"
         self.send_response(status)
         for k, v in self.headers_out.items():
@@ -82,7 +94,8 @@ class Handler(BaseHTTPRequestHandler):
             body = gzip.compress(body, 5)
             self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Type", kind)
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", cache)
+        self.send_header("ETag", etag)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         try:
@@ -108,6 +121,8 @@ def server(port):
     for r in Handler.routes:
         if r.get("continue") and r.get("src") in ("/(.*)", "/.*"):
             Handler.headers_out.update(r.get("headers", {}))
+    Handler.caching = [(r["src"], r["headers"]["Cache-Control"]) for r in Handler.routes
+                       if r.get("continue") and "Cache-Control" in r.get("headers", {})]
     return Server(("127.0.0.1", port), Handler)
 
 
@@ -115,7 +130,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8095)
     ap.add_argument("--assets", action="store_true")
+    ap.add_argument("--site", help="folder of another finished build to show")
     a = ap.parse_args()
+    if a.site:
+        SITE = Path(a.site).resolve()
     if not (SITE / "vercel.json").exists():
         raise SystemExit("There is no finished build in %s. Run: py runlocked.py export -- py export_static.py" % SITE)
     if a.assets:

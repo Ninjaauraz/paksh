@@ -76,7 +76,8 @@ if NODE and m:
     check("B5: the English UI still finds a Hindi-only match and vice versa ('मतदान' -> #1)", run_matcher("मतदान") == [1])
     check("B6: no match -> empty list", run_matcher("zzzqqqxx") == [])
     check("B7: regex/HTML metacharacters are treated as plain text and cannot crash the matcher",
-          run_matcher("((<script>alert(1)</script>[*") == [] and run_matcher("a.*") == [])
+          run_matcher("((<script>alert(1)</script>[*") == [] and run_matcher(".*") == [] and run_matcher("a.*") == run_matcher("a"))
+    check("B12: punctuation around words does not lose a match", run_matcher("budget, tax!") == run_matcher("budget tax") == [2])
     check("B8: nothing is matched until the status is 'ready' (e.g. still loading the archive)",
           run_matcher("election", status="loading") == [] and run_matcher("election", status="pending") == [])
     check("B10: a headline match ranks above a summary-only match ('tax' -> #2 then #3)", run_matcher("tax") == [2, 3])

@@ -31,6 +31,35 @@ check("a day without a time never becomes the 'latest report' when a real time e
       pages.report_span({"a": "20261121", "b": "2026-11-20T10:00:00"}, now)[1] == "2026-11-20T10:00:00")
 check("dates for search engines carry a timezone", pages.utc_z("2026-11-20T10:00:00.123") == "2026-11-20T10:00:00+00:00")
 
+c = sqlite3.connect(":memory:")
+c.execute("CREATE TABLE articles (event_id, url, published, fetched_at)")
+c.executemany("INSERT INTO articles VALUES (1,?,?,?)", [("a", "2026-11-20T15:30:00", "2026-11-20T10:00:00"), ("b", "2026-11-19T08:00:00", "2026-11-19T09:00:00"), ("c", "20261125", "2026-11-21T10:00:00")])
+c.execute("INSERT INTO articles VALUES (2,'d',NULL,'2026-11-19T09:00:00')")
+d = pages.load_report_dates(c)
+check("a report is never dated after Paksh collected it", d[1] == {"a": "2026-11-20T10:00:00", "b": "2026-11-19T08:00:00", "c": "20261121"}, d[1])
+check("the same data gives the same dates every time", pages.report_span(d[1]) == pages.report_span(pages.load_report_dates(c)[1]) == ("2026-11-19T08:00:00", "2026-11-20T10:00:00"), pages.report_span(d[1]))
+check("a story whose reports have no time gets no date, not today's", pages.report_span(d[2]) == (None, None))
+import tempfile
+from unittest import mock
+import database
+db = Path(tempfile.mkdtemp()) / "t.db"
+w = sqlite3.connect(db)
+w.execute("CREATE TABLE articles (id INTEGER PRIMARY KEY, event_id, source, language, title, url, summary, image_url, published)")
+w.execute("INSERT INTO articles VALUES (1,5,'A','en','t','u','s',NULL,'2026-11-20T10:00:00')")
+w.commit()
+w.close()
+
+
+def small():
+    k = sqlite3.connect(db)
+    k.row_factory = sqlite3.Row
+    return k
+
+
+with mock.patch.object(database, "get_connection", small):
+    check("re-analysing a story keeps its reports' times (the cause of 12,488 missing dates)",
+          database.get_event_articles(5)[0]["published"] == database.get_articles_for_events([5])[5][0]["published"] == "2026-11-20T10:00:00")
+
 print("\n=== reports and pictures ===")
 src = [{"source": "A", "headline": "Same: thing"}, {"source": "A", "headline": "Same thing"}, {"source": "B", "headline": "Same thing"}, {"source": "A", "headline": ""}, {"source": "A", "headline": ""}]
 check("only a true repeat is dropped", len(pages.drop_repeated_reports(src)) == 4)
@@ -47,13 +76,24 @@ check("counts only rated publications heard from in the last active day", (st["r
 
 print("\n=== news sitemap ===")
 import xml.etree.ElementTree as ET
-ns = pages.news_sitemap("https://x", [{"id": 1, "title": "A & B <c>", "published_at": "2026-11-24T10:00:00"}, {"id": 2, "title": "Old", "published_at": "2026-11-20T10:00:00"}], now)
+ns = pages.news_sitemap("https://x", [{"id": 1, "title": "A & B <c>", "first_report_at": "2026-11-24T10:00:00"}, {"id": 2, "title": "Old", "first_report_at": "2026-11-20T10:00:00", "published_at": "2026-11-24T11:00:00"}], now)
 check("only the last two days, valid XML, dated with a timezone", [u[0].text for u in ET.fromstring(ns.encode())] == ["https://x/story/1"] and "2026-11-24T10:00:00+00:00" in ns)
-check("no file at all while updates are paused", pages.news_sitemap("https://x", [{"id": 2, "title": "Old", "published_at": "2026-11-20T10:00:00"}], now) == "")
+check("no file at all while updates are paused", pages.news_sitemap("https://x", [{"id": 2, "title": "Old", "first_report_at": "2026-11-20T10:00:00", "published_at": "2026-11-24T11:00:00"}], now) == "")
 
 print("\n=== search index and HTML ===")
-ix = pages.search_index([({"id": 7, "title": "T", "lean_counts": {"left": 1}, "created_at": "2026-11-24T10:00:00.5"}, {"B", "Q"})], ["A", "B"])
+ix = pages.search_index([({"id": 7, "title": "T", "lean_counts": {"left": 1}, "published_at": "2026-11-24T10:00:00.5", "created_at": "2026-12-01T00:00:00"}, {"B", "Q"})], ["A", "B"])
 check("one compact row, unknown publications ignored", ix["rows"] == [[7, "T", "", "", "", "en", "2026-11-24T10:00", [1, 0, 0, 0], [1]]], ix["rows"])
+check("a story with no report time has no date; Paksh's own processing time is never used instead",
+      pages.search_index([({"id": 8, "title": "T", "created_at": "2026-12-01T00:00:00"}, set())], ["A"])["rows"][0][6] == "")
+cp = pages.verified_contacts
+tmp = Path(tempfile.mkdtemp()) / "c.json"
+tmp.write_text(json.dumps({"general": {"address": "contact@paksh.news", "verified_on": ""}, "corrections": {"address": "x@example.com", "verified_on": "2026-12-24"}}))
+check("only an address somebody has confirmed is published", cp(tmp) == {"corrections": "x@example.com"} and cp(tmp.parent / "none.json") == {})
+check("no unconfirmed address is switched on in this project's own settings", all(c.get("verified_on") == "" or re.fullmatch(r"\d{4}-\d\d-\d\d", c["verified_on"])
+      for c in (json.loads((ROOT / "contact_settings.json").read_text(encoding="utf-8"))[k] for k in ("general", "corrections"))))
+big = [{"id": i, "lang": "hi" if i % 10 == 0 else "en", "published_at": "2026-11-%02d" % (1 + i % 28)} for i in range(400)]
+fst = pages.first_rows(big)
+check("a topic's first file has enough of both languages and only the newest", len(fst) < 120 and sum(r["lang"] == "hi" for r in fst) >= 30 and {r["id"] for r in fst} <= {r["id"] for r in big})
 evil = '"><script>alert(1)</script>'
 page = pages.outlet_page({"name": evil, "id": "x", "rationale": evil}, [{"id": 1, "title": evil}], 1)
 check("text from feeds cannot become markup", "<script>" not in page)
@@ -96,7 +136,7 @@ if (site / "data" / "search-index.json").exists():
         h = f.read_text(encoding="utf-8")
         t[f.relative_to(site).as_posix()] = (re.search(r"<title>(.*?)</title>", h).group(1), (re.search(r'name="description" content="(.*?)"', h) or [0, ""])[1],
                                              (re.search(r'rel="canonical" href="(.*?)"', h) or [0, ""])[1], h.count("<h1"))
-    idxd = {k: v for k, v in t.items() if k not in ("404.html", "app.html")}
+    idxd = {k: v for k, v in t.items() if k not in ("404.html", "app.html", "search.html")}
     canon = [v[2] for v in idxd.values()]
     check("each page names itself as canonical, no two the same", len(set(canon)) == len(canon) and all(canon), len(canon) - len(set(canon)))
     check("each page has its own description", len({v[1] for v in idxd.values()}) == len(idxd), len(idxd) - len({v[1] for v in idxd.values()}))
@@ -105,7 +145,15 @@ if (site / "data" / "search-index.json").exists():
     locs = re.findall(r"<loc>(.*?)</loc>", sm)
     miss = [u for u in locs if u.startswith(ex.SITE_URL) and R(u[len(ex.SITE_URL):] or "/")[0] != 200]
     check("every address in the sitemap opens (%d checked)" % len(locs), not miss, miss[:5])
+    _app, _srch = ((site / n).read_text(encoding="utf-8") for n in ("app.html", "search.html"))
+    check("search asks for its files at once, is otherwise the same screen, and is not indexable", "search-index.json" in _srch and "noindex" in _srch and _srch.replace(ex.SEARCH_PRELOAD, "") == _app)
+    check("the search address opens the search page", R("/search")[1].name == "search.html")
     check("private screens are not in the sitemap", not any(u.endswith("/" + a) for u in locs for a in ex.APP_ONLY_ROUTES))
+    held = [h["id"] for h in json.loads((ROOT / "editorial_holds.json").read_text(encoding="utf-8"))["holds"]]
+    check("held stories have no page, data, search row or sitemap entry", not [h for h in held if h in ids or R("/story/%s" % h)[0] != 404 or (site / "data" / "events" / ("%s.json" % h)).exists() or ("/story/%s<" % h) in sm], held)
+    tp = json.loads((site / "data" / "topics" / "politics.json").read_text(encoding="utf-8"))
+    ta = json.loads((site / "data" / "topics" / "politics-all.json").read_text(encoding="utf-8"))
+    check("a topic's small file states the full number and the full file holds them all", sum(tp["counts"].values()) == len(ta["events"]) and tp["more"] and {e["id"] for e in tp["events"]} < {e["id"] for e in ta["events"]})
     st = json.loads((site / "data" / "events" / ("%s.json" % ids[0])).read_text(encoding="utf-8"))
     ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json">\s*(.*?)\s*</script>', (site / "story" / ("%s.html" % ids[0])).read_text(encoding="utf-8"), re.S)]
     art = next(x for x in ld if x.get("@type") == "NewsArticle")

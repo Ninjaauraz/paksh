@@ -72,6 +72,11 @@ def main():
         _log("ABORT - _site/ missing; export did not produce output. Not pushing.")
         sys.exit(1)
 
+    # Guard 1b: a file-by-file publish that was cut off leaves this marker and a mixed _site/
+    if (ROOT / "_site.publishing").exists():
+        _log("ABORT - _site/ is only partly replaced. The next export puts the previous site back. Not pushing.")
+        sys.exit(1)
+
     # Guard 4: nothing may be pre-staged that we didn't add (don't touch the user's index)
     pre = _git("diff", "--cached", "--name-only")
     if pre:

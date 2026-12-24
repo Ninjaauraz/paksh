@@ -5,6 +5,7 @@ Used only by export_static.py. Pure functions: they take rows and return data or
 nothing here can change a bias count - coverage numbers are read exactly as stored.
 """
 import html as _html
+import json
 import re
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
@@ -33,6 +34,9 @@ def parse_when(raw, now=None):
     return min(t, now), date_only
 
 
+_FAR = datetime(9999, 1, 1)
+
+
 def utc_z(iso):
     """This project stores naive UTC. Anything read by a search engine must say so."""
     t, _ = parse_when(iso)
@@ -40,9 +44,17 @@ def utc_z(iso):
 
 
 def load_report_dates(conn):
-    """{event_id: {url: published}} for every clustered article. One pass, read-only."""
+    """{event_id: {url: published}} for every clustered article. One pass, read-only.
+    A report cannot have been published after Paksh collected it. About 1 in 50 feeds says so (an Indian clock time
+    labelled UTC, or a scheduled post), so the collection time is the upper limit. That limit is stored, which keeps
+    the result the same on every export; limiting to "now" would let such a date creep forward."""
     out = defaultdict(dict)
-    for eid, url, pub in conn.execute("SELECT event_id, url, published FROM articles WHERE event_id IS NOT NULL"):
+    for eid, url, pub, got in conn.execute("SELECT event_id, url, published, fetched_at FROM articles WHERE event_id IS NOT NULL"):
+        if pub and got:
+            t, only = parse_when(pub, _FAR)
+            g, _ = parse_when(got, _FAR)
+            if t and g and t > g:
+                pub = g.strftime("%Y%m%d") if only else g.isoformat()
         out[eid][url] = pub
     return out
 
@@ -111,7 +123,8 @@ def news_sitemap(site, events, now, limit=1000):
     and the exporter then writes no file, because an empty news sitemap is reported as an error."""
     rows = []
     for e in events:
-        when = parse_when(e.get("published_at") or e.get("created_at"), now)[0]
+        # the first report, so a month-old story with one new report is not offered to Google as new
+        when = parse_when(e.get("first_report_at"), now)[0]
         if when and now - when <= timedelta(days=2) and e.get("title"):
             rows.append((when, "<url><loc>%s/story/%s</loc><news:news><news:publication><news:name>Paksh</news:name>"
                          "<news:language>en</news:language></news:publication><news:publication_date>%s</news:publication_date>"
@@ -123,6 +136,21 @@ def news_sitemap(site, events, now, limit=1000):
             'xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">\n' + "\n".join(r[1] for r in rows[:limit]) + "\n</urlset>\n")
 
 
+# ------------------------------------------------------------------ contact addresses
+def verified_contacts(path):
+    """{"general": address, "corrections": address}, only those someone has confirmed receive mail."""
+    try:
+        cfg = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for k in ("general", "corrections"):
+        c = cfg.get(k) or {}
+        if re.fullmatch(r"\d{4}-\d\d-\d\d", c.get("verified_on") or "") and re.fullmatch(r"[^@\s<>\"]+@[^@\s<>\"]+\.[a-z]+", c.get("address") or ""):
+            out[k] = c["address"]
+    return out
+
+
 # ------------------------------------------------------------------ search index
 def search_index(rows, outlets):
     """Compact rows for in-browser search; a fraction of the full archive. Publications are numbers into `outlets`."""
@@ -131,14 +159,15 @@ def search_index(rows, outlets):
     for e, names in rows:
         lc = e.get("lean_counts") or {}
         out.append([e["id"], e.get("title") or "", e.get("title_hi") or "", e.get("topic") or "", e.get("region") or "",
-                    e.get("lang") or "en", (e.get("published_at") or e.get("created_at") or "")[:16],
+                    e.get("lang") or "en", (e.get("published_at") or "")[:16],
                     [lc.get("left", 0), lc.get("center", 0), lc.get("right", 0), e.get("international", 0) or 0],
                     sorted(pos[n] for n in names if n in pos)])
     return {"fields": ["id", "title", "title_hi", "topic", "region", "lang", "date", "counts", "outlets"],
             "outlets": list(outlets), "rows": out}
 
 
-SEARCH_FIRST = 3000
+SEARCH_FIRST = 1000
+TOPIC_FIRST = 60
 
 
 def split_index(index, first=SEARCH_FIRST):
@@ -147,9 +176,9 @@ def split_index(index, first=SEARCH_FIRST):
     return dict(index, rows=rows[:first], older=len(rows) > first), dict(index, rows=rows[first:])
 
 
-def front_rows(rows, per_region=60):
+def front_rows(rows, per_region=30):
     """The stories the front page can show (India and World, best-ranked first), plus the newest one for the
-    'last updated' line. Counted per language, because the Hindi view shows only stories covered mainly in Hindi. About a tenth of events.json; the app fetches the full feed afterwards."""
+    'last updated' line. Counted per language, so both Hindi views (all stories, Hindi-language media) are complete. About a tenth of events.json; the app fetches the full feed afterwards."""
     keep = {}
     for lang in ("en", "hi"):
         mine = [r for r in rows if (r.get("lang") or "en") == lang]
@@ -163,8 +192,30 @@ def front_rows(rows, per_region=60):
     return list(keep.values())
 
 
+def front_gaps(blindspots, per_side=6):
+    """The few coverage gaps the front page can show, with the totals, so it need not download the gaps file."""
+    out = {"aggregate": blindspots.get("aggregate") or {}}
+    for side in ("left_heavier", "right_heavier"):
+        rows, keep = blindspots.get(side) or [], []
+        for lang in ("en", "hi"):
+            for world in (False, True):
+                keep += [r for r in rows if (r.get("lang") or "en") == lang and (r.get("region") == "World") == world][:per_side]
+        ids = {r["id"] for r in keep}
+        out[side] = [r for r in rows if r["id"] in ids]          # keep the exporter's own order
+    return out
+
+
+def first_rows(rows, first=TOPIC_FIRST):
+    """The newest stories of a topic, enough for its opening screen in every language view."""
+    rows = sorted(rows, key=lambda r: r.get("published_at") or "", reverse=True)
+    ids = {r["id"] for r in rows[:first]}
+    for lang in ("en", "hi"):
+        ids |= {r["id"] for r in [r for r in rows if (r.get("lang") or "en") == lang][:first // 2]}
+    return [r for r in rows if r["id"] in ids]
+
+
 # ------------------------------------------------------------------ readable HTML
-_WRAP = ('<main style="max-width:60rem;margin:0 auto;padding:22px 1.25rem 48px;'
+_WRAP = ('<main style="max-width:60rem;margin:0 auto;padding:22px 1rem 48px;'
          "font-family:'Source Serif 4',Georgia,serif;color:#26241E\">%s</main>")
 _H1 = ('<h1 style="font:600 30px/1.18 \'Source Serif 4\',Georgia,serif;letter-spacing:-.014em;margin:.5em 0 .4em;'
        'color:#15140F">%s</h1>')
@@ -189,6 +240,20 @@ def counts_text(e):
     lc = e.get("lean_counts") or {}
     n = sum(lc.get(k, 0) for k, _ in SIDES)
     return "%d rated publications: %s" % (n, ", ".join("%s %d" % (label, lc.get(k, 0)) for k, label in SIDES))
+
+
+def lead_story(e, size=36, leading=1.04):
+    """The first story, as large as the app shows it, so the page does not visibly change when the app starts."""
+    return ('<article style="padding:4px 0 18px"><h2 style="font:600 %dpx/%s \'Source Serif 4\',Georgia,serif;letter-spacing:-.018em;margin:.3em 0 .4em">%s</h2>%s%s</article>'
+            % (size, leading, link("/story/%s" % e["id"], e.get("title") or ""), _P % esc(e.get("summary") or ""),
+               _SMALL % ("%s &middot; %s" % (esc(e.get("topic") or ""), esc(counts_text(e))))))
+
+
+def front_order(rows, skip_topics=("Sports",), n=30):
+    """The front page's own order (see homeOne in app.jsx): Indian stories by feed_rank, newest first among equals."""
+    rows = [r for r in rows if (r.get("lang") or "en") == "en" and r.get("region") != "World" and r.get("topic") not in skip_topics]
+    rows = sorted(rows, key=lambda r: r.get("published_at") or "", reverse=True)
+    return sorted(rows, key=lambda r: -(r.get("feed_rank") or 0))[:n]
 
 
 def story_list(rows):

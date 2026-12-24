@@ -44,6 +44,9 @@ ROOT = Path(__file__).parent
 LOCK = ROOT / ".pipeline.lock"
 
 
+OWNER_ENV = "PAKSH_LOCK_OWNER"     # set for child processes, so a step started by the lock holder knows it is covered
+
+
 def _stamp():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -80,7 +83,14 @@ def _try_create(label: str) -> bool:
         os.write(fd, f"{label}\n{os.getpid()}\n{_stamp()}\n".encode("utf-8"))
     finally:
         os.close(fd)
+    os.environ[OWNER_ENV] = str(os.getpid())
     return True
+
+
+def held_by_parent() -> bool:
+    """True when the job that started this process holds the lock right now."""
+    owner, held = os.environ.get(OWNER_ENV), _read_lock()
+    return bool(owner and held and str(held[1]) == owner and held[1] != os.getpid() and _pid_alive(held[1]))
 
 
 def _unlink_lock(tries=40, wait=0.05):
@@ -159,6 +169,7 @@ def release():
     try/finally safety - never remove a lock some other pid has since taken)."""
     held = _read_lock()
     if held and held[1] == os.getpid():
+        os.environ.pop(OWNER_ENV, None)
         if not _unlink_lock():
             print(f"[{_stamp()}] runlocked: WARNING could not remove {LOCK}; the next job will say it is still held.")
 

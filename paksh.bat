@@ -9,9 +9,13 @@ if /i "%~1"=="help" goto help
 if /i "%~1"=="status" goto status
 if /i "%~1"=="preview" goto preview
 if /i "%~1"=="test" goto test
+if not defined PAKSH_DATA_DIR if exist "D:\Paksh_Data\.paksh-production" set "PAKSH_DATA_DIR=D:\Paksh_Data"
+if /i "%~1"=="holds" goto holds
+if /i "%~1"=="hold" goto hold
+if /i "%~1"=="release" goto release
+if /i "%~1"=="review" goto review
 if /i "%~1"=="pause-notice" goto pausenotice
 if /i "%~1"=="resume-notice" goto resumenotice
-if not defined PAKSH_DATA_DIR if exist "D:\Paksh_Data\.paksh-production" set "PAKSH_DATA_DIR=D:\Paksh_Data"
 if /i "%~1"=="backup" goto backup
 if /i "%~1"=="export" goto export
 if /i "%~1"=="cycle" goto cycle
@@ -35,6 +39,22 @@ goto end
 
 :test
 py run_tests.py %2 %3 %4 %5 %6
+goto end
+
+:holds
+py editorial.py list
+goto end
+
+:hold
+py editorial.py hold %2 "%~3"
+goto end
+
+:release
+py editorial.py release %2 "%~3"
+goto end
+
+:review
+py editorial.py review %2 %3
 goto end
 
 :pausenotice
@@ -87,6 +107,10 @@ echo   .\paksh.bat export                  rebuild the site files from the datab
 echo   .\paksh.bat backup                  take a checked copy of the database
 echo   .\paksh.bat cycle                   one full update, no publishing
 echo   .\paksh.bat live                    keep updating AND publishing every 3 hours (asks first)
+echo   .\paksh.bat holds                   stories kept off the website, and why
+echo   .\paksh.bat hold 123 "reason"       keep story 123 off the website from the next build
+echo   .\paksh.bat release 123 "note"      put it back from the next build
+echo   .\paksh.bat review                  recent stories an editor should look at first
 echo   .\paksh.bat pause-notice "reason"   record that updates are paused on purpose
 echo   .\paksh.bat resume-notice           remove that record
 echo.

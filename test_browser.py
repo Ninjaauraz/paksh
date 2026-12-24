@@ -135,15 +135,55 @@ with sync_playwright() as p:
     check("a shared ?lang= link wins over the saved choice", pg.evaluate("document.documentElement.lang") == "en")
     pg.get_by_role("button", name="English").first.click()
 
+    front = data("front.json")["events"]
+    c2, p2 = context(b, 390, 844)
+    links = lambda: {int(h.rsplit("/", 1)[1]) for h in p2.eval_on_selector_all('main a[href^="/story/"]', "x=>x.map(a=>a.getAttribute('href'))")}
+    lang_of = {e["id"]: e.get("lang") or "en" for e in recent + front}
+    go(p2, "/?lang=hi")
+    seen = {lang_of.get(i) for i in links()}
+    check("Hindi opens with every story, not only those from Hindi media", "en" in seen, seen)
+    p2.get_by_role("button", name="हिंदी मीडिया").click()
+    p2.wait_for_function("location.search.includes('feed=hindi-media')")
+    seen = {lang_of.get(i) for i in links()}
+    check("the Hindi-media view shows only stories reported mainly in Hindi", links() and seen <= {"hi", None}, seen)
+    p2.reload(wait_until="domcontentloaded")
+    p2.wait_for_selector("footer")
+    check("the chosen view survives a refresh", p2.get_by_role("button", name="हिंदी मीडिया").get_attribute("aria-pressed") == "true")
+    p2.get_by_role("button", name="सभी खबरें").click()
+    go(p2, "/story/%s?lang=hi" % ID, "#arts")
+    check("a Hindi page says which language its reports are in", "मूल रिपोर्टें:" in p2.inner_text("main"))
+    check("no script errors in Hindi", not p2.errs, p2.errs[:3])
+    c2.close()
+
+    print("\n=== topic ===")
+    n = data("topics/politics.json")
+    go(pg, "/topic/Politics", "#main h1")          # #main: the running app, not the first HTML
+    check("a topic opens from its small file and states the full number", str(n["counts"]["en"]) in pg.inner_text("main") and not [u for u in pg.asked if u.endswith("politics-all.json")])
+    for _ in range(4):
+        pg.get_by_role("button", name=re.compile("^Show more")).click()
+        pg.wait_for_timeout(300)
+    pg.wait_for_function("document.querySelectorAll('main a[href^=\"/story/\"]').length>70", timeout=20000)
+    check("older stories of the topic arrive on request", True)
+
     print("\n=== search ===")
     go(pg, "/search?q=budget", "main select")
     asked = [u for u in pg.asked if u.endswith("events-archive.json")]
     check("search works without the full archive", pg.locator('main a[href^="/story/"]').count() > 0 and not asked, asked)
     first = pg.locator("main h3").first.inner_text()
     check("the best match has the word in its headline", "budget" in first.lower(), first)
+    pg.locator("input:visible").first.fill("the hindu")
+    pg.wait_for_selector('main p a[href="/source/the-hindu"], main p a[href^="/source/"]', timeout=20000)
+    check("a publication's name leads to its page", "The Hindu" in pg.locator('main p a[href^="/source/"]').all_inner_texts())
+    pg.locator("input:visible").first.fill("budget")
+    pg.wait_for_function("/results for \"budget\"/i.test(document.querySelector('main').innerText)||document.querySelectorAll('main h3').length>3")
     pg.get_by_label("Order").select_option("new")
     pg.get_by_label("Date").select_option("1")
-    check("filters that remove everything say so", "No stories match" in pg.inner_text("main") or pg.locator("main h3").count() > 0)
+    try:                                             # older stories may still be arriving
+        pg.wait_for_function("()=>{const m=document.querySelector('#main');return /No stories match/.test(m.innerText)||m.querySelectorAll('h3').length>0}", timeout=20000)
+        said = True
+    except Exception:                                # noqa: BLE001 - reported as the failure below
+        said = False
+    check("filters that remove everything say so", said, pg.inner_text("main")[:200])
     go(pg, "/search?q=zzzzqqq", "main")
     pg.wait_for_selector("text=No stories match", timeout=20000)
     check("no results is explained", True)
