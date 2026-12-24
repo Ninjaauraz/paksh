@@ -1,6 +1,6 @@
 # 13 Merge readiness and plan
 
-**The merge has not been performed.** Nothing was pushed or deployed.
+**The local merge was done on 24 December 2026: see [15-local-merge.md](15-local-merge.md).** Nothing was pushed or deployed. The rest of this page is the plan as written before the merge.
 
 ## State
 | | |
@@ -14,7 +14,7 @@
 | Left out of the commits on purpose | the generated `_site` files. They must be rebuilt from the live database |
 
 ## Before merging
-1. Decide on the nine related stories (07). They go live again with the next export unless held.
+1. Done: the nine related stories are on hold (07).
 2. Look at the site: in `C:\paksh_project\paksh-improvements` run
 
 ```powershell
@@ -53,7 +53,7 @@ Check: front page, one story, Coverage Gaps, search, the Hindi button and both H
 **Publishing is a separate step and a separate decision.** The first push contains about 34,000 changed files. Push it in parts of about 1,000 files, as before, or it may be refused. Do not start `paksh.bat live` until that push is on the site: it publishes by itself.
 
 ## After deployment, check on paksh.news
-1. `/story/30931` and one made-up address both answer 404.
+1. All ten held stories (07) and one made-up address answer 404.
 2. `/about`, `/source/the_hindu` and a story open directly and after a refresh.
 3. The front page shows the pause notice or today's date, whichever is true.
 4. Send one real message with the contact form, and sign in once with your own email.
@@ -62,12 +62,4 @@ Check: front page, one story, Coverage Gaps, search, the Hindi button and both H
 7. Watch the first live update to its end.
 
 ## Undo
-Before pushing:
-
-```powershell
-git -C C:\paksh_project\paksh reset --keep before-improvements
-```
-
-After pushing: in Vercel, open Deployments, choose the previous one, and press Instant Rollback. Then revert the merge commit in Git. **A rollback brings story 30931 back**, because the old version does not know about holds.
-
-The database needs no undo. The old code reads it as before.
+Use [16-safe-rollback.md](16-safe-rollback.md). **Do not use Vercel's Instant Rollback to a version from before 24 December 2026:** it would make all ten held stories public again.

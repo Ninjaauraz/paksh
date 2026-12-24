@@ -24,13 +24,17 @@ A damaged hold file stops the export, so a typing mistake cannot publish a held 
 
 **The live site still shows story 30931** until you approve a deployment.
 
-## Same matter, not held: your decision
-These carry the same allegations. I did not hold them because you named only 30931.
-`31154, 30719, 30604, 30796, 31257, 30652, 29506, 29491`
+## Nine related stories: also on hold
+Held on your decision, 24 December 2026, until each has been checked on its own. The database is unchanged.
 
-Also **30940**, a story about an official's sentence, which wrongly contains two reports naming a private person from this matter.
+| Story | Why it is held | Reports fingerprinted |
+|---|---|---|
+| 31154, 30719, 30604, 30796, 31257, 30652, 29506, 29491 | Same matter as 30931 | 34, 95, 48, 90, 78, 2, 12, 69 |
+| 30940 | About an official's sentence, but wrongly contains two reports naming a private person from this matter | 10 |
 
-I recommend holding all nine: `.\paksh.bat hold 31154 "same matter as 30931"` and so on.
+**Release one at a time**, with the four steps above and that story's number. For 30940, remove the two unrelated reports first. Releasing one story does not release the others.
+
+30652 has only 2 reports. If it were rebuilt under a new number, the fingerprint rule (at least 3 shared reports) would not recognise it. Check for it by hand after a regrouping.
 
 ## Review list for everything else
 `.\paksh.bat review` lists recent stories an editor should read first. It changes nothing and hides nothing. In the last 14 days of data, 141 of 1,533 stories meet at least one rule:

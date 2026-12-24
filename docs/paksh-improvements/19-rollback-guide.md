@@ -1,5 +1,7 @@
 # 19 Going back
 
+> **Read [16-safe-rollback.md](../paksh-independent-review/16-safe-rollback.md) first.** Going back to a version from before 24 December 2026 makes the ten held stories public again.
+
 There are no database changes to undo.
 
 **Fastest, website only:** Vercel dashboard > project > Deployments > the last good one > "Promote to Production". Readers get the old site within a minute or so.
