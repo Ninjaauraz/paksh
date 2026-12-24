@@ -66,6 +66,9 @@ check("1f: lock file removed after release()", not runlocked.LOCK.exists())
 print("\nTEST 2: live.cycle() acquires the lock before any DB-writing work, "
       "and never calls _run at all when the lock is held")
 calls = []
+# the database-identity check has its own tests (test_paksh_paths.py); without this stub, this file only
+# passes on the one PC whose D: drive holds production data
+live._verify_production_db_identity = lambda: None
 orig_run, orig_deploy, orig_acquire, orig_release = live._run, live._deploy, runlocked.acquire, runlocked.release
 live._run = lambda args: calls.append(("_run", tuple(args))) or 0
 live._deploy = lambda: calls.append(("_deploy",))
@@ -85,7 +88,7 @@ print("\nTEST 3: live.cycle() runs the full sequence and releases when the lock 
 calls.clear()
 runlocked.acquire = lambda label: (calls.append(("acquire", label)), True)[1]
 live.cycle(deploy=True, backfill_n=10)
-check("3a: refresh.py --gdelt was run", ("_run", ("refresh.py", "--gdelt")) in calls)
+check("3a: refresh.py --gdelt was run", ("_run", ("refresh.py", "--gdelt", "--no-export")) in calls)
 check("3b: backfill.py was run (backfill_n>0)",
       any(c[0] == "_run" and c[1][0] == "backfill.py" for c in calls))
 check("3c: export_static.py was run after backfill", ("_run", ("export_static.py",)) in calls)
@@ -103,7 +106,7 @@ def fake_run(args):
     return run_results.get(args[0], 0)
 live._run = fake_run
 live.cycle(deploy=True, backfill_n=10)
-check("4a: refresh.py was attempted", ("_run", ("refresh.py", "--gdelt")) in calls)
+check("4a: refresh.py was attempted", ("_run", ("refresh.py", "--gdelt", "--no-export")) in calls)
 check("4b: backfill/export were NOT attempted after a refresh failure",
       not any(c[0] == "_run" and c[1][0] in ("backfill.py", "export_static.py") for c in calls))
 check("4c: _deploy() was NOT called after a refresh failure", ("_deploy",) not in calls)

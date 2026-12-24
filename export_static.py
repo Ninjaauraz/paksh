@@ -32,7 +32,10 @@ from datetime import datetime
 from pathlib import Path
 
 import database
+import editorial
+import hindi_text
 import paksh_paths
+import static_pages as pages
 from database import (
     init_db, get_all_events, get_blindspot_events, get_topics, get_events_by_ids,
     get_connection,
@@ -87,6 +90,12 @@ ADSENSE_PUBLISHER_ID = "pub-3441154254234680"
 SRC_FIELDS = ("id", "name", "language", "region", "website", "ownership", "owner", "lean", "label",
               "confidence", "contested", "review_status", "last_reviewed",
               "rationale", "subscores", "axes")
+
+
+# In-app screens with no page of their own: served by app.html (noindex).
+SEARCH_PRELOAD = "".join('<link rel="preload" href="/data/%s.json" as="fetch" crossorigin="anonymous"/>\n' % n
+                         for n in ("search-index", "front", "topics", "sources", "storylines", "sections", "freshness"))
+APP_ONLY_ROUTES = ("search", "login", "settings", "account", "saved", "lens", "my-paksh")
 
 
 def write_json(path: Path, obj):
@@ -531,8 +540,10 @@ def _story_html(shell, ev, og_ids=None):
     ld = {"@context": "https://schema.org", "@type": "NewsArticle",
           "headline": headline[:110], "description": desc, "url": url,
           "mainEntityOfPage": url, "image": [img] if img else [],
-          "datePublished": ev.get("published_at") or ev.get("created_at"),
-          "dateModified": ev.get("created_at"),
+          # First report -> latest report. Neither is the export time or the last re-analysis, so an old story never
+          # presents itself as new. A story whose reports carry no date gets none.
+          "datePublished": pages.utc_z(ev.get("first_report_at") or ev.get("published_at")),
+          "dateModified": pages.utc_z(ev.get("published_at")),
           "inLanguage": ev.get("lang", "en"),
           "publisher": {"@type": "Organization", "name": "Paksh",
                         "logo": {"@type": "ImageObject", "url": SITE_URL + "/static/apple-touch-icon.png"}},
@@ -546,6 +557,8 @@ def _story_html(shell, ev, og_ids=None):
     _pub = str(ld.get("datePublished") or "")[:4]
     if _pub.isdigit():
         ld["copyrightYear"] = int(_pub)
+    if not ev.get("published_at"):
+        ld.pop("datePublished"), ld.pop("dateModified")
     _based = []
     for _s in (ev.get("sources") or []):
         _u = (_s or {}).get("url") or ""
@@ -597,6 +610,15 @@ def _story_html(shell, ev, og_ids=None):
         rows.append("<li><strong>%s:</strong> %s</li>" % (head, listing))
     bias_html = ('<ul style="margin:0;padding-left:1.1em;font-size:14px;line-height:1.7">%s</ul>'
                  % "".join(rows)) if rows else ""
+    # Links to the original reports, one per publication, for search engines and readers without JavaScript.
+    _seen, _links = set(), []
+    for _s in (ev.get("sources") or []):
+        _u, _n = (_s or {}).get("publisher_url") or (_s or {}).get("url") or "", (_s or {}).get("source") or ""
+        if _u.startswith(("http://", "https://")) and _s.get("headline") and _n not in _seen and len(_links) < 8:
+            _seen.add(_n)
+            _links.append('<li><a href="%s" rel="noopener">%s</a>, %s</li>' % (esc(_u), e2(_s["headline"]), e2(_n)))
+    if _links:
+        bias_html += '<h2 style="font-size:16px;margin:1.6em 0 .4em">Original reports</h2><ul style="padding-left:1.1em;font-size:14px;line-height:1.7">%s</ul>' % "".join(_links)
 
     # A static, crawlable bias PILL whose segment sizes are the REAL distinct-owner counts
     # (flex-grow = count; never hardcoded) - same solid-fill, no-hatch, no-percentage language
@@ -620,7 +642,7 @@ def _story_html(shell, ev, og_ids=None):
         bar_html = ""
 
     body = (
-        '<main style="max-width:44rem;margin:0 auto;padding:88px 1.25rem 48px;'
+        '<main style="max-width:44rem;margin:0 auto;padding:88px 1rem 48px;'
         'font-family:\'Source Serif 4\',Georgia,serif;color:#3A372F">'
         '<p style="font:500 11px/1.4 \'IBM Plex Mono\',monospace;letter-spacing:.14em;'
         'text-transform:uppercase;color:#8A8371;margin:0">%s &middot; %s</p>'
@@ -694,11 +716,13 @@ def _precompile_jsx():
                          "  curl -sL https://unpkg.com/@babel/standalone@7.24.7/babel.min.js -o vendor/babel.min.js")
     node_script = (
         "const B=require(process.argv[1]);const fs=require('fs');"
-        "const code=B.transform(fs.readFileSync(process.argv[2],'utf8'),{presets:['react'],compact:false}).code;"
-        "fs.writeFileSync(process.argv[3],code);"
+        "const code=B.transform(fs.readFileSync(process.argv[2],'utf8'),{presets:['react'],minified:true,comments:false}).code;"
+        "const lib=['react','react-dom'].map(n=>fs.readFileSync(process.argv[4]+'/'+n+'.production.min.js','utf8')).join('\\n;');"
+        "fs.writeFileSync(process.argv[3],lib+'\\n;'+code);"
     )
     try:
-        r = subprocess.run(["node", "-e", node_script, str(babel), str(src), str(out)],
+        r = subprocess.run(["node", "-e", node_script, str(babel), str(src), str(out),
+                            str(ROOT / "static" / "vendor")],
                            capture_output=True, text=True)
     except FileNotFoundError:
         raise SystemExit("[export] node not found on PATH - required to precompile app.jsx -> app.js")
@@ -1039,6 +1063,154 @@ def _check_export_plausible(new_count: int, final_dir: Path):
             f"deliberate mass cleanup), rerun with PAKSH_ALLOW_EXPORT_COLLAPSE=1.")
 
 
+def _publish_in_place(build_dir: Path, final_dir: Path):
+    """Fallback publish for when Windows will not let the `_site` FOLDER be renamed.
+
+    A folder cannot be renamed while any program has it open - a terminal that has cd'd into it,
+    a local preview server, an Explorer window, a backup or antivirus scan. The FILES inside it can
+    still be replaced. In November 2026 five live cycles in a row failed and left a complete, unpublished
+    build sitting in `_site.building`, which is what a refused folder swap leaves behind.
+
+    Every step is journalled: each replaced or removed file is first moved to `_site.old`, so if
+    anything fails part-way, all moves are undone in reverse order and the error is raised. The
+    outcome is therefore still all-or-nothing: the new build is live, or the previous one is.
+    `index.html` and `vercel.json` go last, so the entry points never refer to files not there yet."""
+    old_dir = final_dir.parent / (final_dir.name + ".old")
+    marker = publish_marker(final_dir)
+    _rmtree_safe(old_dir)
+    old_dir.mkdir(parents=True)
+    journal = []                                   # (moved_from, moved_to), in order
+
+    def move(src, dst):
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        last = None
+        for i in range(6):
+            try:
+                os.replace(src, dst)
+                journal.append((src, dst))
+                return
+            except OSError as e:
+                last = e
+                time.sleep(0.2 * (i + 1))
+        raise last
+
+    def files(d):
+        return {str(p.relative_to(d)): p for p in d.rglob("*") if p.is_file()}
+
+    try:
+        new, cur = files(build_dir), files(final_dir)
+        last_ones = ("vercel.json", "index.html")
+        order = sorted((r for r in new if r not in last_ones)) + [r for r in last_ones if r in new]
+        # Written before the first move, removed after the last. If the PC loses power in between, the next export
+        # reads it and puts the previous site back (recover_interrupted_publish), and nothing deploys meanwhile.
+        marker.write_text(json.dumps({"added": [r for r in order if r not in cur]}), encoding="utf-8")
+        for rel in order:
+            if rel in cur:
+                move(cur[rel], old_dir / rel)
+            move(new[rel], final_dir / rel)
+        for rel in cur:
+            if rel not in new:
+                move(cur[rel], old_dir / rel)
+    except BaseException:
+        stuck = []
+        for src, dst in reversed(journal):
+            try:
+                src.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(dst, src)
+            except OSError as e:
+                stuck.append("%s (%s)" % (src, e))
+        if stuck:
+            print("  ! ROLLBACK INCOMPLETE - %d file(s) could not be put back, first: %s\n"
+                  "    Previous copies are in %s. Do NOT publish; see docs/RECOVERY.md."
+                  % (len(stuck), stuck[0], old_dir))
+        else:
+            _unlink_quiet(marker)
+            _rmtree_quiet(old_dir)
+        raise
+    _unlink_quiet(marker)
+    # drop folders the new build no longer has (deepest first; non-empty or busy ones are skipped)
+    for d in sorted((p for p in final_dir.rglob("*") if p.is_dir()), key=lambda p: -len(p.parts)):
+        try:
+            d.rmdir()
+        except OSError:
+            pass
+    _rmtree_quiet(build_dir)
+    _rmtree_quiet(old_dir)
+
+
+def publish_marker(final_dir: Path) -> Path:
+    """Present only while a file-by-file publish is unfinished. live.py and safe_autopush.py refuse to deploy then."""
+    return final_dir.parent / (final_dir.name + ".publishing")
+
+
+def _unlink_quiet(path: Path):
+    for _ in range(20):
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except OSError:
+            time.sleep(0.1)
+
+
+def recover_interrupted_publish(final_dir: Path) -> bool:
+    """Undo a publish that was cut off (power loss, killed window). True if something was put back.
+    Case 1: `_site` was moved aside and nothing took its place -> move it back.
+    Case 2: a file-by-file publish stopped half-way -> put every replaced file back and drop the new ones.
+    Must run before anything deletes `_site.old`, which then holds the only copy of the previous files."""
+    old_dir = final_dir.parent / (final_dir.name + ".old")
+    marker = publish_marker(final_dir)
+    if marker.exists():
+        try:
+            added = json.loads(marker.read_text(encoding="utf-8")).get("added") or []
+        except ValueError:
+            added = []                       # cut off while writing the marker: no file had been moved yet
+        for rel in added:
+            p = final_dir / rel
+            if p.exists():
+                p.unlink()
+        for p in ([x for x in old_dir.rglob("*") if x.is_file()] if old_dir.exists() else []):
+            dst = final_dir / p.relative_to(old_dir)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(p, dst)
+        _rmtree_quiet(old_dir)
+        marker.unlink()
+        print("  recovered: an earlier publish was cut off half-way; the previous site has been put back.")
+        return True
+    if not final_dir.exists() and old_dir.exists():
+        _rename_safe(old_dir, final_dir)
+        print("  recovered: an earlier publish was cut off after moving the site aside; it has been put back.")
+        return True
+    return False
+
+
+MIN_FREE_BYTES = 2_500_000_000     # a full build is about 1 GB, and Windows needs room to work
+
+
+def _check_free_space(folder: Path, need: int = MIN_FREE_BYTES):
+    free = shutil.disk_usage(folder).free
+    if free < need:
+        raise SystemExit("[STOPPED] Not enough free space to build the site: %.1f GB free, %.1f GB needed. "
+                         "Nothing was changed." % (free / 1e9, need / 1e9))
+
+
+def _take_job_lock():
+    """An export started by hand must not run beside another job: both would build in `_site.building`. True if this
+    process took the lock and must release it, False if a parent job (live.py, runlocked.py) already holds it."""
+    import runlocked
+    if runlocked.held_by_parent():
+        return False
+    if not runlocked.acquire("export"):
+        raise SystemExit("[STOPPED] Another Paksh job is running, so this export did not start. Nothing was changed.")
+    return True
+
+
+def _rmtree_quiet(path: Path):
+    try:
+        _rmtree_safe(path)
+    except OSError:
+        pass
+
+
 def _publish_build(build_dir: Path, final_dir: Path):
     """Swap a finished build into place. Windows can't atomically replace a directory in
     one call the way POSIX rename can (os.replace refuses when the destination is a
@@ -1063,7 +1235,12 @@ def _publish_build(build_dir: Path, final_dir: Path):
     _rmtree_safe(old_dir)                      # leftover from a previous interrupted swap
     moved_old_away = False
     if final_dir.exists():
-        _rename_safe(final_dir, old_dir)
+        try:
+            _rename_safe(final_dir, old_dir)
+        except OSError as e:
+            print("  ! _site is held open by another program (%s) - publishing file by file instead." % e)
+            _publish_in_place(build_dir, final_dir)
+            return
         moved_old_away = True
     try:
         # Phase 30C-G: THIS rename follows immediately after writing thousands of fresh
@@ -1078,13 +1255,16 @@ def _publish_build(build_dir: Path, final_dir: Path):
         # previous build and doesn't need this) gives that lock time to clear
         # naturally.
         _rename_safe(build_dir, final_dir, attempts=20, delay=1.0)
-    except OSError:
+    except OSError as e:
         if moved_old_away:
             # Restore the previous, known-good site rather than leaving `_site` missing.
             # If THIS rename also fails, that new exception propagates instead (chained
             # via __context__) - a double failure needs a human either way, but we still
             # try, since "still trying" costs nothing here.
             _rename_safe(old_dir, final_dir, attempts=20, delay=1.0)
+            print("  ! the finished build folder could not be renamed (%s) - publishing file by file instead." % e)
+            _publish_in_place(build_dir, final_dir)
+            return
         raise
     # Best-effort only past this point: the swap itself already succeeded (the new
     # _site is live), so a failure to clean up the now-unneeded old copy must never be
@@ -1096,6 +1276,16 @@ def _publish_build(build_dir: Path, final_dir: Path):
 
 
 def main():
+    locked = _take_job_lock()
+    try:
+        _export()
+    finally:
+        if locked:
+            import runlocked
+            runlocked.release()
+
+
+def _export():
     # 2026-09-24 incident: this process's database.DB_PATH is resolved once, at import
     # time, by paksh_paths.db_path() - and in an environment where that resolution
     # silently landed on "nothing configured", it opened the repo-local paksh.db instead
@@ -1119,6 +1309,8 @@ def main():
     global OUT
     final_dir = OUT
     build_dir = ROOT / "_site.building"
+    recover_interrupted_publish(final_dir)
+    _check_free_space(ROOT)
     _rmtree_safe(build_dir)          # clear a leftover scratch dir from a previous crash
     build_dir.mkdir(parents=True)
     OUT = build_dir
@@ -1144,6 +1336,30 @@ def main():
         # 2) the data the SPA reads (mirrors the API exactly)
         events = get_all_events()
         _now = datetime.utcnow()
+        _hi_fixes = hindi_text.corrections()
+        for e in events:
+            e["title_hi"] = hindi_text.headline(e["id"], e.get("title_hi"), _hi_fixes)
+            e["summary_hi"] = hindi_text.tidy(e.get("summary_hi"))
+        # Truthful dates: stories analysed through older code paths carry no published_at, and the site then
+        # showed when Paksh last touched them ("2h ago" for a day-old report). The report dates are in
+        # the database, so fill the gap from them. Stored rows are not modified.
+        _conn = get_connection()
+        try:
+            _report_dates = pages.load_report_dates(_conn)
+            _status = pages.feed_status(_conn, events, [x["name"] for x in SOURCES])   # the same list the Sources page counts
+        finally:
+            _conn.close()
+        _span = {e["id"]: pages.report_span(_report_dates.get(e["id"])) for e in events}
+        _logos = pages.generic_images(events)
+        _filled = 0
+        for e in events:
+            e["first_report_at"], _latest_report = _span[e["id"]]
+            if _latest_report:
+                _filled += not e.get("published_at")
+                e["published_at"] = _latest_report      # always from the reports: a stored value may be a feed's future date
+            if e.get("image_url") in _logos:
+                e["image_url"] = None
+        print(f"  dates: {_filled} stories got their real report time; {len(_logos)} logo pictures ignored")
 
         # Storylines: stitch separate events into sagas tracked across days (derived only; never
         # touches a bias count). story_map: event_id -> storyline_id; story_by_id: the full thread.
@@ -1175,7 +1391,7 @@ def main():
         # back from this module). Scored over `recent` only - ranking only matters for
         # stories that could plausibly reach the home feed; the archive tail keeps the
         # cheap fallback feed_rank in feed_row() and is never shown as a ranked feed.
-        homepage_scores, homepage_sections = {}, {}
+        homepage_scores, homepage_sections, _section_top = {}, {}, {}
         try:
             import homepage_rank
             _hp_conn = get_connection()
@@ -1242,6 +1458,7 @@ def main():
                     ],
                 }
                 write_json(OUT / "data" / "sections.json", sections_payload)
+                _section_top = {x["slug"]: x["all_story_ids"][:40] for x in sections_payload["sections"]}
                 print(f"  sections: {len(sections_payload['sections'])} of {len(section_rank.SECTIONS)} "
                       f"editorial sections qualified "
                       f"({', '.join(s['key'] + '(' + str(len(s['story_ids'])) + '/' + str(len(s['all_story_ids'])) + ')' for s in sections_payload['sections'])})")
@@ -1290,7 +1507,7 @@ def main():
         right_col = [r for _, r in buckets["right"][:_COL_N]]
         left_outlets = sum(1 for s in SOURCES if s.get("lean") == "left" and s.get("region") != "International")
         right_outlets = sum(1 for s in SOURCES if s.get("lean") == "right" and s.get("region") != "International")
-        write_json(OUT / "data" / "blindspots.json", {
+        _gaps_small = {
             "events": left_col + right_col,          # union, kept for detail lookups / back-compat
             "left_heavier": left_col,
             "right_heavier": right_col,
@@ -1300,7 +1517,8 @@ def main():
                 "left_outlets": left_outlets, "right_outlets": right_outlets,
                 "shown": _COL_N,
             },
-        })
+        }
+        write_json(OUT / "data" / "blindspots.json", _gaps_small)
         # The complete, identically-ranked list, fetched lazily by the Coverage Gaps page only.
         write_json(OUT / "data" / "blindspots-all.json", {
             "left_heavier": [r for _, r in buckets["left"][:_ALL_CAP]],
@@ -1322,6 +1540,8 @@ def main():
             "newest_event_at": newest_event or "",
             "built_at": datetime.utcnow().isoformat(),
             "event_count": len(events),
+            "contacts": pages.verified_contacts(ROOT / "contact_settings.json"),
+            **_status,
         })
 
         # 3) one file per event: detail JSON + a pre-rendered, crawlable HTML page
@@ -1352,11 +1572,26 @@ def main():
             sm_conn = None
             _warn_recovery_unavailable(f"database connection failed: {_e}")
         story_urls = []
+        _index_rows, _outlet_events = [], {}
         for e in events:
             full = full_by_id.get(e["id"])
             if full is None:
                 continue
             full = _clean_text(full)
+            full["published_at"] = e.get("published_at")
+            full["title_hi"], full["summary_hi"] = e["title_hi"], e["summary_hi"]
+            full["image_url"] = e.get("image_url")
+            full["first_report_at"] = _span[e["id"]][0]
+            full["sources"] = pages.drop_repeated_reports(full.get("sources"))
+            pages.add_report_dates(full, _report_dates.get(e["id"]))
+            _notes = editorial.reader_notes(editorial.flags(full.get("title"), full.get("summary"), [s.get("headline") for s in full.get("sources") or []]),
+                                            "%s. %s" % (full.get("title"), full.get("summary")))
+            if _notes:
+                full["notes"] = _notes
+            _names = {n for b in ("left", "center", "right") for n in (((full.get("coverage") or {}).get(b) or {}).get("sources") or [])}
+            _index_rows.append((e, _names))
+            for _n in _names:
+                _outlet_events.setdefault(_n, []).append(e)
             _annotate_source_urls(full.get("sources"), _load_recovered_urls(sm_conn, full.get("sources")))
             # attach the saga thread this story belongs to (if any), so the Story page can show
             # "how this developed" without another fetch. Small payload (<=25 short entries).
@@ -1374,9 +1609,45 @@ def main():
             sp = OUT / "story" / f"{e['id']}.html"
             sp.parent.mkdir(parents=True, exist_ok=True)
             sp.write_text(_story_html(shell, full, og_ids), encoding="utf-8")
-            story_urls.append((f"{SITE_URL}/story/{e['id']}", full.get("created_at")))
+            story_urls.append((f"{SITE_URL}/story/{e['id']}", full.get("published_at") or full.get("created_at") or ""))
         if sm_conn is not None:
             sm_conn.close()
+
+        # Compact search index (about a quarter of the archive download) and one file per topic, so neither
+        # Search nor a Topic page has to fetch every story ever published.
+        _voting = [x["name"] for x in SOURCES]
+        _new, _old = pages.split_index(pages.search_index(_index_rows, _voting))
+        write_json(OUT / "data" / "search-index.json", _new)
+        write_json(OUT / "data" / "search-index-older.json", _old)
+        write_json(OUT / "data" / "front.json", {"events": pages.front_rows(recent_rows), "gaps": pages.front_gaps(_gaps_small)})
+        _by_topic = {}
+        for e in events:
+            _by_topic.setdefault(e.get("topic") or "", []).append(e)
+        for _name, _rows in _by_topic.items():
+            if _name:
+                _trows = [feed_row(e, story_map, _now) for e in _rows]
+                _tfirst = pages.first_rows(_trows)
+                _langs = {k: sum((r.get("lang") or "en") == k for r in _trows) for k in ("en", "hi")}
+                write_json(OUT / "data" / "topics" / f"{pages.topic_file(_name)}.json",
+                           {"topic": _name, "counts": _langs, "more": len(_trows) > len(_tfirst), "events": _tfirst})
+                write_json(OUT / "data" / "topics" / f"{pages.topic_file(_name)}-all.json", {"topic": _name, "counts": _langs, "events": _trows})
+
+        # One page per rated publication: what Paksh says about it, and where it appears.
+        _by_id = {e["id"]: e for e in events}
+        for x in SOURCES:
+            _evs = _outlet_events.get(x["name"], [])
+            write_json(OUT / "data" / "outlets" / f"{x['id']}.json", {
+                "source": {k: x.get(k) for k in SRC_FIELDS}, "n_stories": len(_evs),
+                "events": [feed_row(e, story_map, _now) for e in _evs[:30]]})
+            _f = OUT / "source" / f"{x['id']}.html"
+            _f.parent.mkdir(parents=True, exist_ok=True)
+            _f.write_text(pages.set_body(_page_meta_html(
+                shell, title="%s: rating, owner and coverage | Paksh" % x["name"],
+                description="How Paksh rates %s, why, who owns it, and recent stories where its reporting is compared with other publications." % x["name"],
+                canonical_url="%s/source/%s" % (SITE_URL, x["id"])),
+                pages.outlet_page(x, _evs[:20], len(_evs)),
+                pages.breadcrumb(SITE_URL, ("Paksh", "/"), ("Sources", "/sources"), (x["name"], "/source/%s" % x["id"]))),
+                encoding="utf-8")
 
         # 3b) Phase 40B: self-canonical HTML for topic + section hub pages, so they stop
         # inheriting the homepage's canonical (the verified Phase 40A conflict: these were
@@ -1391,14 +1662,17 @@ def main():
         _DESC = "News with context"
         for name in topic_names_sorted:
             enc = _quote(name, safe="")
+            _tnew = [feed_row(x, story_map, _now) for x in sorted((x for x in _by_topic[name] if (x.get("lang") or "en") == "en"), key=lambda x: x.get("published_at") or "", reverse=True)[:40]]
             tp = OUT / "topic" / f"{enc}.html"
             tp.parent.mkdir(parents=True, exist_ok=True)
-            tp.write_text(_page_meta_html(
+            tp.write_text(pages.set_body(_page_meta_html(
                 shell,
                 title="%s | Paksh" % name,
                 description="How India's media — Left, Centre and Right — covers %s news, in English and Hindi." % name,
                 canonical_url="%s/topic/%s" % (SITE_URL, enc),
-            ), encoding="utf-8")
+            ), pages.page_body(_html.escape(name), ["The latest %s stories, and how publications rated Left, Centre and Right covered each one." % _html.escape(name)],
+                            pages.lead_story(_tnew[0], 26, 1.1) if _tnew else "", pages.story_list(_tnew[1:40])),
+               pages.breadcrumb(SITE_URL, ("Paksh", "/"), ("Topics", "/all-topics"), (name, "/topic/" + enc))), encoding="utf-8")
         # Phase 40B: titles match the CLIENT's own title effect for each route exactly
         # (static/app.jsx's document.title useEffect) - /about's own nav label is
         # "Method", not "About", so the static and post-hydration titles agree instead
@@ -1413,12 +1687,78 @@ def main():
             ("about", "Method | Paksh"),
             ("sources", "Sources | Paksh"),
             ("support", "Support | Paksh"),
+            ("storylines", "Developing Stories | Paksh"),
+            ("contact", "Contact | Paksh"),
+            ("privacy", "Privacy | Paksh"),
         ]
+        # Every hub now carries its own description and readable text. Before this they shared the three-word
+        # description "News with context", and contact/privacy/storylines declared themselves copies of the homepage.
+        _front = pages.front_order(recent_rows)
+        _method = [
+            "Paksh groups reports of the same event from many publications and shows how many rated publications on the Left, Centre and Right covered it.",
+            "The bar is arithmetic: one vote per publisher, never per article. Publications under one owner count once. International publications are listed but do not vote.",
+            "Ratings belong to publications, not to articles. Editors assign them using a published rubric. AI never decides a rating; it is used to group reports, write the neutral summary and describe each side's framing.",
+        ]
+        _gap_note = ("A gap means Paksh did not detect coverage among the publications it monitors. It does not mean a publication "
+                     "ignored the story: reports can be missed, behind a paywall, or published later.")
+        _topic_links = "<ul>%s</ul>" % "".join("<li>%s (%d)</li>" % (pages.link("/topic/" + _quote(n, safe=""), n), len(_by_topic[n])) for n in topic_names_sorted)
+        try:
+            import section_rank as _srk
+            _section_links = "<ul>%s</ul>" % "".join("<li>%s</li>" % pages.link("/section/" + k.replace("_", "-"), v["label"]) for k, v in _srk.SECTIONS.items())
+        except Exception:
+            _section_links = ""
+        _hub = {
+            "topics": ("Browse Indian and world news by section, with coverage compared across Left, Centre and Right publications.",
+                       pages.page_body("Sections", ["Browse coverage by subject."], _section_links, pages.section("Topics", _topic_links))),
+            "all-topics": ("Every topic on Paksh, with the number of stories compared in each.",
+                           pages.page_body("All topics", [], _topic_links)),
+            "blindspot": ("Stories where Paksh detected far more coverage from one side of India's rated publications than the other, with the limits of that measurement.",
+                          pages.page_body("Coverage gaps", [_gap_note],
+                                       pages.section("Mostly detected in Left-rated publications", pages.story_list(left_col[:20])),
+                                       pages.section("Mostly detected in Right-rated publications", pages.story_list(right_col[:20])))),
+            "about": ("How Paksh counts coverage, who rates publications, what AI is and is not used for, and the limits of the method.",
+                      pages.page_body("How Paksh works", _method + [_gap_note])),
+            "sources": ("The %d publications Paksh rates, with each one's rating, owner, language and the reason for the rating." % len(SOURCES),
+                        pages.page_body("Publications and ratings", _method[1:], pages.sources_table(SOURCES))),
+            "support": ("Ways to support Paksh, an independent platform comparing how Indian news is covered.",
+                        pages.page_body("Support Paksh", ["Paksh is published by Redstocks Technology LLP."])),
+            "storylines": ("Developing stories: events that Paksh has followed across several days, in order.",
+                           pages.page_body("Developing stories", ["Related events followed over several days, newest first."],
+                                        "<ul>%s</ul>" % "".join("<li>%s (%d updates)</li>" % (pages.link("/storyline/%s" % x["id"], x["title"]), x["n_updates"]) for x in storylines[:100]))),
+            "contact": ("Contact Paksh, report an error in a story, challenge a rating, or suggest a publication.",
+                        pages.page_body("Contact and corrections", ["Report an error, challenge a rating or suggest a publication using the form on this page."])),
+            "privacy": ("What Paksh stores, what it does not, and the choices you have.",
+                        pages.page_body("Privacy", ["This page explains what Paksh stores and the choices you have."])),
+        }
         for slug, title in _section_pages:
-            (OUT / f"{slug}.html").write_text(_page_meta_html(
-                shell, title=title, description=_DESC,
+            _d, _b = _hub[slug]
+            (OUT / f"{slug}.html").write_text(pages.set_body(_page_meta_html(
+                shell, title=title, description=_d,
                 canonical_url="%s/%s" % (SITE_URL, slug),
-            ), encoding="utf-8")
+            ), _b), encoding="utf-8")
+        # developing stories: each thread gets a real page with its dated entries
+        for x in storylines:
+            _f = OUT / "storyline" / f"{x['id']}.html"
+            _f.parent.mkdir(parents=True, exist_ok=True)
+            _f.write_text(pages.set_body(_page_meta_html(
+                shell, title="%s: how it developed | Paksh" % x["title"],
+                description="%s: %d linked events from %s to %s, each with its coverage compared across publications." % (x["title"], x["n_events"], (x["start"] or "")[:10], (x["end"] or "")[:10]),
+                canonical_url="%s/storyline/%s" % (SITE_URL, x["id"])),
+                pages.page_body(_html.escape(x["title"]), ["Events Paksh has linked as one developing story, newest first."],
+                             "<ol>%s</ol>" % "".join("<li>%s: %s</li>" % (_html.escape((v["date"] or "")[:10]), pages.link("/story/%s" % v["id"], v["title"])) for v in reversed(x["events"])))),
+                encoding="utf-8")
+        # The homepage: the same shell and markers, with today's real headlines instead of an empty skeleton.
+        _latest = max((e.get("published_at") or "" for e in recent), default="")
+        (OUT / "index.html").write_text(pages.set_body(shell, pages.page_body(
+            'One story. Every <span lang="hi">पक्ष</span>.',
+            ["See how India's news outlets cover the same story, what they emphasise, and what others miss.",
+             "Latest report included: %s UTC." % _html.escape(_latest[:16].replace("T", " "))],
+            pages.lead_story(_front[0]) if _front else "", pages.story_list(_front[1:]), pages.section("Topics", _topic_links))), encoding="utf-8")
+        # Private and utility screens: the app without an indexable copy of the homepage.
+        _app = _page_meta_html(shell, title="Paksh", description="Paksh", canonical_url=None, noindex=True)
+        (OUT / "app.html").write_text(_app, encoding="utf-8")
+        # The same screen, but the search index starts downloading at once instead of after the app has started.
+        (OUT / "search.html").write_text(_app.replace("</head>", SEARCH_PRELOAD + "</head>", 1), encoding="utf-8")
 
         # Editorial section hub pages (/section/<slug>) - same self-canonical treatment as the
         # topic pages just above, for the same Phase 40B reason (an unlisted route otherwise
@@ -1437,12 +1777,13 @@ def main():
                 _editorial_section_slugs.append((_slug, _spec["label"]))
                 _sp = OUT / "section" / f"{_slug}.html"
                 _sp.parent.mkdir(parents=True, exist_ok=True)
-                _sp.write_text(_page_meta_html(
+                _pool = [_by_id[i] for i in _section_top.get(_slug, []) if i in _by_id]
+                _sp.write_text(pages.set_body(_page_meta_html(
                     shell,
                     title="%s | Paksh" % _spec["label"],
                     description="Paksh's %s coverage, ranked and compared across India's media, left, centre and right." % _spec["label"],
                     canonical_url="%s/section/%s" % (SITE_URL, _slug),
-                ), encoding="utf-8")
+                ), pages.page_body(_html.escape(_spec["label"]), ["How publications rated Left, Centre and Right covered these stories."], pages.story_list(_pool))), encoding="utf-8")
         except Exception as _e:
             print(f"  section pages: skipped ({_e})")
 
@@ -1453,8 +1794,8 @@ def main():
         # lookup for that id has already failed - never for a valid story.
         (OUT / "404.html").write_text(_page_meta_html(
             shell,
-            title="Story not found | Paksh",
-            description="This story doesn't exist or is no longer available on Paksh.",
+            title="Page not found | Paksh",
+            description="This page doesn't exist or is no longer available on Paksh.",
             canonical_url=None,
             noindex=True,
         ), encoding="utf-8")
@@ -1553,8 +1894,15 @@ def main():
                 *_editorial_section_routes,
                 # 4) keep the (absent) API 404 so the SPA's static-mode probe stays a fast 404
                 {"src": "/api/(.*)", "status": 404},
-                # 5) SPA fallback: every other in-app route renders the shell (History API + SEO)
-                {"src": "/(.*)", "dest": "/index.html"},
+                # 5) publication and developing-story pages; an unknown id is a real 404
+                {"src": "/(source|storyline)/([^/]+)/?$", "dest": "/$1/$2.html", "check": True},
+                # 5b) screens that exist only inside the app (see parsePath() in static/app.jsx - a new screen
+                #     must be added to both; test_static_pages.py compares the two lists)
+                {"src": "/search/?$", "dest": "/search.html"},
+                {"src": "/(%s)/?$" % "|".join(APP_ONLY_ROUTES), "dest": "/app.html"},
+                # 6) anything else does not exist. It used to return the homepage with status 200, so every
+                #    mistyped or old link looked to a search engine like another copy of the homepage.
+                {"src": "/(.*)", "status": 404, "dest": "/404.html"},
             ],
         })
 
@@ -1566,10 +1914,13 @@ def main():
         # links a search-results view contains; a private/account page has no such content
         # worth crawling into, so blocking the crawl entirely is the stronger, correct tool.
         _DISALLOW = ["/login", "/account", "/saved", "/lens", "/settings", "/my-paksh"]
+        _news = pages.news_sitemap(SITE_URL, events, datetime.utcnow())
+        if _news:
+            (OUT / "news-sitemap.xml").write_text(_news, encoding="utf-8")
         (OUT / "robots.txt").write_text(
             "User-agent: *\nAllow: /\n" + "".join("Disallow: %s\n" % p for p in _DISALLOW)
-            + "\nSitemap: %s/sitemap.xml\nRSS: %s/rss.xml\n"
-            % (SITE_URL, SITE_URL), encoding="utf-8")
+            + "\nSitemap: %s/sitemap.xml\n%sRSS: %s/rss.xml\n"
+            % (SITE_URL, ("Sitemap: %s/news-sitemap.xml\n" % SITE_URL) if _news else "", SITE_URL), encoding="utf-8")
         # Phase 35: ads.txt as a REAL file. Without one on disk, Vercel's SPA fallback (route 5
         # above) was serving index.html - real HTML, status 200 - for GET /ads.txt, which is not
         # a valid ads.txt to Google's crawler (it wants a plain-text seller list, not a webpage)
@@ -1582,7 +1933,10 @@ def main():
         # section + info pages (now that routing serves them; previously they 404'd AND were
         # missing here, so they were invisible to search). Topic pages are strong SEO surfaces
         # ("Politics, every side") -> one entry per distinct topic present.
-        section_paths = ["/topics", "/all-topics", "/blindspot", "/about", "/sources", "/support"]
+        section_paths = ["/topics", "/all-topics", "/blindspot", "/about", "/sources", "/support",
+                         "/storylines", "/contact", "/privacy"]
+        section_paths += ["/source/%s" % x["id"] for x in SOURCES]
+        section_paths += ["/storyline/%s" % x["id"] for x in storylines]
         topic_names = sorted({e.get("topic") for e in events if e.get("topic")})
         from urllib.parse import quote
         for p in section_paths:

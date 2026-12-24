@@ -7,11 +7,13 @@ All database access lives here. SQLite — a real SQL database in a single file
 V2 adds: article images, event topics, dominant-lean + Blindspot computation.
 """
 
+import re
 import sqlite3
 import json
 from datetime import datetime
 from pathlib import Path
 
+import editorial
 import paksh_paths
 
 # Where the database lives is decided by paksh_paths (default: <repo>/paksh.db, exactly as before; a machine can
@@ -525,10 +527,11 @@ def delete_event(event_id):
 
 
 def get_event_articles(event_id):
-    """All member articles of an event (for recount after a cross-cycle merge)."""
+    """All member articles of an event (for recount after a cross-cycle merge). `published` is needed:
+    without it analyze.postprocess() stored published_at = None on every recounted or re-analysed story."""
     conn = get_connection()
     rows = conn.execute(
-        "SELECT id, source, language, title, url, summary, image_url "
+        "SELECT id, source, language, title, url, summary, image_url, published "
         "FROM articles WHERE event_id = ?", (event_id,)).fetchall()
     conn.close()
     return [dict(r) for r in rows]
@@ -548,7 +551,7 @@ def get_articles_for_events(event_ids):
         return out
     conn = get_connection()
     CH = 400  # keep the IN (...) list within SQLite's parameter limit
-    cols = ("id", "source", "language", "title", "url", "summary", "image_url")
+    cols = ("id", "source", "language", "title", "url", "summary", "image_url", "published")
     for i in range(0, len(event_ids), CH):
         chunk = event_ids[i:i + CH]
         ph = ",".join("?" for _ in chunk)
@@ -766,7 +769,26 @@ def _event_summary_row(r):
         # created_at stays the pipeline touch-time used for internal recency math. None for
         # events analysed before this field existed -> the UI falls back to created_at.
         "published_at": data.get("published_at"),
+        # An editor's hold (editorial.py). Applied in _is_publishable(), so it covers every public list.
+        "held": editorial.held_by(r["id"], [s.get("url") for s in data.get("sources", [])], _holds()) is not None,
     }
+
+
+_holds_cache = None
+
+
+def _holds():
+    """editorial_holds.json, re-read when it changes. Raises if damaged: never publish without knowing the holds."""
+    global _holds_cache
+    p = editorial.HOLDS_FILE
+    key = (str(p), p.stat().st_mtime_ns if p.exists() else 0)
+    if _holds_cache is None or _holds_cache[0] != key:
+        _holds_cache = (key, editorial.load(p)["holds"])
+    return _holds_cache[1]
+
+
+def is_held(event_id, urls=()):
+    return editorial.held_by(event_id, urls, _holds()) is not None
 
 
 # Paksh 7B: the publication-completeness gate. content_complete is written by
@@ -784,7 +806,27 @@ def _event_summary_row(r):
 # #23755) could be "complete" and still public. Same grandfather rule: an event
 # with no evidence_status key (analysed before this field existed) is unaffected.
 # Only an explicit NEEDS_REVIEW or INSUFFICIENT_EVIDENCE hides an event.
+# 2026-12-24: 23 published stories had headlines such as "No new information provided in coverage" - the summariser
+# describing its own input instead of an event. They are hidden, not deleted, and a re-analysis that produces a real
+# headline brings the story back. Deliberately narrow: the WHOLE headline must be that sentence, so real
+# news such as "No evidence of tampering, says EC" never matches.
+_EMPTY_HEADLINE = re.compile(
+    r"^(no (?:(?:new|major|significant|substantive|specific|relevant|concrete|clear|indian|new movie) )*"
+    r"(?:event|information|news|coverage|releases)(?: (?:event|details|information|coverage))*"
+    r"(?: (?:reported|provided|found|covered|available))?"
+    r"(?: (?:in|by|across|for) (?:the )?(?:provided )?(?:international )?(?:coverage|outlets|event|wire reports))?"
+    r"|insufficient information regarding .+)[.]?$", re.I)
+
+
+def is_empty_headline(title) -> bool:
+    return bool(_EMPTY_HEADLINE.match((title or "").strip()))
+
+
 def _is_publishable(e: dict) -> bool:
+    if e.get("held") or ("held" not in e and is_held(e.get("id"))):
+        return False
+    if is_empty_headline(e.get("title")):
+        return False
     if e.get("content_complete") is False:
         return False
     return e.get("evidence_status") not in ("NEEDS_REVIEW", "INSUFFICIENT_EVIDENCE")

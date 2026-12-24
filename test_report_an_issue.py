@@ -62,7 +62,7 @@ check("3e: placement - the report link appears AFTER the per-side framing sectio
       "own main content) and BEFORE the \"Who covered it\" sourced-article list (id=\"arts\") - "
       "the OLD placement had it AFTER id=\"arts\" instead, which this now rules out",
       _report_block is not None and
-      story_page.find("framingTitleSingle") < _report_block.start() < story_page.find('id="arts"'))
+      story_page.find("framingTitleSingle") < _report_block.start() < story_page.find('<ReportList'))
 
 print("\n=== 4/5/6: ContactPage recognizes report=1, shows the read-only headline, offers issue types ===")
 check("4: ContactPage computes isReportMode from BOTH report=1 AND a validated article_id "
@@ -86,7 +86,7 @@ check("7: the description textarea is required in both modes (same shared <texta
 check("8: report mode's email field has NO required attribute (optional, unlike the normal "
       "form's required email)",
       re.search(r'\{isReportMode && \(\s*<div><label[^>]*>\{L\.reportEmailL\}</label>'
-                r'<input name="email" type="email" className=\{inp\} />', contact_page) is not None)
+                r'<input aria-label=\{L\.reportEmailL\} name="email" type="email" className=\{inp\} />', contact_page) is not None)
 check("8b: the normal (non-report) email field is untouched and still required",
       re.search(r'name="email" type="email" required className=\{inp\}', contact_page) is not None)
 

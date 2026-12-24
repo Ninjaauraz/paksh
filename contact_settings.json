@@ -1,0 +1,5 @@
+{
+ "_how": "An address appears on the Contact page only after someone has sent a test message to it, received it, and written the date in verified_on (YYYY-MM-DD). Until then readers use the contact form, which already works.",
+ "general": {"address": "contact@paksh.news", "verified_on": ""},
+ "corrections": {"address": "corrections@paksh.news", "verified_on": ""}
+}

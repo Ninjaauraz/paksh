@@ -45,6 +45,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
+import database
 from database import (
     init_db, get_all_events, get_blindspot_events, get_topics,
     get_event, count_articles, has_content, search_events as sqlite_search_events,
@@ -275,13 +276,13 @@ def event_detail(event_id: int):
     if CONTENT_BACKEND == "supabase":
         try:
             event = sb.get_event(event_id)
-            if event is None or event.get("content_complete") is False:
+            if event is None or event.get("content_complete") is False or database.is_held(event_id):
                 raise HTTPException(status_code=404, detail="Event not found")
             return event
         except sb.SupabaseUnavailable:
             pass
     event = get_event(event_id)
-    if event is None or event.get("content_complete") is False:
+    if event is None or event.get("content_complete") is False or database.is_held(event_id):
         raise HTTPException(status_code=404, detail="Event not found")
     return event
 

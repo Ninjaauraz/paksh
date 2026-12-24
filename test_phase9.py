@@ -49,7 +49,7 @@ def check(label, cond):
 print("=== extracting the real apiGet()/detectMode()/API_BASE block from static/app.jsx ===")
 app_jsx = (ROOT / "static" / "app.jsx").read_text(encoding="utf-8")
 START = "    const API_BASE = (typeof window!==\"undefined\""
-END = "    async function loadAll(){"
+END = "    async function loadAll("
 start_i = app_jsx.index(START)
 end_i = app_jsx.index(END, start_i)
 JS_BLOCK = app_jsx[start_i:end_i]

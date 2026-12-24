@@ -36,11 +36,15 @@ messages/exit codes are unchanged.
 import os
 import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).parent
 LOCK = ROOT / ".pipeline.lock"
+
+
+OWNER_ENV = "PAKSH_LOCK_OWNER"     # set for child processes, so a step started by the lock holder knows it is covered
 
 
 def _stamp():
@@ -73,13 +77,35 @@ def _try_create(label: str) -> bool:
     succeed, closing the check-then-write race of the previous implementation."""
     try:
         fd = os.open(str(LOCK), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
+    except (FileExistsError, PermissionError):     # refused while the old file is still going away
         return False
     try:
         os.write(fd, f"{label}\n{os.getpid()}\n{_stamp()}\n".encode("utf-8"))
     finally:
         os.close(fd)
+    os.environ[OWNER_ENV] = str(os.getpid())
     return True
+
+
+def held_by_parent() -> bool:
+    """True when the job that started this process holds the lock right now."""
+    owner, held = os.environ.get(OWNER_ENV), _read_lock()
+    return bool(owner and held and str(held[1]) == owner and held[1] != os.getpid() and _pid_alive(held[1]))
+
+
+def _unlink_lock(tries=40, wait=0.05):
+    """Delete the lock file. Windows refuses while another process is reading it, which lasts milliseconds, so
+    try for up to two seconds. Without this a reader could crash a reclaim, or leave a released lock behind and
+    make the always-on loop wait for itself."""
+    for _ in range(tries):
+        try:
+            os.unlink(str(LOCK))
+            return True
+        except FileNotFoundError:
+            return True
+        except PermissionError:
+            time.sleep(wait)
+    return False
 
 
 def _reclaim_stale(label: str, stale_pid: int) -> bool:
@@ -90,16 +116,14 @@ def _reclaim_stale(label: str, stale_pid: int) -> bool:
     guard = LOCK.with_name(LOCK.name + ".reclaim")
     try:
         gfd = os.open(str(guard), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
+    except (FileExistsError, PermissionError):     # PermissionError: Windows is still removing the last guard
         return False
     try:
         again = _read_lock()
         if again is None or again[1] != stale_pid or _pid_alive(again[1]):
             return False
-        try:
-            os.unlink(str(LOCK))
-        except FileNotFoundError:
-            pass
+        if not _unlink_lock():
+            return False        # someone is still reading it: report "held", never crash
         return _try_create(label)
     finally:
         os.close(gfd)
@@ -145,10 +169,9 @@ def release():
     try/finally safety - never remove a lock some other pid has since taken)."""
     held = _read_lock()
     if held and held[1] == os.getpid():
-        try:
-            LOCK.unlink()
-        except OSError:
-            pass
+        os.environ.pop(OWNER_ENV, None)
+        if not _unlink_lock():
+            print(f"[{_stamp()}] runlocked: WARNING could not remove {LOCK}; the next job will say it is still held.")
 
 
 def main():

@@ -1,0 +1,166 @@
+{
+ "mobile/home": {
+  "lcp_ms": 4460,
+  "cls": 0.078,
+  "blocking_ms": 271,
+  "kb": 1384,
+  "requests": 28,
+  "overflow_px": 0,
+  "page_height": 4965,
+  "nodes": 439,
+  "failed": [
+   "404 http://127.0.0.1:58430/api/topics",
+   "fail https://c.ndtvimg.com/2026-11/ahvo7rrc_tonk-street-light-video_625x300_24_November_26.png?",
+   "fail https://c.ndtvimg.com/2026-11/vtsr5qu_delhi-saltanate-cafe_625x300_24_November_26.png?im=F",
+   "fail https://i.ndtvimg.com/i/2015-09/india-pak-international-border_650x400_71443515327.jpg?im="
+  ]
+ },
+ "mobile/story": {
+  "lcp_ms": 728,
+  "cls": 0.036,
+  "blocking_ms": 140,
+  "kb": 468,
+  "requests": 24,
+  "overflow_px": 0,
+  "page_height": 4786,
+  "nodes": 429,
+  "failed": [
+   "404 http://127.0.0.1:58430/api/topics"
+  ]
+ },
+ "mobile/gaps": {
+  "lcp_ms": 712,
+  "cls": 0.018,
+  "blocking_ms": 197,
+  "kb": 606,
+  "requests": 23,
+  "overflow_px": 0,
+  "page_height": 5487,
+  "nodes": 513,
+  "failed": [
+   "404 http://127.0.0.1:58430/api/topics"
+  ]
+ },
+ "mobile/sources": {
+  "lcp_ms": 728,
+  "cls": 0.034,
+  "blocking_ms": 84,
+  "kb": 522,
+  "requests": 20,
+  "overflow_px": 0,
+  "page_height": 38677,
+  "nodes": 4657,
+  "failed": [
+   "404 http://127.0.0.1:58430/api/topics"
+  ]
+ },
+ "mobile/search": {
+  "lcp_ms": 6140,
+  "cls": 0.021,
+  "blocking_ms": 331,
+  "kb": 2957,
+  "requests": 26,
+  "overflow_px": 0,
+  "page_height": 4993,
+  "nodes": 626,
+  "failed": [
+   "404 http://127.0.0.1:58430/api/topics"
+  ]
+ },
+ "mobile/topic": {
+  "lcp_ms": 4984,
+  "cls": 0.022,
+  "blocking_ms": 235,
+  "kb": 2575,
+  "requests": 27,
+  "overflow_px": 0,
+  "page_height": 3958,
+  "nodes": 368,
+  "failed": [
+   "404 http://127.0.0.1:58430/api/topics",
+   "fail https://c.ndtvimg.com/2026-11/ahvo7rrc_tonk-street-light-video_625x300_24_November_26.png?"
+  ]
+ },
+ "desktop/home": {
+  "lcp_ms": 336,
+  "cls": 0.006,
+  "blocking_ms": 0,
+  "kb": 1384,
+  "requests": 28,
+  "overflow_px": 0,
+  "page_height": 2844,
+  "nodes": 439,
+  "failed": [
+   "404 http://127.0.0.1:58430/api/topics",
+   "fail https://c.ndtvimg.com/2026-11/ahvo7rrc_tonk-street-light-video_625x300_24_November_26.png?",
+   "fail https://c.ndtvimg.com/2026-11/vtsr5qu_delhi-saltanate-cafe_625x300_24_November_26.png?im=F",
+   "fail https://i.ndtvimg.com/i/2015-09/india-pak-international-border_650x400_71443515327.jpg?im="
+  ]
+ },
+ "desktop/story": {
+  "lcp_ms": 256,
+  "cls": 0.007,
+  "blocking_ms": 0,
+  "kb": 4174,
+  "requests": 34,
+  "overflow_px": 0,
+  "page_height": 4412,
+  "nodes": 537,
+  "failed": [
+   "404 http://127.0.0.1:58430/api/topics"
+  ]
+ },
+ "desktop/gaps": {
+  "lcp_ms": 416,
+  "cls": 0.012,
+  "blocking_ms": 54,
+  "kb": 1981,
+  "requests": 24,
+  "overflow_px": 0,
+  "page_height": 2872,
+  "nodes": 513,
+  "failed": [
+   "404 http://127.0.0.1:58430/api/topics"
+  ]
+ },
+ "desktop/sources": {
+  "lcp_ms": 120,
+  "cls": 0.002,
+  "blocking_ms": 0,
+  "kb": 1239,
+  "requests": 21,
+  "overflow_px": 0,
+  "page_height": 24411,
+  "nodes": 4657,
+  "failed": [
+   "404 http://127.0.0.1:58430/api/topics"
+  ]
+ },
+ "desktop/search": {
+  "lcp_ms": 504,
+  "cls": 0.017,
+  "blocking_ms": 0,
+  "kb": 2792,
+  "requests": 24,
+  "overflow_px": 0,
+  "page_height": 4199,
+  "nodes": 626,
+  "failed": [
+   "404 http://127.0.0.1:58430/api/topics"
+  ]
+ },
+ "desktop/topic": {
+  "lcp_ms": 392,
+  "cls": 0.0,
+  "blocking_ms": 0,
+  "kb": 2575,
+  "requests": 27,
+  "overflow_px": 0,
+  "page_height": 2753,
+  "nodes": 368,
+  "failed": [
+   "404 http://127.0.0.1:58430/api/topics",
+   "fail https://c.ndtvimg.com/2026-11/ahvo7rrc_tonk-street-light-video_625x300_24_November_26.png?"
+  ]
+ }
+}

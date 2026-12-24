@@ -29,11 +29,12 @@ event_deltas table) is the caller's separate, explicit decision.
 from __future__ import annotations
 
 import re
+import os
 import sys
 from dataclasses import dataclass
 from typing import Optional
 
-sys.path.insert(0, r"C:\paksh_project\paksh")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import analyze   # read-only reuse: _gemini_generate - same call path Stage 2 already uses
 
 

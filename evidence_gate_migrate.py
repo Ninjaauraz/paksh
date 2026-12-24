@@ -39,7 +39,7 @@ _PRESERVE = ("title", "summary_points", "title_hi", "summary_hi",
 def _article_dicts(rows):
     return [{"id": a["id"], "source": a.get("source"), "language": a.get("language") or "en",
               "title": a.get("title"), "url": a.get("url", ""), "image_url": a.get("image_url", ""),
-              "summary": a.get("summary") or ""} for a in rows]
+              "summary": a.get("summary") or "", "published": a.get("published")} for a in rows]
 
 
 def main():

@@ -1,0 +1,161 @@
+{
+ "mobile/home": {
+  "lcp_ms": 8440,
+  "cls": 0.032,
+  "blocking_ms": 275,
+  "kb": 1099,
+  "requests": 29,
+  "overflow_px": 0,
+  "page_height": 5309,
+  "nodes": 459,
+  "failed": [
+   "404 https://paksh.news/api/topics",
+   "fail https://c.ndtvimg.com/2025-11/bt4svfms_justice-surya-kant_625x300_24_November_25.jpeg?im=F"
+  ]
+ },
+ "mobile/story": {
+  "lcp_ms": 5632,
+  "cls": 0.078,
+  "blocking_ms": 498,
+  "kb": 2033,
+  "requests": 27,
+  "overflow_px": 0,
+  "page_height": 28522,
+  "nodes": 2429,
+  "failed": [
+   "404 https://paksh.news/api/topics"
+  ]
+ },
+ "mobile/gaps": {
+  "lcp_ms": 10304,
+  "cls": 0.041,
+  "blocking_ms": 93,
+  "kb": 1968,
+  "requests": 26,
+  "overflow_px": 0,
+  "page_height": 4087,
+  "nodes": 390,
+  "failed": [
+   "404 https://paksh.news/api/topics"
+  ]
+ },
+ "mobile/sources": {
+  "lcp_ms": 7488,
+  "cls": 0.346,
+  "blocking_ms": 128,
+  "kb": 1105,
+  "requests": 22,
+  "overflow_px": 0,
+  "page_height": 38623,
+  "nodes": 4677,
+  "failed": [
+   "404 https://paksh.news/api/topics"
+  ]
+ },
+ "mobile/search": {
+  "lcp_ms": 1664,
+  "cls": 0.097,
+  "blocking_ms": 58,
+  "kb": 1209,
+  "requests": 22,
+  "overflow_px": 0,
+  "page_height": 910,
+  "nodes": 154,
+  "failed": [
+   "404 https://paksh.news/api/topics"
+  ]
+ },
+ "mobile/topic": {
+  "lcp_ms": 13212,
+  "cls": 0.363,
+  "blocking_ms": 60,
+  "kb": 1437,
+  "requests": 25,
+  "overflow_px": 0,
+  "page_height": 3472,
+  "nodes": 385,
+  "failed": [
+   "404 https://paksh.news/api/topics"
+  ]
+ },
+ "desktop/home": {
+  "lcp_ms": 4352,
+  "cls": 0.239,
+  "blocking_ms": 0,
+  "kb": 2209,
+  "requests": 30,
+  "overflow_px": 0,
+  "page_height": 3193,
+  "nodes": 459,
+  "failed": [
+   "404 https://paksh.news/api/topics",
+   "fail https://c.ndtvimg.com/2025-11/bt4svfms_justice-surya-kant_625x300_24_November_25.jpeg?im=F"
+  ]
+ },
+ "desktop/story": {
+  "lcp_ms": 616,
+  "cls": 0.001,
+  "blocking_ms": 0,
+  "kb": 2042,
+  "requests": 37,
+  "overflow_px": 0,
+  "page_height": 20903,
+  "nodes": 2429,
+  "failed": [
+   "404 https://paksh.news/api/topics"
+  ]
+ },
+ "desktop/gaps": {
+  "lcp_ms": 1176,
+  "cls": 0.917,
+  "blocking_ms": 0,
+  "kb": 1968,
+  "requests": 26,
+  "overflow_px": 0,
+  "page_height": 2368,
+  "nodes": 390,
+  "failed": [
+   "404 https://paksh.news/api/topics"
+  ]
+ },
+ "desktop/sources": {
+  "lcp_ms": 848,
+  "cls": 0.367,
+  "blocking_ms": 0,
+  "kb": 1225,
+  "requests": 22,
+  "overflow_px": 0,
+  "page_height": 24440,
+  "nodes": 4677,
+  "failed": [
+   "404 https://paksh.news/api/topics"
+  ]
+ },
+ "desktop/search": {
+  "lcp_ms": 2576,
+  "cls": 0.239,
+  "blocking_ms": 117,
+  "kb": 7326,
+  "requests": 41,
+  "overflow_px": 0,
+  "page_height": 8644,
+  "nodes": 1123,
+  "failed": [
+   "404 https://paksh.news/api/topics",
+   "fail https://i.guim.co.uk/img/media/75bedd6d2c81e2f2be23f61588ee0e589a2a9d70/1090_0_4382_3508/m"
+  ]
+ },
+ "desktop/topic": {
+  "lcp_ms": 2648,
+  "cls": 0.238,
+  "blocking_ms": 2,
+  "kb": 6794,
+  "requests": 25,
+  "overflow_px": 0,
+  "page_height": 2384,
+  "nodes": 385,
+  "failed": [
+   "404 https://paksh.news/api/topics"
+  ]
+ }
+}

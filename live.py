@@ -17,6 +17,7 @@ this file or the repo. live.py only inherits whatever PAKSH_LLM_BACKEND /
 GEMINI_API_KEY you've set, so child runs use the same backend.
 """
 
+import collections
 import datetime
 import glob
 import os
@@ -97,9 +98,34 @@ def _log(msg: str):
         pass   # logging must never be the reason a cycle fails
 
 
+FAILURE_TAIL_LINES = 40
+
+
 def _run(args):
+    """Run one pipeline script. Its output still streams to this window; if it fails, the last lines
+    are also written to live_log.txt. (Before this, the log only said "failed": the reason was lost
+    with the terminal - which is why the November 2026 failures left no error message.)"""
     _log(f"  $ {os.path.basename(PY)} {' '.join(args)}")
-    return subprocess.run([PY, *args]).returncode
+    tail = collections.deque(maxlen=FAILURE_TAIL_LINES)
+    env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+    p = subprocess.Popen([PY, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
+                         text=True, encoding="utf-8", errors="replace")
+    try:
+        for line in p.stdout:
+            tail.append(line.rstrip("\n"))
+            try:
+                sys.stdout.write(line)
+                sys.stdout.flush()
+            except (OSError, UnicodeError):
+                pass                      # a console that cannot show a character must not stop the run
+        rc = p.wait()
+    except BaseException:                 # Ctrl-C: do not leave the child running behind us
+        p.terminate()
+        p.wait()
+        raise
+    if rc != 0:
+        _log(f"  ! {args[0]} exited with code {rc}. Last output:\n" + "\n".join("    | " + t for t in tail))
+    return rc
 
 
 def _git_exe():
@@ -174,6 +200,11 @@ def _deploy():
     if rc != 0 or not branch or branch == "HEAD":
         res["detail"] = "cannot determine branch"
         _log(f"  ! deploy skipped - cannot determine the current branch ({err.strip()[:120] or branch}).")
+        return res
+
+    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_site.publishing")):
+        res["detail"] = "the last publish on this PC is unfinished"
+        _log("  ! deploy skipped - _site is only partly replaced. The next export puts the previous site back.")
         return res
 
     msg = "live refresh " + datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -291,7 +322,10 @@ def cycle(deploy, backfill_n):
         _log("  cycle skipped - another pipeline job holds the lock; will retry next cycle.")
         return
     try:
-        if _run(["refresh.py", "--gdelt"]) != 0:
+        # The export after backfill publishes everything, so skip refresh.py's own export when backfill
+        # will run: exporting twice added ~27 minutes to every cycle for a build that was replaced at once.
+        refresh_args = ["refresh.py", "--gdelt"] + (["--no-export"] if backfill_n > 0 else [])
+        if _run(refresh_args) != 0:
             _log(f"  cycle failed (stage: refresh.py --gdelt) after {time.monotonic()-started:.0f}s; "
                  f"will retry next cycle.")
             return

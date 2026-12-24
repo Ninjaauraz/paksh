@@ -45,13 +45,13 @@ print("F1: /story/<id> routing")
 vercel_json = json.loads((SITE / "vercel.json").read_text(encoding="utf-8"))
 story_route = next((r for r in vercel_json["routes"] if r.get("src", "").startswith("/story/")), None)
 check("F1a: story route rule present", story_route is not None)
-check("F1b: story route falls through to the SPA when no pre-rendered file exists (check:true)",
+check("F1b: story route falls through to the next rule when no pre-rendered file exists (check:true)",
       bool(story_route and story_route.get("check") is True))
 filesystem_idx = next(i for i, r in enumerate(vercel_json["routes"]) if r.get("handle") == "filesystem")
 story_idx = vercel_json["routes"].index(story_route)
 catchall_idx = next(i for i, r in enumerate(vercel_json["routes"])
-                     if r.get("src") == "/(.*)" and r.get("dest") == "/index.html")
-check("F1c: ordering preserved - filesystem, then story rewrite, then SPA catch-all",
+                     if r.get("src") == "/(.*)" and r.get("dest") == "/404.html" and r.get("status") == 404)
+check("F1c: ordering preserved - filesystem, then story rewrite, then a real 404 for everything else",
       filesystem_idx < story_idx < catchall_idx)
 
 app_js = (SITE / "static" / "app.js").read_text(encoding="utf-8")
@@ -76,16 +76,9 @@ for legit_id in (8798, 8672):
 conn.close()
 
 
-print("\nF3: mobile Support button overlap")
-check("F3a: FloatingSupport visibility now also depends on scroll position, not just the "
-      "3-minute session timer", "pastTop" in app_js)
-check("F3c: FloatingSupport is never rendered on the story route - unpredictable-length "
-      "running text there defeated the scroll-threshold guard alone (confirmed live: the lead "
-      "paragraph reached the button's fixed position at scroll=0 on event 17019)",
-      'route.view !== "story" &&' in app_js and "React.createElement(FloatingSupport" in app_js)
-check("F3b: FloatingSupport itself (size/position/copy) is untouched - still the same fixed "
-      "corner chip, this is a visibility-timing fix only",
-      "FloatingSupport" in app_js and ("\\u2665" in app_js or "♥" in app_js))
+print("\nF3: nothing floats over the text a reader is reading")
+check("F3: the floating Support chip is gone; Support is a plain link in the footer of every page",
+      "FloatingSupport" not in app_js and '["support",' in app_js.replace(" ", ""))
 
 
 print("\nF4: Context historical date provenance")

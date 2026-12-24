@@ -7,7 +7,7 @@ outlets — English and Hindi — and shows how each side of the spectrum
 distribution, how each side framed it, and the **Blindspots** — stories one side
 is barely covering, so you never miss what the other side is (or isn't) saying.
 
-Free to run. Powered by Google Gemini's free tier.
+Runs on free tiers. Summaries come from a pool of free providers, with a plain extract as fallback.
 
 ## Where things live (for developers)
 
@@ -29,45 +29,22 @@ documented in **`MAINTENANCE.md`**. The front-end lives in `static/` (self-hoste
 - **The Prism (per story)** — neutral brief, bias breakdown, a Left/Centre/Right toggle, per-outlet framing, notable language, divergence & omissions.
 - **English + Hindi** — clustered together by event.
 
-## What you need first
-- **Python 3.9+**
-- **A free Gemini API key** — https://aistudio.google.com (no credit card)
+## Run it (Windows, PowerShell)
+```powershell
+.\paksh.bat help
+```
+`status`, `preview`, `export`, `backup`, `test` and `cycle` never publish. `live` publishes every 3 hours and asks first.
+Full guide: [docs/paksh-improvements/15-operational-guide.md](docs/paksh-improvements/15-operational-guide.md).
 
-## Setup (one time)
-Open the folder in VS Code, open a **Command Prompt** terminal (not PowerShell):
-```bash
-py -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
-```
-Copy `.env.example` → `.env` and paste your key:
-```
-GEMINI_API_KEY=your-key-here
-```
-
-## See it instantly (demo data)
-```bash
-python seed_demo.py
-uvicorn main:app --host 0.0.0.0 --port 8000
-```
-Open **http://localhost:8000**. 4 DEMO events, 2 of them in the **Blindspot** tab.
-(Demo data is synthetic with no images, so cards show the topic placeholder; real
-ingested news brings real images.) If port 8000 is busy, use `--port 8001`.
-
-## Run it for real (live Indian news)
-```bash
-python ingest.py     # 1. pull latest articles (+ images) from every feed
-python analyze.py    # 2. cluster, summarise, tag topics, analyse framing
-uvicorn main:app --host 0.0.0.0 --port 8000
-```
-Run `ingest.py` a few times across a few hours before `analyze.py`. Paksh only
-surfaces events covered by 2+ outlets; Blindspots need enough sources per side.
+First time on a computer: `py -m pip install -r requirements.txt`, install Node.js, copy `ai_keys.example.env` to
+`ai_keys.env` and paste your keys there. Tests in a real browser also need `py -m pip install playwright` and
+`py -m playwright install`; without them those tests say SKIPPED.
 
 ## How it works
 ```
-ingest.py    →   analyze.py                    →   main.py
-(RSS + images)   (Gemini: cluster, brief, topic,    (serves site + /api/events,
-                  per-side framing. Lean from        /api/blindspots, /api/topics)
+ingest.py    →   cluster.py + analyze.py       →   export_static.py
+(RSS + GDELT)    (group, brief, topic,              (writes the static site in _site/,
+                  per-side framing. Lean from        served by Vercel)
                   YOUR sources.py, not the AI.)
         \             |                              /
          \            v                             /
@@ -91,10 +68,6 @@ publishing. Note: US-style Left/Centre/Right maps imperfectly onto India.
 ## Cost
 Gemini free tier ~1,500 requests/day — far more than Paksh uses. (Free tier may
 use prompts for training; fine for public news text.)
-
-## Going live for India (later)
-Railway/Render, SQLite → PostgreSQL, a scheduled ingest+analyse job, proper image
-caching (don't hotlink at scale), a domain. Then app, extension, personal bias score.
 
 ---
 Built step by step. Run it, break it, change it — that's how you learn it.

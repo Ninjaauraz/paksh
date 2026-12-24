@@ -25,6 +25,7 @@ Defaults tolerate the normal schedule (jobs at 00:30, 05:30, 07:30 IST leave a 1
 """
 import argparse
 import json
+import os
 import re
 import sys
 import urllib.error
@@ -53,8 +54,11 @@ def age_hours(iso):
     return (datetime.now(timezone.utc) - t).total_seconds() / 3600.0
 
 
-def run(base, max_build, max_news, min_events):
+def run(base, max_build, max_news, min_events, paused=False):
+    """paused: updates were stopped on purpose, so old dates are reported but are not a failure. Everything
+    else (site up, data readable, catalogue not shrunk) is still checked."""
     problems, notes = [], []
+    late = notes if paused else problems
     base = base.rstrip("/")
 
     st, body = get(base + "/")
@@ -69,9 +73,9 @@ def run(base, max_build, max_news, min_events):
         b, n, c = age_hours(fr["built_at"]), age_hours(fr["newest_event_at"]), int(fr["event_count"])
         notes.append("build age %.1fh, newest story %.1fh old, %d events" % (b, n, c))
         if b > max_build:
-            problems.append("STALE BUILD: last deployed build is %.1fh old (limit %.0fh) - publisher PC/pipeline/push may be down" % (b, max_build))
+            late.append("STALE BUILD: last deployed build is %.1fh old (limit %.0fh) - publisher PC/pipeline/push may be down" % (b, max_build))
         if n > max_news:
-            problems.append("STALE NEWS: newest story is %.1fh old (limit %.0fh) - ingest may be failing" % (n, max_news))
+            late.append("STALE NEWS: newest story is %.1fh old (limit %.0fh) - ingest may be failing" % (n, max_news))
         if c < min_events:
             problems.append("event_count %d < %d - catalogue unexpectedly small" % (c, min_events))
     except Exception as e:
@@ -104,8 +108,12 @@ def main():
     ap.add_argument("--max-build-age-hours", type=float, default=26.0)
     ap.add_argument("--max-news-age-hours", type=float, default=30.0)
     ap.add_argument("--min-events", type=int, default=1000)
+    ap.add_argument("--paused", action="store_true", default=os.environ.get("PAKSH_FEED_PAUSED", "").lower() in ("1", "true", "yes"),
+                    help="updates are paused on purpose (also: PAKSH_FEED_PAUSED=1)")
     a = ap.parse_args()
-    problems, notes = run(a.url, a.max_build_age_hours, a.max_news_age_hours, a.min_events)
+    if a.paused:
+        print("note  updates are marked as intentionally paused - age limits are not enforced")
+    problems, notes = run(a.url, a.max_build_age_hours, a.max_news_age_hours, a.min_events, a.paused)
     for n in notes:
         print("ok   ", n)
     for p in problems:

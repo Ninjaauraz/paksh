@@ -1,0 +1,191 @@
+{
+ "_how": "Pairs of stories that look alike, each read and judged by hand on 2026-12-24 from the reports inside both stories. Used by tools/pair_benchmark.py. Never used to merge anything.",
+ "pairs": [
+  {
+   "a": 31175,
+   "b": 30633,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same festival-date explainer, same two publishers, same headlines."
+  },
+  {
+   "a": 31154,
+   "b": 30931,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same event: the company board reinstating its chief executive on 22-23 November."
+  },
+  {
+   "a": 30931,
+   "b": 30796,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same event: the company board reinstating its chief executive on 22-23 November."
+  },
+  {
+   "a": 30796,
+   "b": 30719,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same event: the company board reinstating its chief executive on 22-23 November."
+  },
+  {
+   "a": 30719,
+   "b": 30604,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same event: the company board reinstating its chief executive on 22-23 November."
+  },
+  {
+   "a": 31154,
+   "b": 30796,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same event: the company board reinstating its chief executive on 22-23 November."
+  },
+  {
+   "a": 30931,
+   "b": 30719,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same event: the company board reinstating its chief executive on 22-23 November."
+  },
+  {
+   "a": 31154,
+   "b": 30719,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same event: the company board reinstating its chief executive on 22-23 November."
+  },
+  {
+   "a": 30796,
+   "b": 30604,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same event: the company board reinstating its chief executive on 22-23 November."
+  },
+  {
+   "a": 30931,
+   "b": 30604,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same event: the company board reinstating its chief executive on 22-23 November."
+  },
+  {
+   "a": 31154,
+   "b": 30604,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same event: the company board reinstating its chief executive on 22-23 November."
+  },
+  {
+   "a": 31257,
+   "b": 30931,
+   "label": "INCORRECT CLUSTER",
+   "why": "31257 is not one event: it mixes market reaction, personal-life coverage and other technology news with the reinstatement."
+  },
+  {
+   "a": 31257,
+   "b": 31154,
+   "label": "INCORRECT CLUSTER",
+   "why": "31257 is not one event: it mixes market reaction, personal-life coverage and other technology news with the reinstatement."
+  },
+  {
+   "a": 31257,
+   "b": 30796,
+   "label": "INCORRECT CLUSTER",
+   "why": "31257 is not one event: it mixes market reaction, personal-life coverage and other technology news with the reinstatement."
+  },
+  {
+   "a": 31257,
+   "b": 30719,
+   "label": "INCORRECT CLUSTER",
+   "why": "31257 is not one event: it mixes market reaction, personal-life coverage and other technology news with the reinstatement."
+  },
+  {
+   "a": 31257,
+   "b": 30604,
+   "label": "INCORRECT CLUSTER",
+   "why": "31257 is not one event: it mixes market reaction, personal-life coverage and other technology news with the reinstatement."
+  },
+  {
+   "a": 30100,
+   "b": 29734,
+   "label": "INCORRECT CLUSTER",
+   "why": "29734 mixes the India-Japan ministers' meeting in Tokyo with the Shenzhen summit; 30100 is the summit alone."
+  },
+  {
+   "a": 30094,
+   "b": 29737,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same remarks abroad and the same party's response, reported over consecutive days."
+  },
+  {
+   "a": 30189,
+   "b": 29736,
+   "label": "SEPARATE DEVELOPMENT",
+   "why": "Same cyclone, but one covers its formation and forecast, the other the evacuations a day or two later."
+  },
+  {
+   "a": 31155,
+   "b": 30935,
+   "label": "INCORRECT CLUSTER",
+   "why": "30935 mixes two different players' records; 31155 is one of them."
+  },
+  {
+   "a": 30806,
+   "b": 30149,
+   "label": "INCORRECT CLUSTER",
+   "why": "30149 mixes Japan's airspace protest with the sinking of a Russian ship off Libya, two unrelated events."
+  },
+  {
+   "a": 30846,
+   "b": 30149,
+   "label": "INCORRECT CLUSTER",
+   "why": "30149 mixes Japan's airspace protest with the sinking of a Russian ship off Libya, two unrelated events."
+  },
+  {
+   "a": 30806,
+   "b": 30846,
+   "label": "INCORRECT CLUSTER",
+   "why": "Both cover the ship sunk off Libya, but 30846 also mixes in strikes on Kyiv and airspace violations."
+  },
+  {
+   "a": 31353,
+   "b": 30846,
+   "label": "SEPARATE DEVELOPMENT",
+   "why": "31353 is later: leaked casualty data and further ship strikes."
+  },
+  {
+   "a": 31353,
+   "b": 30806,
+   "label": "SEPARATE DEVELOPMENT",
+   "why": "31353 is later: leaked casualty data and further ship strikes."
+  },
+  {
+   "a": 30940,
+   "b": 30544,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same official, same sentence, same day. 30940 also contains two unrelated reports that do not belong in it."
+  },
+  {
+   "a": 29883,
+   "b": 29775,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same candidacy; 29883 adds one confederation's backing two days later."
+  },
+  {
+   "a": 30457,
+   "b": 30526,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same factory fire, same days; the toll was still rising."
+  },
+  {
+   "a": 31230,
+   "b": 29817,
+   "label": "INCORRECT CLUSTER",
+   "why": "31230 is a general box-office round-up; 29817 is one film."
+  },
+  {
+   "a": 30547,
+   "b": 30389,
+   "label": "RELATED DISTINCT EVENT",
+   "why": "One is a week on Wall Street, the other world share prices on particular days."
+  },
+  {
+   "a": 31228,
+   "b": 30533,
+   "label": "GENUINE DUPLICATE",
+   "why": "Same company, same decision to move its listing."
+  }
+ ]
+}

@@ -34,6 +34,7 @@ venv/
 # into _site/ (see _publish_build) - transient, never meant to be committed.
 _site.building/
 _site.old/
+_site.publishing
 
 # NOTE: _site/ IS committed on purpose - it's what Vercel serves.
 *.db
@@ -71,3 +72,7 @@ _og_preview/
 
 # runlocked reclaim guard + any stale-lock leftovers (2026-10-14 hardening)
 .pipeline.lock*
+
+# feed_health.py runtime state
+.feed_pause.json
+.feed_health_state.json

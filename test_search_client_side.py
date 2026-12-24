@@ -41,7 +41,7 @@ src = (ROOT / "static" / "app.jsx").read_text(encoding="utf-8")
 NODE = shutil.which("node")
 
 print("=== A: no server search endpoint is used ===")
-check("A1: the app never asks apiGet() for a 'search' resource", not re.search(r'apiGet\(\s*["\']search', src))
+check("A1: the app never asks apiGet() for a 'search' resource", not re.search(r'apiGet\(\s*["\']search["\'/?]', src))
 check("A2: no fetch()/URL string targets /api/search",
       not re.search(r'(fetch\(|apiGet\(|API_BASE\s*\+)[^;\n]*api/search', src))
 check("A3: the old server-driven result plumbing is gone (no stale-response token, no searchRows state setter, "
@@ -50,7 +50,8 @@ check("A3: the old server-driven result plumbing is gone (no stale-response toke
       and not re.search(r"(const|function)\s+toSearchCard", src))
 
 print("\n=== B: the matcher (the app's real code, executed in Node) ===")
-m = re.search(r"const searchRows = useMemo\(\(\)=>\{.*?\},\[searchStatus,debouncedQuery,allEvents,lang\]\);", src, re.S)
+m = re.search(r"const searchRows = useMemo\(\(\)=>\{.*?\},\[searchStatus,debouncedQuery,searchPool,lang\]\);", src, re.S)
+RANK = src[src.index("    const searchNorm="):src.index("    /* ---------------- dialogs")]
 check("B0: the matcher block is present in app.jsx", m is not None)
 EVENTS = [
     {"id": 1, "title": "Election Commission announces dates", "title_hi": "चुनाव आयोग ने तारीखों की घोषणा की", "summary": "Voting will be held in phases.", "summary_hi": "मतदान चरणों में होगा।"},
@@ -61,8 +62,8 @@ EVENTS = [
 
 def run_matcher(query, status="ready"):
     js = ("const useMemo=(f)=>f(); const toCard=(e,l)=>e.id; const lang='en';"
-          "const searchStatus=%s; const debouncedQuery=%s; const allEvents=%s;" % (json.dumps(status), json.dumps(query), json.dumps(EVENTS))
-          + m.group(0) + "console.log(JSON.stringify(searchRows));")
+          "const searchStatus=%s; const debouncedQuery=%s; const searchPool=%s;" % (json.dumps(status), json.dumps(query), json.dumps(EVENTS))
+          + RANK + m.group(0) + "console.log(JSON.stringify(searchRows));")
     r = subprocess.run([NODE, "-e", js], capture_output=True, text=True, timeout=60)
     return json.loads(r.stdout) if r.returncode == 0 else ("ERR", r.stderr[-200:])
 
@@ -75,9 +76,12 @@ if NODE and m:
     check("B5: the English UI still finds a Hindi-only match and vice versa ('मतदान' -> #1)", run_matcher("मतदान") == [1])
     check("B6: no match -> empty list", run_matcher("zzzqqqxx") == [])
     check("B7: regex/HTML metacharacters are treated as plain text and cannot crash the matcher",
-          run_matcher("((<script>alert(1)</script>[*") == [] and run_matcher("a.*") == [])
+          run_matcher("((<script>alert(1)</script>[*") == [] and run_matcher(".*") == [] and run_matcher("a.*") == run_matcher("a"))
+    check("B12: punctuation around words does not lose a match", run_matcher("budget, tax!") == run_matcher("budget tax") == [2])
     check("B8: nothing is matched until the status is 'ready' (e.g. still loading the archive)",
           run_matcher("election", status="loading") == [] and run_matcher("election", status="pending") == [])
+    check("B10: a headline match ranks above a summary-only match ('tax' -> #2 then #3)", run_matcher("tax") == [2, 3])
+    check("B11: nukta and case do not matter ('तारीखों' finds 'तारीख़ों' style spellings)", run_matcher("तारीख़ों") == [1])
     check("B9: events with null/empty fields are handled (no exception)", run_matcher("delays") == [3])
 else:
     SKIPPED.append("B (node or matcher block missing)")
@@ -92,18 +96,21 @@ check("C3: 'pending' covers the debounce gap (no flash of the browse feed)",
 for st in ("pending", "browsing", "error", "loading", "ready"):
     check(f'C4: searchStatus can be "{st}"', f'"{st}"' in src[src.index("const searchStatus"):src.index("const searchRows")])
 
-print("\n=== D: the archive is what search runs over ===")
-check("D1: the archive loads for the search route once there is a query",
-      'route.view==="search" && (query||"").trim()' in src)
-check("D2: it is the static archive file that is fetched", 'apiGet("events-archive")' in src)
-check("D3: an archive failure becomes an explicit 'error' state, not a silent zero-result",
-      'archive==="error" ? "error"' in src and 'setArchive("error")' in src)
+print("\n=== D: what search downloads ===")
+check("D1: search reads the compact index, and only once there is a query",
+      'route.view!=="search"||searchIndex!==null||!(query||"").trim()' in src and 'apiGet("search-index")' in src)
+check("D2: the full archive is a fallback or an explicit request, never the default",
+      'const wantsArchive=topicRows[route.topic]==="error" || deepSearch || (route.view==="search" && searchIndex==="error");' in src
+      and 'apiGet("events-archive")' in src)
+check("D3: only the failure of BOTH becomes 'error' - never a silent zero-result",
+      '(searchIndex==="error" && archive==="error") ? "error"' in src and 'setArchive("error")' in src)
 
 print("\n=== E: SearchPage is driven by searchStatus ===")
-check("E1: SearchPage takes searchStatus", "function SearchPage({ t, lang, query, setQuery, results, browseCards, searchStatus, open })" in src)
+check("E1: SearchPage takes searchStatus", re.search(r"function SearchPage\(\{[^}]*searchStatus", src) is not None)
 check("E2: it renders the pending / loading / error states",
       all(f'searchStatus==="{s}"' in src for s in ("pending", "loading", "error")))
 check("E3: the parent passes searchStatus in", "searchStatus={searchStatus}" in src)
+check("E4: long result lists are paged, not rendered whole", "list.slice(0,shown)" in src)
 
 print("\n=== F: app.jsx compiles with the project's Babel (into a temp file, _site untouched) ===")
 babel = ROOT / "vendor" / "babel.min.js"
