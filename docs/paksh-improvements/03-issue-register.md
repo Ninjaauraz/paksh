@@ -6,6 +6,7 @@ Status: Fixed (on the branch, not live), Partial, Deferred, Blocked, Kept.
 | ID | P | Issue and evidence | Part | Cause | Change | Checked by | Risk | Status |
 |---|---|---|---|---|---|---|---|---|
 | P0-1 | P0 | Publishing stopped 24 Nov; five failed cycles | `export_static.py` | Windows refused the final folder swap; holder not proven | copy into place when refused; log child output | `test_phase30cg_export_lock` | low | Fixed; first live run still to be watched |
+| P1-13 | P1 | Job lock could crash a job or be left behind when another process was reading it, so the always-on loop could wait for itself | `runlocked.py` | Windows refuses to delete an open file; one place crashed, another ignored it | retry up to 2 s, warn if still refused | `test_lock_release`, `test_launch_path_hardening` 16 times | low | Fixed |
 | P1-1 | P1 | "Today" and "most covered today" on month-old news | front page | label ignored dates | Indian-day rules, pause notice | `test_reader_ui`, `test_browser` | low | Fixed |
 | P1-2 | P1 | Nobody told that updates had failed | operations | no single health check | `feed_health.py`, `paksh.bat status`, pause mode | `test_feed_health` | low | Fixed |
 | P1-3 | P1 | 12,509 stories had no publication date; time shown was Paksh's own | exporter | older analysis paths | filled from reports at export | `test_static_pages` | low | Fixed |
@@ -36,6 +37,9 @@ Status: Fixed (on the branch, not live), Partial, Deferred, Blocked, Kept.
 | P3-2 | P3 | Small tap targets (15px) | header, footer | | 24px minimum | page check | none | Fixed |
 | P3-3 | P3 | Two "new here" boxes | front page | | one at a time | screenshots | none | Fixed |
 | P3-4 | P3 | Orphan article rows (10,015), 15 empty events | database | old rebuilds | reported only | | | Deferred |
+| P3-6 | P3 | "Widely covered" shown on a story with two votes | front page | label had no minimum | needs five votes, otherwise "Lead story" | `test_reader_ui` | none | Fixed |
+| P2-15 | P2 | 61 Hindi headlines contain letters of another script | writing step | AI provider slip | listed by `data_quality_report.py` | report | needs rewriting by the provider or a person | Deferred |
+| P2-16 | P2 | Hindi view hides stories covered mainly in English | app | June decision | stated on Coverage Gaps | n/a | editorial | Owner decision |
 | P3-5 | P3 | README described an old setup | docs | | corrected start section | read through | none | Fixed |
 
 Kept because it is already strong: one-vote-per-publisher arithmetic, editor-set ratings, static hosting, security headers, consent-gated analytics, job interlock, balanced sampling for framing, share-card generator.

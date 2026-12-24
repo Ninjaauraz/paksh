@@ -48,6 +48,7 @@ A, B, OLD = card("2026-11-24T18:45:00", 2, 5, 3), card("2026-11-24T18:50:00", 4,
 check("'Most covered today' only for today's most covered story", js("leadLabel(%s,[%s,%s,%s],'en',%s)" % (B, A, B, OLD, now)) == "Most covered today")
 check("a leading story that is not the most covered does not claim it", js("leadLabel(%s,[%s,%s],'en',%s)" % (A, A, B, now)) == "Leading today")
 check("an old story never says 'today'", js("[leadLabel(%s,[%s],'en',%s),leadLabel(%s,[%s],'hi',%s)]" % (OLD, OLD, now, OLD, OLD, now)) == ["Widely covered", "व्यापक रूप से कवर"])
+check("two votes are not called widely covered", js("leadLabel(%s,[],'en',%s)" % (card("2026-11-10T10:00:00", 0, 2, 0), now)) == "Lead story")
 check("a missing date is never fresh", js("[hoursOld(null)>1e9,isTodayIST('')]") == [True, False])
 
 print("\n=== counts ===")

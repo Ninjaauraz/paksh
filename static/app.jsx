@@ -598,7 +598,8 @@ const {useState,useEffect,useMemo,useRef}=React;
         const most=(cards||[]).filter(c=>isTodayIST(c.created_at,now)).every(c=>ratedVotes(c)<=ratedVotes(lead));
         return most?tx(lang,"Most covered today","आज सबसे ज़्यादा कवरेज"):tx(lang,"Leading today","आज की प्रमुख ख़बर");
       }
-      return tx(lang,"Widely covered","व्यापक रूप से कवर");
+      // "Widely" has to be earned: at least five rated publishers.
+      return ratedVotes(lead)>=5?tx(lang,"Widely covered","व्यापक रूप से कवर"):tx(lang,"Lead story","मुख्य ख़बर");
     };
     const domSide=(bias)=>["left","center","right"].reduce((a,b)=>(bias[b]||0)>(bias[a]||0)?b:a,"left");
     const tword=(lang)=> (n)=> n===1?STR[lang].source:STR[lang].sources;
@@ -754,7 +755,7 @@ const {useState,useEffect,useMemo,useRef}=React;
               card uses, editorial 16:9 crop, bounded by the main well's own column.
               No photo: no frame. A photo that fails to load shrinks to a thin band. */}
           {story.img && <Thumb src={story.img} topic={story.topic} title={story.headline} ratio="16 / 9" t={t} lang={lang} className="mb-5" eager />}
-          <div className={`eyebrow accent-clay ${lang==="hi"?"deva":""}`} style={{letterSpacing:lang==="hi"?0:".14em"}}>{label||tx(lang,"Widely covered","व्यापक रूप से कवर")}{tp?` · ${tp}`:""}</div>
+          <div className={`eyebrow accent-clay ${lang==="hi"?"deva":""}`} style={{letterSpacing:lang==="hi"?0:".14em"}}>{label||tx(lang,"Lead story","मुख्य ख़बर")}{tp?` · ${tp}`:""}</div>
           <h2 className={`headline pk-rise mt-3 text-[36px] sm:text-[44px] lg:text-[54px] ${t.tp} ${readCls(lang)} group-hover:underline decoration-1 underline-offset-4`} style={{lineHeight:lang==="hi"?1.12:1.04,letterSpacing:lang==="hi"?0:"-0.024em",textWrap:"balance"}}>{story.headline}</h2>
           <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_250px] lg:gap-8">
             {story.lead && <p className={`text-[16px] lg:text-[17.5px] ${t.ts} ${readCls(lang)} lc-4`} style={{lineHeight:lang==="hi"?1.85:1.6,textWrap:"pretty"}}>{story.lead}</p>}

@@ -8,7 +8,7 @@ paksh.db -> export_static.py + static_pages.py -> _site.building -> _site -> git
 
 | Built file | Used by | Notes |
 |---|---|---|
-| `data/front.json` (new) | first load of the front page | about 51 KB compressed, one tenth of `events.json` |
+| `data/front.json` (new) | first load of the front page | about 69 KB compressed, one eighth of `events.json` |
 | `data/events.json` | feed | newest 1,500 stories, loads after the front page is on screen |
 | `data/search-index.json` + `-older.json` (new) | search | newest 3,000 first, the rest behind it; replaces a 5.5 MB download |
 | `data/events/<id>.json` | story page | gains `first_report_at` and a date per report |

@@ -3,7 +3,7 @@
 - Page language follows the reader (`<html lang>`), in this order: `?lang=` in the link, saved choice, Hindi browser, English.
 - Shared links carry `?lang=hi` when the page is being read in Hindi. Numbers, filters, notices, share cards and errors exist in both languages.
 - Search ignores nukta and accent differences.
-- 1 Hindi title of 16,247 has no Hindi script (15554).
+- 1 Hindi title of 16,247 has no Hindi script (15554); 61 have letters of another script inside a word (for example 31357). Run `py data_quality_report.py` for the list.
 
 ## For a native Hindi editor to decide
 I did not change these; they are editorial.

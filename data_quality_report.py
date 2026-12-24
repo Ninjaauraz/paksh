@@ -20,6 +20,8 @@ import database
 import paksh_paths
 
 DEVA = re.compile(r"[\u0900-\u097F]")
+# Letters of a third script, or Latin letters fused into a Hindi word: a sign the translation model slipped.
+MIXED = re.compile(r"[\u0400-\u04FF\u0600-\u06FF\u0980-\u0DFF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]|[\u0900-\u097F][A-Za-z]|[A-Za-z][\u0900-\u097F]")
 META = re.compile(r"\b(provided (articles?|coverage|text|sources?|information|snippets?)|the (articles?|coverage) (do|does) not (provide|contain|mention|specify)|as an ai\b|no (specific )?(details|information) (is|are|was|were) (provided|available|given))", re.I)
 
 
@@ -42,6 +44,7 @@ def audit(recent_n=1500):
     add("no_summary", "no summary", [e["id"] for e in ev if not (e.get("summary") or "").strip()], n)
     add("no_hindi_title", "no Hindi headline", [e["id"] for e in ev if not (e.get("title_hi") or "").strip()], n)
     add("hindi_title_not_hindi", "Hindi headline has no Devanagari", [e["id"] for e in ev if (e.get("title_hi") or "").strip() and not DEVA.search(e["title_hi"])], n)
+    add("hindi_title_mixed_script", "Hindi headline has another script inside a word", [e["id"] for e in ev if MIXED.search(e.get("title_hi") or "")], n)
     add("hindi_summary_not_hindi", "Hindi summary has no Devanagari", [e["id"] for e in ev if (e.get("summary_hi") or "").strip() and not DEVA.search(e["summary_hi"])], n)
     add("english_title_in_hindi", "English headline is in Devanagari", [e["id"] for e in ev if DEVA.search(e.get("title") or "")], n)
     add("no_publish_time", "no publish time recorded (the page falls back to when Paksh first processed it)", [e["id"] for e in ev if not e.get("published_at")], n)

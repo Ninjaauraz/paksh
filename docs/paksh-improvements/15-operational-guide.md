@@ -35,7 +35,7 @@ Press Ctrl+C once in that window and wait for the prompt. Never pull the card ou
 | Database folder not found | the D: card is missing. Plug it in and retry |
 | Summaries look like copied sentences | the AI providers were busy. It recovers by itself |
 | Site old but status healthy here | the push failed. Open GitHub Desktop and push |
-| Preview says no finished build | `.\paksh.bat export` first (about 15 to 25 minutes) |
+| Preview says no finished build | `.\paksh.bat export` first (about 12 to 20 minutes) |
 
 ## Every week
 `.\paksh.bat backup`, then `.\paksh.bat status`. Every month: read `py data_quality_report.py`.
