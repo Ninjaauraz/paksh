@@ -7,6 +7,7 @@ All database access lives here. SQLite — a real SQL database in a single file
 V2 adds: article images, event topics, dominant-lean + Blindspot computation.
 """
 
+import re
 import sqlite3
 import json
 from datetime import datetime
@@ -784,7 +785,25 @@ def _event_summary_row(r):
 # #23755) could be "complete" and still public. Same grandfather rule: an event
 # with no evidence_status key (analysed before this field existed) is unaffected.
 # Only an explicit NEEDS_REVIEW or INSUFFICIENT_EVIDENCE hides an event.
+# 2026-12-24: 23 published stories had headlines such as "No new information provided in coverage" - the summariser
+# describing its own input instead of an event. They are hidden, not deleted, and a re-analysis that produces a real
+# headline brings the story back. Deliberately narrow: the WHOLE headline must be that sentence, so real
+# news such as "No evidence of tampering, says EC" never matches.
+_EMPTY_HEADLINE = re.compile(
+    r"^(no (?:(?:new|major|significant|substantive|specific|relevant|concrete|clear|indian|new movie) )*"
+    r"(?:event|information|news|coverage|releases)(?: (?:event|details|information|coverage))*"
+    r"(?: (?:reported|provided|found|covered|available))?"
+    r"(?: (?:in|by|across|for) (?:the )?(?:provided )?(?:international )?(?:coverage|outlets|event|wire reports))?"
+    r"|insufficient information regarding .+)[.]?$", re.I)
+
+
+def is_empty_headline(title) -> bool:
+    return bool(_EMPTY_HEADLINE.match((title or "").strip()))
+
+
 def _is_publishable(e: dict) -> bool:
+    if is_empty_headline(e.get("title")):
+        return False
     if e.get("content_complete") is False:
         return False
     return e.get("evidence_status") not in ("NEEDS_REVIEW", "INSUFFICIENT_EVIDENCE")

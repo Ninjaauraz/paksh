@@ -23,4 +23,8 @@ jobs:
           sparse-checkout: site_watch.py
           sparse-checkout-cone-mode: false
       - name: Check paksh.news
+        # During a deliberate pause, set the repository variable PAKSH_FEED_PAUSED to 1 (GitHub > Settings >
+        # Secrets and variables > Actions > Variables) to stop the "stale" emails; outages still alert.
+        env:
+          PAKSH_FEED_PAUSED: ${{ vars.PAKSH_FEED_PAUSED }}
         run: python3 site_watch.py --url https://paksh.news

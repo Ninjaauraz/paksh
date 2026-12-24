@@ -231,3 +231,7 @@
    from --pk-focus-ring/--pk-focus-ring-width/--pk-focus-ring-offset above, with the original
    hex/px values kept as inline `var()` fallbacks. (Dark mode retired 6.3B.10 - this used to be
    tokenized against a light+`.dark` pair; now there's only one palette.) */
+
+/* ---- Smallest comfortable tap area (WCAG 2.2, 2.5.8): text buttons and footer links are at least 24px. ---- */
+button{min-height:24px;min-width:24px;}
+footer a{display:inline-block;min-height:24px;line-height:24px;}

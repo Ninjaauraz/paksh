@@ -71,3 +71,7 @@ _og_preview/
 
 # runlocked reclaim guard + any stale-lock leftovers (2026-10-14 hardening)
 .pipeline.lock*
+
+# feed_health.py runtime state
+.feed_pause.json
+.feed_health_state.json

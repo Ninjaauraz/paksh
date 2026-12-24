@@ -52,8 +52,8 @@ isthin = re.search(r"const isThinCoverage\s*=\s*total\s*<=\s*3\s*;", src)
 check("1c: gated on the EXISTING `total` outlet count (same number already shown in metaLine), "
       "threshold <=3, no new field introduced", isthin is not None)
 check("1d: the note is rendered in the meta line via ui(\"thinCoverage\",lang), same visual "
-      "register as the existing AUTO tag (uppercase mono span), not a new component",
-      re.search(r'\{isThinCoverage && <> · <span className="uppercase">\{ui\("thinCoverage",lang\)\}</span></>\}', src) is not None)
+      "register as the existing AUTO tag, not a new component",
+      re.search(r'\{isThinCoverage && <> · \{ui\("thinCoverage",lang\)\}</>\}', src) is not None)
 check("1e: total_sources/story.sources itself is not modified anywhere near this change "
       "(no reassignment of `total`)",
       not re.search(r"total\s*=\s*(?!story\.sources)", src[src.find("const isThinCoverage"):src.find("const isThinCoverage") + 200]))
@@ -72,7 +72,7 @@ if method_note and blindspot_ui:
     check("2d: the reused HI text is BYTE-IDENTICAL to BlindspotPage's methodNote", hi_new == hi_orig)
 check("2e: the explanation is gated on the SAME story.blindspot flag that already gates the "
       "existing BlindspotBadge (renders nothing when absent)",
-      re.search(r'\{story\.blindspot && <p className=[^>]*>\{ui\("blindspotNote",lang\)\}</p>\}', src) is not None)
+      re.search(r'\{story\.blindspot && <p className=[^>]*>\{gapSentence\(story,story\.blindspot,lang\)\} \{ui\("blindspotNote",lang\)\}</p>\}', src) is not None)
 check("2f: the existing BlindspotBadge line itself is untouched",
       '{story.blindspot && <BlindspotBadge side={story.blindspot} t={t} lang={lang} />}' in src)
 check("2g: no new section/modal component was introduced for this (it's a <p>, not a component)",
