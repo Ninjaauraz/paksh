@@ -7,6 +7,7 @@ import json
 import re
 import sys
 import threading
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 try:
@@ -77,7 +78,14 @@ with sync_playwright() as p:
     top = pg.locator('main a[href^="/story/"]').first.bounding_box()
     check("nothing sits between the masthead and the news", top and top["y"] < 260, top)
     main_text = pg.inner_text("main").lower()
-    check("no notices or welcome strips, and old news is never called today's", not [x for x in ("updates are paused", "last updated", "new here?", "covered today", "leading today") if x in main_text])
+    check("no notices or welcome strips", not [x for x in ("updates are paused", "last updated", "new here?") if x in main_text])
+    # "today" is only true of a lead that arrived today, Indian time (created_at is UTC).
+    lead_id = pg.locator('main a[href^="/story/"]').first.get_attribute("href").rsplit("/", 1)[1]
+    lead = next(e for e in json.loads(pg.request.get(BASE + "/data/front.json").text())["events"] if str(e["id"]) == lead_id)
+    ist = timedelta(hours=5, minutes=30)
+    arrived = (datetime.fromisoformat(lead["created_at"][:19]) + ist).date()
+    is_today = arrived == (datetime.now(timezone.utc) + ist).date()
+    check("the lead is called today's only when it arrived today", is_today == ("covered today" in main_text or "leading today" in main_text), (lead["created_at"], is_today))
     check("no empty advertising frames", "SPACE AVAILABLE" not in pg.inner_text("body"))
     box = pg.get_by_role("button", name="Decline").bounding_box()
     last = pg.locator('main a[href^="/story/"]').last.bounding_box()
