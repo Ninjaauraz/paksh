@@ -1748,12 +1748,10 @@ def _export():
                              "<ol>%s</ol>" % "".join("<li>%s: %s</li>" % (_html.escape((v["date"] or "")[:10]), pages.link("/story/%s" % v["id"], v["title"])) for v in reversed(x["events"])))),
                 encoding="utf-8")
         # The homepage: the same shell and markers, with today's real headlines instead of an empty skeleton.
-        _latest = max((e.get("published_at") or "" for e in recent), default="")
         (OUT / "index.html").write_text(pages.set_body(shell, pages.page_body(
-            'One story. Every <span lang="hi">पक्ष</span>.',
-            ["See how India's news outlets cover the same story, what they emphasise, and what others miss.",
-             "Latest report included: %s UTC." % _html.escape(_latest[:16].replace("T", " "))],
-            pages.lead_story(_front[0]) if _front else "", pages.story_list(_front[1:]), pages.section("Topics", _topic_links))), encoding="utf-8")
+            "Top Stories", [],
+            pages.lead_story(_front[0]) if _front else "", pages.story_list(_front[1:]), pages.section("Topics", _topic_links),
+            pages.section("About Paksh", "<p>One story. Every <span lang=\"hi\">पक्ष</span>. See how India's news outlets cover the same story, what they emphasise, and what others miss.</p>"))), encoding="utf-8")
         # Private and utility screens: the app without an indexable copy of the homepage.
         _app = _page_meta_html(shell, title="Paksh", description="Paksh", canonical_url=None, noindex=True)
         (OUT / "app.html").write_text(_app, encoding="utf-8")

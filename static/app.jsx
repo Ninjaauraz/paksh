@@ -590,7 +590,6 @@ const {useState,useEffect,useMemo,useRef}=React;
     const istDay=(ts)=>{ try{ return new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}); }catch(e){ return ""; } };
     const isTodayIST=(iso,now)=>{ const ts=_ts(iso); return !isNaN(ts) && istDay(ts)===istDay(now||Date.now()); };
     const hoursOld=(iso,now)=>{ const ts=_ts(iso); return isNaN(ts)?Infinity:Math.max(0,((now||Date.now())-ts)/3600000); };
-    const STALE_HOURS=24;        // older than this and the site stops implying the news is current
     const DEVELOPING_HOURS=72;   // a thread counts as "developing" only while it is still being updated
     // Labels are claims, so each has a rule. "Most covered today" is used only when the story has a report
     // from today (IST) AND no other story from today has more rated publications.
@@ -1078,7 +1077,7 @@ const {useState,useEffect,useMemo,useRef}=React;
         </nav>
       );
     }
-    function Footer({ t, lang, go }) {
+    function Footer({ t, lang, go, onSetup }) {
       return (
         <footer className={`mt-12 border-t ${t.border} ${t.surface}`}>
           <div className="mx-auto max-w-[1280px] px-4 sm:px-10 py-9">
@@ -1099,6 +1098,7 @@ const {useState,useEffect,useMemo,useRef}=React;
                 ))}
                 <a href="/contact" onClick={e=>{ e.preventDefault(); _adIntent=true; go("contact"); }} className={`text-[13px] font-medium ${t.ts} hover:${t.tp} ${lang==="hi"?"deva":""}`}>{tx(lang,"Advertise","विज्ञापन दें")}</a>
                 <button onClick={()=>go("settings")} className={`text-[13px] font-medium ${t.ts} hover:${t.tp} ${lang==="hi"?"deva":""}`}>{lang==="hi"?"सेटिंग्स":"Settings"}</button>
+                <button onClick={onSetup} className={`text-[13px] font-medium ${t.ts} hover:${t.tp} ${lang==="hi"?"deva":""}`}>{tx(lang,"Choose sections","सेक्शन चुनें")}</button>
               </div>
             </div>
             {/* Sponsor credit - renders nothing until a sponsor is configured in SPONSOR */}
@@ -1341,7 +1341,7 @@ const {useState,useEffect,useMemo,useRef}=React;
         </div>
       );
     }
-    function HomeView({ cards, gapLeft, gapRight, topics, counts, stats, t, lang, open, goTopic, go, auth, lens, interests, interestSectionIds, openHelp, storylines, goStoryline, goStorylines, freshness, welcome }) {
+    function HomeView({ cards, gapLeft, gapRight, topics, counts, stats, t, lang, open, goTopic, go, auth, lens, interests, interestSectionIds, openHelp, storylines, goStoryline, goStorylines }) {
       // de-dup partition: every story appears in exactly ONE place. Ranking (importance:
       // breadth of distinct outlets across L/C/R, decayed by recency) is UNTOUCHED — the
       // top-ranked story leads, the rest fall into the tier ladder in ranked order.
@@ -1384,8 +1384,6 @@ const {useState,useEffect,useMemo,useRef}=React;
       const strip=take(cards,1)[0];
 
       const pad="px-4 sm:px-10";
-      const newest=cards.reduce((mx,c)=>((c.created_at||"")>mx?c.created_at:mx),"");
-      const stale=hoursOld(newest)>STALE_HOURS;
       const browse=(
         <div className="mt-9 flex justify-center">
           <a href="/topics" onClick={e=>{ e.preventDefault(); go("topics"); }} className={`inline-block border px-5 py-2.5 eyebrow ${t.border} ${t.ts} hover:${t.tp} ${lang==="hi"?"deva":""}`} style={{letterSpacing:lang==="hi"?0:".08em"}}>{lang==="hi"?"सभी सेक्शन देखें":"Browse all sections"} →</a>
@@ -1400,20 +1398,8 @@ const {useState,useEffect,useMemo,useRef}=React;
               National/International moved into Header's single nav rail (home view only,
               see Header). The per-article bias instrument (BiasPill) below is what a reader
               actually needs, on every story, not one extra aggregate at the top. */}
-          {/* What Paksh is, in one line, with the two things to do here. Text only and compact on purpose. */}
-          <div className={pad}>
-            <div className="flex flex-col gap-x-8 gap-y-1.5 py-3 md:flex-row md:items-baseline md:justify-between" style={{borderBottom:`1px solid ${t.line}`}}>
-              <div className="min-w-0 md:flex md:items-baseline md:gap-4">
-                <h1 className={`headline shrink-0 text-[19px] ${t.tp} ${readCls(lang)}`}>{lang==="hi"?"एक खबर। हर पक्ष।":<>One story. Every <span lang="hi" className="brand-hi">पक्ष</span>.</>}</h1>
-                <p className={`mt-0.5 text-[12.5px] leading-snug md:mt-0 ${t.ts} ${isHi(lang)}`}>{tx(lang,"See how India's news outlets cover the same story, what they emphasise, and what others miss.","देखें कि भारत के समाचार माध्यम एक ही खबर को कैसे कवर करते हैं, किस बात पर ज़ोर देते हैं और दूसरों से क्या छूट जाता है।")}</p>
-              </div>
-              <div className={`flex shrink-0 gap-5 text-[12px] font-semibold ${t.tp} ${isHi(lang)}`}>
-                <a href="#top-stories" className="underline underline-offset-4">{stale?tx(lang,"Compare coverage","कवरेज की तुलना करें"):tx(lang,"Compare today's coverage","आज की कवरेज की तुलना करें")}</a>
-                <a href="/blindspot" onClick={e=>{ e.preventDefault(); go("blindspot"); }} className="underline underline-offset-4">{tx(lang,"Explore coverage gaps","कवरेज का अंतर देखें")}</a>
-              </div>
-            </div>
-          </div>
-          {welcome}
+          {/* News first: nothing visible sits between the masthead and the first story (owner decision, 24 Dec 2026). */}
+          <h1 className="sr-only">{lang==="hi"?"एक खबर। हर पक्ष।":<>One story. Every <span lang="hi">पक्ष</span>.</>}</h1>
 
           {/* FRONT PAGE — prototype 2.1fr / 1fr: a main well (Top Stories header + hero + a 2×2
               secondary grid) beside a rail (personalization / onboarding · Coverage Gaps · ad). */}
@@ -1421,11 +1407,9 @@ const {useState,useEffect,useMemo,useRef}=React;
             <div className="grid lg:grid-cols-[2.1fr_1fr]">
               {/* main well */}
               <div className="min-w-0 py-4 lg:py-6 lg:border-r lg:pr-7" style={{borderColor:t.line}}>
-                <div id="top-stories" className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2" style={{borderBottom:`2px solid ${t.ink}`}}>
-                  <h2 className={`text-[13px] font-bold uppercase ${t.tp} ${lang==="hi"?"deva":""}`} style={{letterSpacing:lang==="hi"?0:".08em"}}>{stale?tx(lang,"Latest available coverage","नवीनतम उपलब्ध खबरें"):STR[lang].topNews}</h2>
-                  {newest && <span className={`text-[11.5px] ${stale?t.blind:t.tf} ${isHi(lang)}`}>{tx(lang,"Last updated: ","आख़िरी अपडेट: ")}{absDate(newest,lang)}</span>}
+                <div className="pb-2" style={{borderBottom:`2px solid ${t.ink}`}}>
+                  <h2 className={`text-[13px] font-bold uppercase ${t.tp} ${lang==="hi"?"deva":""}`} style={{letterSpacing:lang==="hi"?0:".08em"}}>{STR[lang].topNews}</h2>
                 </div>
-                {stale && <p role="status" className={`border-b py-2.5 text-[12.5px] leading-relaxed ${t.ts} ${t.border} ${isHi(lang)}`}>{tx(lang,`Updates are paused or delayed. The newest report here is ${timeAgo(newest,"en")}. Everything below is real coverage from that time, not today's news.`,`अपडेट रुके हुए हैं या देर से आ रहे हैं। यहाँ की सबसे नई रिपोर्ट ${timeAgo(newest,"hi")} की है। नीचे की कवरेज उसी समय की है, आज की नहीं।`)}</p>}
                 {lead && <div className="py-5" style={{borderBottom:`1px solid ${t.line}`}}><LeadStory story={lead} t={t} lang={lang} onOpen={open} label={leadLabel(lead,cards,lang)} /></div>}
                 {major && <MajorStory story={major} t={t} lang={lang} onOpen={open} />}
                 <div className="grid sm:grid-cols-2">
@@ -1438,8 +1422,7 @@ const {useState,useEffect,useMemo,useRef}=React;
               </div>
               {/* right rail */}
               <div className="min-w-0 py-4 lg:py-6 lg:pl-7 space-y-7">
-                {/* the strip above already greets a first-time reader; do not greet twice */}
-                {(auth||!welcome) && <RailPersonalize auth={auth} lens={lens} cards={cards} t={t} lang={lang} go={go} open={open} openHelp={openHelp} />}
+                <RailPersonalize auth={auth} lens={lens} cards={cards} t={t} lang={lang} go={go} open={open} openHelp={openHelp} />
                 {/* Coverage Gaps' rail teaser moved (6.3B.3) - it's now the full-width
                     InkGapBand reversal below, not a narrow rail item. */}
                 <DevelopingRail storylines={storylines} t={t} lang={lang} goStoryline={goStoryline} goStorylines={goStorylines} />
@@ -1531,28 +1514,17 @@ const {useState,useEffect,useMemo,useRef}=React;
         hi:"इस खबर में आरोप शामिल हैं। आरोप का मतलब दोष सिद्ध होना नहीं है, और पक्ष ने इनकी पुष्टि नहीं की है। नीचे मूल रिपोर्टें पढ़ें।"},
       casualties:{en:"The reports give different casualty figures. They may have changed over time, so check the newest reports below.",
         hi:"रिपोर्टों में हताहतों की संख्या अलग-अलग है। यह समय के साथ बदली हो सकती है, इसलिए नीचे सबसे नई रिपोर्टें देखें।"} };
-    // The interface and Paksh's own text are in Hindi; the reports stay in the language they were published in.
-    const hindiNote=(story)=>{ const o=story.outlets||[], hi=o.filter(x=>x.language==="hi").length, rest=o.length-hi;
-      const langs=[hi?`${hi} हिंदी में`:null, rest?`${rest} अंग्रेज़ी या अन्य भाषा में`:null].filter(Boolean).join(", ");
-      return (story.noHiSummary?"इस खबर का हिंदी सारांश उपलब्ध नहीं है, इसलिए सारांश अंग्रेज़ी में है। ":"शीर्षक और सारांश हिंदी में हैं। ")+(langs?`मूल रिपोर्टें: ${langs}।`:""); };
-    const numbersText=(n,lang)=> lang==="hi"
-      ? `${n.pubs} प्रकाशनों की ${n.reports} रिपोर्ट। इनमें से ${n.rated} की रेटिंग है`+(n.votes<n.rated?`, जो बार में ${n.votes} वोट गिने जाते हैं, क्योंकि एक ही स्वामी के प्रकाशनों का एक वोट होता है।`:"। बार में हर एक का एक वोट है।")+(n.intl||n.unrated?` ${n.intl+n.unrated} अंतरराष्ट्रीय या बिना रेटिंग वाले प्रकाशन सूची में हैं, पर गिने नहीं जाते।`:"")
-      : `${pl(n.reports,"report","reports")} from ${pl(n.pubs,"publication","publications")}. ${n.rated} ${n.rated===1?"is":"are"} rated`+(n.votes<n.rated?`, counted as ${pl(n.votes,"vote","votes")} in the bar because publications with the same owner share one vote.`:", each with one vote in the bar.")+(n.intl||n.unrated?` ${n.intl+n.unrated} international or unrated ${n.intl+n.unrated===1?"publication is":"publications are"} listed but not counted.`:"");
 
     /* ---------------- coverage gaps, stated carefully ---------------- */
     // "Not detected" is what Paksh can know. It can never know that a publication ignored a story.
     const gapState=(story,side)=>{ const c=story.counts||{}; if(ratedVotes(story)<3) return "insufficient"; return (c[side]||0)===0?"zero":"low"; };
     const GAP_STATE={ zero:["Zero detected coverage","कोई कवरेज नहीं मिली"], low:["Low detected coverage","कम कवरेज मिली"],
-      insufficient:["Insufficient evidence","पर्याप्त प्रमाण नहीं"], incomplete:["Incomplete monitoring","अधूरी निगरानी"], unavailable:["Data unavailable","डेटा उपलब्ध नहीं"] };
+      insufficient:["Insufficient evidence","पर्याप्त प्रमाण नहीं"] };
     const gapSentence=(story,side,lang)=>{ const n=((story.counts||{})[side])||0; const L=lbl(side,lang);
       const st=gapState(story,side);
       if(st==="insufficient") return tx(lang,`Fewer than three rated publications found, so no conclusion about ${L} coverage.`,`तीन से कम रेटेड प्रकाशन मिले, इसलिए ${L} कवरेज पर कोई निष्कर्ष नहीं।`);
       return n===0 ? tx(lang,`No coverage detected among monitored ${L}-rated publications.`,`निगरानी वाले ${L} रेटेड प्रकाशनों में कोई कवरेज नहीं मिली।`)
         : tx(lang,`${pl(n,"publication","publications")} rated ${L} detected.`,`${L} रेटिंग वाले ${n} प्रकाशन मिले।`); };
-    // How complete was Paksh's own monitoring? From freshness.json: rated publications heard from in the last active day.
-    const monitoring=(fr)=>{ const of=fr&&fr.rated_publications, n=fr&&fr.rated_publications_active;
-      if(!of||typeof n!=="number") return {state:"unavailable"};
-      return {state:n/of<0.6?"incomplete":"ok", n, of, at:fr.last_checked_at}; };
     // Two events about one story sometimes both reach this list. Show the first and fold the rest under it;
     // nothing is merged in the data.
     const _words=(x)=>new Set(String(x||"").toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(w=>w.length>2));
@@ -1611,9 +1583,14 @@ const {useState,useEffect,useMemo,useRef}=React;
         </select>
       </label>);
 
+    // Filters stay behind one word until a reader asks. Sits in a flex-wrap row; the open panel takes the full width.
+    function FilterBox({ t, lang, children }) {
+      const [on,setOn]=useState(false);
+      return <><button aria-expanded={on} onClick={()=>setOn(!on)} className={`text-[12.5px] font-semibold underline underline-offset-4 ${t.ts} ${isHi(lang)}`} style={{minHeight:32}}>{on?tx(lang,"Hide filters","फ़िल्टर छिपाएँ"):tx(lang,"Filter","छाँटें")}</button>
+        {on && <div className="mt-3 w-full">{children}</div>}</>;
+    }
+
     /* ---------------- sharing ---------------- */
-    // Reader-initiated only. The link carries ?lang=hi when the page is being read in Hindi.
-    const shareUrl=(path,lang)=>window.location.origin+path+(lang==="hi"?"?lang=hi":"");
     const CARD_SIZES=[["1200x630",1200,630,"Link preview","लिंक प्रीव्यू"],["1080x1080",1080,1080,"Square","चौकोर"],["1080x1350",1080,1350,"Portrait","पोर्ट्रेट"],["1080x1920",1080,1920,"Story","स्टोरी"]];
     // Break text to a width. Returns null when it cannot fit in maxLines, so the caller can use a smaller size.
     const wrapText=(measure,text,width,maxLines)=>{ const lines=[]; let cur="";
@@ -1669,21 +1646,11 @@ const {useState,useEffect,useMemo,useRef}=React;
         </div>
       );
     }
-    function ShareRow({ path, title, t, lang, story }) {
-      const [state,setState]=useState(""); const [card,setCard]=useState(false); const url=shareUrl(path,lang);
-      const copyLink=()=>{ const ok=()=>{ setState("ok"); setTimeout(()=>setState(""),2000); }; try{ navigator.clipboard.writeText(url).then(ok,()=>setState("fail")); }catch(e){ setState("fail"); } };
-      const cls=`inline-flex items-center gap-1.5 text-[12.5px] font-semibold underline-offset-4 hover:underline ${t.ts} ${isHi(lang)}`; const st={minHeight:32};
-      return (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <button onClick={copyLink} className={cls} style={st}><LinkIcon size={14}/>{state==="ok"?tx(lang,"Link copied","लिंक कॉपी हुआ"):tx(lang,"Copy link","लिंक कॉपी करें")}</button>
-          <a href={`https://wa.me/?text=${encodeURIComponent(title+"\n"+url)}`} target="_blank" rel="noopener noreferrer" className={cls} style={st}><ShareIcon size={14}/>WhatsApp</a>
-          {typeof navigator!=="undefined"&&navigator.share&&<button onClick={()=>navigator.share({title,url}).catch(()=>{})} className={cls} style={st}><ArrowUpRight size={14}/>{tx(lang,"More options","और विकल्प")}</button>}
-          {story&&<button onClick={()=>setCard(true)} className={cls} style={st}><Grid size={14}/>{tx(lang,"Comparison card","तुलना कार्ड")}</button>}
-          <span role="status" className="sr-only">{state==="ok"?tx(lang,"Link copied","लिंक कॉपी हुआ"):""}</span>
-          {state==="fail"&&<span className={`w-full break-all text-[12px] ${t.ts}`}>{tx(lang,"Copy this link: ","यह लिंक कॉपी करें: ")}{url}</span>}
-          {card&&<ShareCardDialog story={story} t={t} lang={lang} onClose={()=>setCard(false)} />}
-        </div>
-      );
+    // Copying a link and sharing are the Share button in the header; this is only the picture.
+    function CardLink({ story, t, lang }) {
+      const [card,setCard]=useState(false);
+      return <><button onClick={()=>setCard(true)} className={`eyebrow ${t.ts} hover:${t.tp} ${lang==="hi"?"deva":""}`} style={{letterSpacing:lang==="hi"?0:".08em"}}>{tx(lang,"Comparison card","तुलना कार्ड")}</button>
+        {card&&<ShareCardDialog story={story} t={t} lang={lang} onClose={()=>setCard(false)} />}</>;
     }
 
     /* ---------------- the reports behind a story ---------------- */
@@ -1704,14 +1671,14 @@ const {useState,useEffect,useMemo,useRef}=React;
       const page=list.slice(0,shown);
       return (
         <div className="mx-auto mt-10 max-w-[840px]" id="arts" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <h2 className={`headline text-[20px] ${t.tp} ${readCls(lang)}`}>{tx(lang,"Who covered it","किसने कवर किया")}</h2>
-          <p className={`mt-1.5 text-[12.5px] leading-relaxed ${t.tf} ${isHi(lang)}`}>{ownerNote} {tx(lang,"The numbers on the tabs count reports, so a publication with several reports appears more than once.","टैब पर लिखी संख्या रिपोर्ट गिनती है, इसलिए कई रिपोर्ट वाला प्रकाशन एक से ज़्यादा बार दिखता है।")}</p>
+          <h2 className={`eyebrow ${t.tp} ${lang==="hi"?"deva":""}`} style={{letterSpacing:lang==="hi"?0:".14em"}}>{tx(lang,"Who covered it","किसने कवर किया")}</h2>
+          {ownerNote && <p className={`mt-1.5 text-[11px] leading-relaxed ${t.tf} ${isHi(lang)}`}>{ownerNote}</p>}
           <div role="group" aria-label={tx(lang,"Filter by rating","रेटिंग से छाँटें")} className={`mt-3 flex flex-wrap gap-x-5 border-b ${t.border}`}>
             {["all","left","center","right","international","unrated"].filter(k=>k==="all"||n(k)>0).map(k=>{ const on=side===k;
               return <button key={k} aria-pressed={on} onClick={()=>setSide(k)} className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-1 text-[13.5px] font-semibold ${on?t.tp:t.tf} ${isHi(lang)}`} style={{minHeight:40,borderColor:on?((BIAS[k]&&BIAS[k].ink)||t.ink):"transparent"}}>{sideName(k)}<span className="text-[11.5px]">{n(k)}</span></button>; })}
           </div>
           {outlets.length>5 && <div className="mt-3">
-            <button aria-expanded={more} onClick={()=>setMore(!more)} className={`text-[12.5px] font-semibold underline underline-offset-4 ${t.ts} ${isHi(lang)}`} style={{minHeight:32}}>{more?tx(lang,"Hide filters","फ़िल्टर छिपाएँ"):tx(lang,"Filter by publication, language or date","प्रकाशन, भाषा या तारीख़ से छाँटें")}</button>
+            <button aria-expanded={more} onClick={()=>setMore(!more)} className={`text-[12.5px] font-semibold underline underline-offset-4 ${t.ts} ${isHi(lang)}`} style={{minHeight:32}}>{more?tx(lang,"Hide filters","फ़िल्टर छिपाएँ"):tx(lang,"Filter","छाँटें")}</button>
             {more && <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
               <label className={`flex flex-col gap-1 text-[11px] font-medium ${t.tf} ${isHi(lang)}`}>{tx(lang,"Publication or word","प्रकाशन या शब्द")}<input value={q} onChange={e=>setQ(e.target.value)} className={`w-full border px-2 text-[13px] ${t.surface} ${t.border} ${t.tp}`} style={{minHeight:40}} /></label>
               <Select t={t} lang={lang} label={tx(lang,"Language","भाषा")} value={language} onChange={setLanguage} options={[["all",tx(lang,"All","सभी")]].concat(langs.map(l=>[l,l==="hi"?tx(lang,"Hindi","हिंदी"):l==="en"?tx(lang,"English","अंग्रेज़ी"):l.toUpperCase()]))} />
@@ -1719,7 +1686,7 @@ const {useState,useEffect,useMemo,useRef}=React;
               <Select t={t} lang={lang} label={tx(lang,"Order","क्रम")} value={sort} onChange={setSort} options={[["listed",tx(lang,"As listed","सूची के अनुसार")],["new",tx(lang,"Newest first","नई पहले")],["name",tx(lang,"Publication A to Z","प्रकाशन के नाम से")]]} />
             </div>}
           </div>}
-          <p role="status" className={`mt-3 text-[12px] ${t.tf} ${isHi(lang)}`}>{tx(lang,`Showing ${page.length} of ${pl(list.length,"report","reports")}`,`${list.length} में से ${page.length} रिपोर्ट`)}{filtered?<> · <button onClick={clear} className="underline underline-offset-2">{tx(lang,"Clear filters","फ़िल्टर हटाएँ")}</button></>:null}</p>
+          <p role="status" className={filtered?`mt-3 text-[12px] ${t.tf} ${isHi(lang)}`:"sr-only"}>{tx(lang,`Showing ${page.length} of ${pl(list.length,"report","reports")}`,`${list.length} में से ${page.length} रिपोर्ट`)}{filtered?<> · <button onClick={clear} className="underline underline-offset-2">{tx(lang,"Clear filters","फ़िल्टर हटाएँ")}</button></>:null}</p>
           <ul className="mt-2">
             {page.map((o,i)=>{ const ts=_ts(o.published); const wrapped=o.url_kind==="google_news_wrapper";
               const href=/^https?:\/\//i.test(o.publisher_url||"")?o.publisher_url:(/^https?:\/\//i.test(o.url||"")?o.url:null);
@@ -1739,18 +1706,6 @@ const {useState,useEffect,useMemo,useRef}=React;
         </div>
       );
     }
-    // The reports a framing column was written from, one click away.
-    function SupportingReports({ side, outlets, t, lang, showAll }) {
-      const mine=outlets.filter(o=>o.lean===side&&o.headline); if(!mine.length) return null;
-      return (
-        <details className="mt-4">
-          <summary className={`cursor-pointer text-[12px] font-semibold ${t.ts} ${isHi(lang)}`} style={{minHeight:28}}>{tx(lang,"View supporting reports","आधार रिपोर्ट देखें")}</summary>
-          <ul className="mt-2 space-y-2">{mine.slice(0,4).map((o,i)=><li key={i} className={`text-[12.5px] leading-snug ${t.ts}`}><span className="font-semibold">{o.source}:</span> <span lang={o.language||"en"} className={o.language==="hi"?"read-hi":"serif"}>{o.headline}</span></li>)}</ul>
-          <button onClick={showAll} className={`mt-2 text-[12px] font-semibold underline underline-offset-4 ${t.ts} ${isHi(lang)}`} style={{minHeight:28}}>{tx(lang,`All ${lbl(side,lang)} reports`,`${lbl(side,lang)} पक्ष की सभी रिपोर्टें`)}</button>
-        </details>
-      );
-    }
-
     /* ---------------- one publication ---------------- */
     function OutletPage({ id, t, lang, go, open }) {
       const [d,setD]=useState(null), [err,setErr]=useState(false);
@@ -1778,16 +1733,6 @@ const {useState,useEffect,useMemo,useRef}=React;
         <p role="alert" className={`mt-3 text-[14.5px] ${t.ts} ${isHi(lang)}`}>{tx(lang,"Check your connection and try again. Nothing you saved is lost.","अपना कनेक्शन देखें और फिर कोशिश करें। आपकी सहेजी चीज़ें सुरक्षित हैं।")}</p>
         <button onClick={()=>window.location.reload()} className={`mt-6 px-5 py-3 text-[14px] font-semibold ${t.cta} ${t.ctaT} ${isHi(lang)}`}>{tx(lang,"Try again","फिर कोशिश करें")}</button></div>;
     }
-    // A first visit gets a line it can ignore, not a wall it must get through. Setup opens only when asked for.
-    function WelcomeStrip({ t, lang, onSetup, onDismiss }) {
-      return (
-        <div className="px-4 sm:px-10"><section aria-label={tx(lang,"Welcome","स्वागत")} className={`flex flex-wrap items-center gap-x-5 gap-y-1 border-b py-2 text-[12.5px] ${t.border} ${t.ts} ${isHi(lang)}`}>
-          <p className="min-w-0 flex-1" style={{flexBasis:240}}>{tx(lang,"New here? The bar counts publications, one vote per publisher.","पहली बार आए हैं? बार प्रकाशन गिनती है, हर प्रकाशक का एक वोट।")}</p>
-          <button onClick={onSetup} className="font-semibold underline underline-offset-4" style={{minHeight:32}}>{tx(lang,"Choose language and sections","भाषा और सेक्शन चुनें")}</button>
-          <button onClick={onDismiss} className={`${t.tf} underline underline-offset-4`} style={{minHeight:32}}>{tx(lang,"Dismiss","हटाएँ")}</button>
-        </section></div>
-      );
-    }
     /* ---------------- STORY (tabbed) ---------------- */
     function StoryPage({ story, t, lang, go, openTopic, related=[], open, a11y, auth, goStoryline }) {
       const fr=story.framing||{};
@@ -1805,7 +1750,6 @@ const {useState,useEffect,useMemo,useRef}=React;
       const [atab,setAtab]=useState("all");
       const nums=storyNumbers(story);
       const total=nums.pubs;
-      const showReports=(k)=>{ setAtab(k); const el=document.getElementById("arts"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); };
       // Story-page maturity P1: a coverage-DEPTH signal (not a factual-confidence one - see
       // UI.thinCoverage's own comment), reusing the SAME `total` outlet count already
       // printed in metaLine below - not a second, possibly-inconsistent number.
@@ -1844,8 +1788,8 @@ const {useState,useEffect,useMemo,useRef}=React;
             <h1 className={`headline pk-text-display mt-3 ${t.tp} ${readCls(lang)}`} style={{lineHeight:lang==="hi"?1.16:1.08,letterSpacing:lang==="hi"?0:"-0.022em",textWrap:"balance"}}>{story.headline}</h1>
             {story.lead && <p className={`mt-4 text-[17px] sm:text-[18px] ${t.tp} ${readCls(lang)}`} style={{lineHeight:lang==="hi"?1.85:1.62,maxWidth:"62ch",textWrap:"pretty"}}>{story.lead}</p>}
             <div className={`mt-4 text-[12px] leading-relaxed ${t.tf} ${isHi(lang)}`}>{metaLine}{story.auto && <> · {STR[lang].autoTag}</>}{isThinCoverage && <> · {ui("thinCoverage",lang)}</>}
-              <span className="block">{story.first_report_at&&<>{tx(lang,"First report: ","पहली रिपोर्ट: ")}{absDate(story.first_report_at,lang)} · </>}{story.created_at?<>{tx(lang,"Latest report: ","नवीनतम रिपोर्ट: ")}{absDate(story.created_at,lang)}</>:tx(lang,"The reports on this story carry no date.","इस खबर की रिपोर्टों पर तारीख दर्ज नहीं है।")}</span>
-              {lang==="hi" && <span className="block">{hindiNote(story)}</span>}</div>
+              {" · "}{story.created_at?absDate(story.created_at,lang):tx(lang,"undated","तारीख़ दर्ज नहीं")}
+              {lang==="hi" && story.noHiSummary && <span className="block">इस खबर का हिंदी सारांश उपलब्ध नहीं है।</span>}</div>
             {(story.notes||[]).map(k=><p key={k} role="note" className={`mt-3 border-l-2 pl-3 text-[13px] ${t.ts} ${readCls(lang)}`} style={{borderColor:t.line,lineHeight:lang==="hi"?1.7:1.5,maxWidth:"62ch"}}>{STORY_NOTES[k]?STORY_NOTES[k][lang]:null}</p>)}
           </div>
 
@@ -1870,9 +1814,7 @@ const {useState,useEffect,useMemo,useRef}=React;
                 Coverage Gaps page (UI.blindspotNote, copied verbatim), so a reader understands
                 it without leaving this page. Visually subordinate (smaller, muted, no border/
                 card), never a new section or modal. Renders nothing when there is no blindspot. */}
-            {story.blindspot && <p className={`mt-1.5 text-[12px] leading-relaxed ${t.tf} ${isHi(lang)}`}>{gapSentence(story,story.blindspot,lang)} {ui("blindspotNote",lang)}</p>}
-            <p className={`mt-2 text-[12px] leading-relaxed ${t.tf} ${isHi(lang)}`}>{numbersText(nums,lang)} <a href="/about" onClick={e=>{ e.preventDefault(); go("about"); }} className={`underline underline-offset-2 ${t.ts}`}>{tx(lang,"How this is counted","यह गिनती कैसे होती है")}</a></p>
-            <div className="mt-3 border-t pt-2" style={{borderColor:t.line}}><ShareRow path={"/story/"+encodeURIComponent(story.id)} title={story.headline} story={story} t={t} lang={lang} /></div>
+            {story.blindspot && <p className={`mt-1.5 text-[12px] leading-relaxed ${t.tf} ${isHi(lang)}`}>{ui("blindspotNote",lang)}</p>}
           </div>
 
           {/* hero image — contained in the reading column, restrained crop. No image, no
@@ -1954,7 +1896,7 @@ const {useState,useEffect,useMemo,useRef}=React;
               {sides.map(k=>(
                 <div key={k} className="flex flex-col border md:border-0 md:border-r last:md:border-r-0" style={{borderColor:t.ink}}>
                   <div className={`flex items-center justify-between ${t.soft}`} style={{padding:"8px 12px",borderBottom:`1px solid ${t.line}`}}>
-                    <span className={`text-[10.5px] font-bold uppercase tracking-[0.06em] ${lang==="hi"?"deva":""}`} style={{color:BIAS[k].ink}}>{lbl(k,lang)} · {pl(vc[k],tx(lang,"publisher","प्रकाशक"),tx(lang,"publishers","प्रकाशक"))}</span>
+                    <span className={`text-[10.5px] font-bold uppercase tracking-[0.06em] ${lang==="hi"?"deva":""}`} style={{color:BIAS[k].ink}}>{lbl(k,lang)} · {vc[k]}</span>
                     <span style={{width:10,height:10,background:BIAS[k].color,border:`1px solid ${t.ink}`}}/>
                   </div>
                   <div className={`flex flex-1 flex-col p-4 ${t.surface}`}>
@@ -1964,7 +1906,6 @@ const {useState,useEffect,useMemo,useRef}=React;
                     {vc[k]===1 && Array.isArray(fr[k]) && fr[k].length>0 && (
                       <p className={`mt-3.5 mono text-[10px] uppercase tracking-[0.08em] ${t.tf} ${lang==="hi"?"deva":""}`}>{ui("soleOutlet",lang)}</p>
                     )}
-                    {vc[k]===2 && frLen(fr[k])>0 && <p className={`mt-3.5 text-[11.5px] ${t.tf} ${isHi(lang)}`}>{tx(lang,"Limited evidence: two publishers","सीमित प्रमाण: दो प्रकाशक")}</p>}
                     {Array.isArray(fr[k]) && fr[k].length
                       ? <ul className="mt-3.5 space-y-2">{fr[k].map((p,i)=>(
                           <li key={i} className={`flex gap-2 text-[14px] md:text-[14.5px] ${t.ts} ${readCls(lang)}`} style={{lineHeight:lang==="hi"?1.7:1.55}}>
@@ -1972,12 +1913,11 @@ const {useState,useEffect,useMemo,useRef}=React;
                       : (typeof fr[k]==="string" && fr[k].trim())
                         ? <p className={`mt-3.5 text-[14.5px] md:text-[15px] ${t.ts} ${readCls(lang)}`} style={{lineHeight:lang==="hi"?1.75:1.62}}>{fr[k]}</p>
                         : <p className={`mt-3.5 text-[13px] italic ${t.tf} ${readCls(lang)}`}>{lang==="hi"&&story.noHiFraming?"पक्षों की यह तुलना अभी सिर्फ़ अंग्रेज़ी में उपलब्ध है।":anyFraming?STR[lang].framingThin:STR[lang].framingPending}</p>}
-                    <SupportingReports side={k} outlets={outlets} t={t} lang={lang} showAll={()=>showReports(k)} />
                   </div>
                 </div>
               ))}
             </div>
-            <p className={`mt-3 text-[12px] leading-relaxed ${t.tf} ${isHi(lang)}`}>{tx(lang,"Written by AI from the headlines and extracts Paksh collected, and it can be wrong. Reports from the same publisher are not independent of each other. Open the original reports to check.","यह पक्ष द्वारा जुटाई गई सुर्खियों और अंशों से एआई ने लिखा है, और इसमें ग़लती हो सकती है। एक ही प्रकाशक की रिपोर्ट एक-दूसरे से स्वतंत्र नहीं होतीं। जाँचने के लिए मूल रिपोर्ट खोलें।")}</p>
+            <p className={`mt-3 text-[12px] leading-relaxed ${t.tf} ${isHi(lang)}`}>{tx(lang,"Written by AI from the reports below. It can be wrong.","यह नीचे की रिपोर्टों से एआई ने लिखा है। इसमें ग़लती हो सकती है।")}</p>
           </div>
           )}
 
@@ -1994,12 +1934,13 @@ const {useState,useEffect,useMemo,useRef}=React;
               it rather than trusting anything in the URL as a URL. Functionality (query
               params, /contact report mode, Formspree submission, issue types, auth behavior)
               is completely unchanged from before - this is a placement/label-only move. */}
-          <div className="mx-auto mt-6 max-w-[840px]">
+          <div className="mx-auto mt-6 flex max-w-[840px] flex-wrap items-center gap-x-6 gap-y-2">
             <TextLink t={t} lang={lang}
               href={`/contact?report=1&article_id=${encodeURIComponent(story.id)}&article_title=${encodeURIComponent(story.headline||"")}`}
               onClick={e=>{ if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return; e.preventDefault(); go(`contact?report=1&article_id=${encodeURIComponent(story.id)}&article_title=${encodeURIComponent(story.headline||"")}`); }}>
               {lang==="hi"?"समस्या रिपोर्ट करें":"Report an issue"}
             </TextLink>
+            <CardLink story={story} t={t} lang={lang} />
           </div>
 
           {/* Coverage Breakdown (Total sources / per-side vote counts / international /
@@ -2089,10 +2030,11 @@ const {useState,useEffect,useMemo,useRef}=React;
     // the same plain-language "covered / not yet covered" sentence, unchanged from before.
     function GapCard({ story, gapSide, t, lang, onOpen, lead }) {
       const c=story.counts||{left:0,center:0,right:0};
-      const gapN=c[gapSide]||0;
-      const said=gapSentence(story,gapSide,lang); const st=GAP_STATE[gapState(story,gapSide)][lang==="hi"?1:0];
-      const seen=ratedVotes(story)-gapN;
-      const others=tx(lang,`Detected in ${pl(seen,"other rated publisher","other rated publishers")}: ${["left","center","right"].filter(k=>k!==gapSide&&c[k]).map(k=>`${lbl(k,lang)} ${c[k]}`).join(", ")}.`,`${seen} अन्य रेटेड प्रकाशकों में मिली: ${["left","center","right"].filter(k=>k!==gapSide&&c[k]).map(k=>`${lbl(k,lang)} ${c[k]}`).join(", ")}।`);
+      // One short sentence: who was detected, then the side that was not. "Detected" is all Paksh can claim.
+      const L=lbl(gapSide,lang), state=gapState(story,gapSide);
+      const seen=["right","left","center"].filter(k=>k!==gapSide&&c[k]).map(k=>`${c[k]} ${lbl(k,lang)}`).join(", ");
+      const said=seen+tx(lang,". ","। ")+(state==="insufficient"?tx(lang,"Too few rated publications to judge.","तुलना के लिए रेटेड प्रकाशन कम हैं।")
+        :state==="zero"?tx(lang,`No ${L} coverage detected.`,`${L} कवरेज नहीं मिली।`):tx(lang,`Little ${L} coverage detected.`,`${L} कवरेज कम मिली।`));
       const kick=lang==="hi"?(TOPIC_HI[story.topic]||story.topic):story.topic;
       const onClick=e=>{ if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return; e.preventDefault(); onOpen(story.id); };
       if (lead) {
@@ -2102,7 +2044,7 @@ const {useState,useEffect,useMemo,useRef}=React;
             <span className={`eyebrow ${t.tf} ${lang==="hi"?"deva":""}`} style={{letterSpacing:lang==="hi"?0:".1em"}}>{kick}{story.created_at?` · ${timeAgo(story.created_at,lang)}`:""}</span>
             <h3 className={`headline mt-2 text-[22px] sm:text-[25px] ${t.tp} ${readCls(lang)} group-hover:underline decoration-1 underline-offset-2`} style={{lineHeight:1.2,textWrap:"balance"}}>{story.headline}</h3>
             <div className="mt-3 w-36"><BiasPill counts={c} t={t} lang={lang} h={10} /></div>
-            <div className={`mt-2.5 text-[13px] ${t.blind} ${readCls(lang)}`} style={{lineHeight:1.5}}><strong>{st}.</strong> {said} <span className={t.ts}>{others}</span></div>
+            <div className={`mt-2.5 text-[13px] ${t.blind} ${readCls(lang)}`} style={{lineHeight:1.5}}>{said}</div>
           </a>
         );
       }
@@ -2111,12 +2053,12 @@ const {useState,useEffect,useMemo,useRef}=React;
           <div className="mt-0.5 w-16 shrink-0"><BiasPill counts={c} t={t} lang={lang} h={5} /></div>
           <div className="min-w-0 flex-1">
             <h4 className={`text-[14.5px] ${t.ts} ${readCls(lang)} group-hover:underline decoration-1 underline-offset-2`} style={{lineHeight:1.35,textWrap:"pretty"}}>{story.headline}</h4>
-            <div className={`mt-1 text-[11.5px] ${t.blind} ${isHi(lang)}`} style={{lineHeight:1.5}}>{said} <span className={t.ts}>{others}</span></div>
+            <div className={`mt-1 text-[11.5px] ${t.blind} ${isHi(lang)}`} style={{lineHeight:1.5}}>{said}</div>
           </div>
         </a>
       );
     }
-    function BlindspotPage({ left, right, roster, agg, stats, t, lang, open, go, auth, lens, freshness }) {
+    function BlindspotPage({ left, right, roster, agg, stats, t, lang, open, go, auth, lens }) {
       // left = left_heavier (RIGHT is the under-covered side); right = right_heavier (LEFT is).
       const cards=[];
       (right||[]).forEach(s=>cards.push({story:s, gapSide:"left"}));
@@ -2138,12 +2080,10 @@ const {useState,useEffect,useMemo,useRef}=React;
       // control is needed. Centre is still deliberately never a column: a Centre-only story is
       // "thinly covered", not a blindspot, in the current editorial model.
       const [topic,setTopic]=useState("all"), [region,setRegion]=useState("all"), [span,setSpan]=useState("all"), [kind,setKind]=useState("all"), [min,setMin]=useState("0");
-      const newestGap=cards.reduce((mx,c)=>((c.story.created_at||"")>mx?c.story.created_at:mx),"");
       const inSpan=(c)=>span==="all"||hoursOld(c.story.created_at)<=Number(span);
       const shownCards=foldSimilar(cards.filter(c=>(topic==="all"||c.story.topic===topic)&&(region==="all"||c.story.region===region)&&inSpan(c)&&(kind==="all"||gapState(c.story,c.gapSide)===kind)&&ratedVotes(c.story)>=Number(min)));
       const filtered=topic!=="all"||region!=="all"||span!=="all"||kind!=="all"||min!=="0";
       const topics=Array.from(new Set(cards.map(c=>c.story.topic).filter(Boolean))).sort();
-      const mon=monitoring(freshness);
       const leftMissing = shownCards.filter(c=>c.gapSide==="left");
       const rightMissing = shownCards.filter(c=>c.gapSide==="right");
       // Progressive reveal per column instead of a hard cutoff — the lead item always shows;
@@ -2170,23 +2110,19 @@ const {useState,useEffect,useMemo,useRef}=React;
         .replace("{lo}",agg.left_outlets).replace("{ro}",agg.right_outlets) : "";
       // One column, either side: lead item gets image + larger type and no card chrome; the
       // rest are compact typographic rows; an empty column states its absence in prose, not 0/—.
-      // Folded near-duplicates, and the way to tell Paksh it missed something.
-      const GapActions=({g})=>{ const q=`contact?report=1&issue=missing&article_id=${encodeURIComponent(g.story.id)}&article_title=${encodeURIComponent(g.story.headline||"")}`;
-        return <div className={`mt-1 text-[12px] ${t.tf} ${isHi(lang)}`}>
-          <a href={"/"+q} onClick={e=>{ e.preventDefault(); go(q); }} className="underline underline-offset-2">{tx(lang,"Seen coverage we missed? Tell us","हमसे छूटी कवरेज देखी? बताएँ")}</a>
-          {(g.similar||[]).length>0 && <span className="block mt-1">{tx(lang,"Similar story also listed: ","मिलती-जुलती खबर: ")}{g.similar.map(x=><a key={x.id} href={"/story/"+encodeURIComponent(x.id)} onClick={e=>{ e.preventDefault(); open(x.id); }} className={`underline underline-offset-2 ${readCls(lang)}`}>{x.headline}</a>)}</span>}
-        </div>; };
+      // Near-duplicates are folded under the first one, never dropped.
+      const Similar=({g})=>(g.similar||[]).length>0 && <div className={`mt-1 text-[12px] ${t.tf} ${isHi(lang)}`}>{tx(lang,"Similar: ","मिलती-जुलती: ")}{g.similar.map((x,i)=><React.Fragment key={x.id}>{i>0&&" · "}<a href={"/story/"+encodeURIComponent(x.id)} onClick={e=>{ if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return; e.preventDefault(); open(x.id); }} className={`underline underline-offset-2 ${readCls(lang)}`}>{x.headline}</a></React.Fragment>)}</div>;
       const Column=({side,items,visible,setVisible,label})=>{
         const rest=items.slice(1,1+visible);
         const more=items.length-(1+visible);
         return (
           <div>
-            <div className={`eyebrow ${t.blind} ${lang==="hi"?"deva":""}`} style={{letterSpacing:lang==="hi"?0:".06em"}}><h2>{label} ({items.length})</h2></div>
+            <div className={`eyebrow ${t.blind} ${lang==="hi"?"deva":""}`} style={{letterSpacing:lang==="hi"?0:".06em"}}><h2>{label}</h2></div>
             {items.length===0
               ? <p className={`headline mt-5 text-[20px] sm:text-[22px] ${t.blind} ${readCls(lang)}`} style={{lineHeight:1.3}}>{filtered?tx(lang,"No gaps match these filters.","इन फ़िल्टर से कोई अंतर नहीं मिला।"):tx(lang,"No gaps detected on this side.","इस तरफ़ कोई अंतर नहीं मिला।")}</p>
               : <>
-                  <div className="mt-5"><GapCard story={items[0].story} gapSide={items[0].gapSide} t={t} lang={lang} onOpen={open} lead /><GapActions g={items[0]} /></div>
-                  {rest.length>0 && <div className="mt-7 space-y-3.5">{rest.map(g=><div key={g.story.id}><GapCard story={g.story} gapSide={g.gapSide} t={t} lang={lang} onOpen={open} /><GapActions g={g} /></div>)}</div>}
+                  <div className="mt-5"><GapCard story={items[0].story} gapSide={items[0].gapSide} t={t} lang={lang} onOpen={open} lead /><Similar g={items[0]} /></div>
+                  {rest.length>0 && <div className="mt-7 space-y-3.5">{rest.map(g=><div key={g.story.id}><GapCard story={g.story} gapSide={g.gapSide} t={t} lang={lang} onOpen={open} /><Similar g={g} /></div>)}</div>}
                   {more>0 && (
                     <button onClick={()=>setVisible(v=>v+PAGE)} className={`mt-6 border px-5 py-2.5 eyebrow ${t.border} ${t.ts} hover:${t.tp} ${lang==="hi"?"deva":""}`} style={{letterSpacing:lang==="hi"?0:".08em"}}>{ui("showMore",lang)} ({more})</button>
                   )}
@@ -2199,23 +2135,17 @@ const {useState,useEffect,useMemo,useRef}=React;
           {/* restrained editorial heading — no statistic, no explanatory prose; the concept
               is communicated by the story cards and their side-indicator bars below. */}
           <div className={pad}>
-            <h1 className={`headline mt-8 ${t.tp} ${readCls(lang)}`} style={{fontSize:"clamp(26px,4vw,40px)",letterSpacing:lang==="hi"?0:"-0.018em"}}>{STR[lang].osTitle}</h1>
-            <p className={`mt-2 max-w-[72ch] text-[15px] leading-relaxed ${t.ts} ${readCls(lang)}`}>{tx(lang,"Stories that Paksh detected mostly in publications rated on one side. A gap is a limit of what we detected. It is not proof that anyone ignored a story: a report can be missed, sit behind a paywall or appear later.","वे खबरें जो पक्ष को ज़्यादातर एक तरफ़ की रेटिंग वाले प्रकाशनों में मिलीं। अंतर का मतलब सिर्फ़ इतना है कि हमें क्या मिला। यह इस बात का सबूत नहीं कि किसी ने खबर को नज़रअंदाज़ किया: रिपोर्ट छूट सकती है, पेवॉल के पीछे हो सकती है या बाद में आ सकती है।")}</p>
-            <dl className={`mt-4 grid gap-x-8 gap-y-2 border-y py-3 text-[12.5px] sm:grid-cols-3 ${t.border} ${t.ts} ${isHi(lang)}`}>
-              <div><dt className={t.tf}>{tx(lang,"Publications counted","गिने गए प्रकाशन")}</dt><dd>{["left","center","right"].map(k=>`${lbl(k,lang)} ${roster[k]||0}`).join(" · ")}</dd></div>
-              <div><dt className={t.tf}>{tx(lang,"Last checked","आख़िरी जाँच")}</dt><dd>{mon.at?absDate(mon.at,lang):GAP_STATE.unavailable[lang==="hi"?1:0]}</dd></div>
-              <div><dt className={t.tf}>{tx(lang,"Monitoring in the last active day","पिछले सक्रिय दिन की निगरानी")}</dt><dd>{mon.state==="unavailable"?GAP_STATE.unavailable[lang==="hi"?1:0]:<>{tx(lang,`${mon.n} of ${mon.of} rated publications delivered reports`,`${mon.of} में से ${mon.n} रेटेड प्रकाशनों से रिपोर्ट मिली`)}{mon.state==="incomplete"&&<strong className={t.blind}> · {GAP_STATE.incomplete[lang==="hi"?1:0]}</strong>}</>}</dd></div>
-            </dl>
-            {hoursOld(newestGap)>STALE_HOURS && newestGap && <p role="status" className={`mt-3 text-[12.5px] ${t.blind} ${isHi(lang)}`}>{tx(lang,`Updates are paused or delayed. The newest story here is from ${absDate(newestGap,"en")}.`,`अपडेट रुके हुए हैं या देर से आ रहे हैं। यहाँ की सबसे नई खबर ${absDate(newestGap,"hi")} की है।`)}</p>}
-            <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
+            <div className="mt-8 flex flex-wrap items-baseline justify-between gap-x-4">
+            <h1 className={`headline ${t.tp} ${readCls(lang)}`} style={{fontSize:"clamp(26px,4vw,40px)",letterSpacing:lang==="hi"?0:"-0.018em"}}>{STR[lang].osTitle}</h1>
+            <FilterBox t={t} lang={lang}>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
               <Select t={t} lang={lang} label={tx(lang,"Topic","विषय")} value={topic} onChange={setTopic} options={[["all",tx(lang,"All topics","सभी विषय")]].concat(topics.map(x=>[x,lang==="hi"?(TOPIC_HI[x]||x):x]))} />
               <Select t={t} lang={lang} label={tx(lang,"Region","क्षेत्र")} value={region} onChange={setRegion} options={[["all",tx(lang,"India and world","भारत और विश्व")],["India",tx(lang,"India","भारत")],["World",tx(lang,"World","विश्व")]]} />
               <Select t={t} lang={lang} label={tx(lang,"Latest report","नवीनतम रिपोर्ट")} value={span} onChange={setSpan} options={[["all",tx(lang,"Any time","कभी भी")],["24",tx(lang,"Last 24 hours","पिछले 24 घंटे")],["72",tx(lang,"Last 3 days","पिछले 3 दिन")],["168",tx(lang,"Last 7 days","पिछले 7 दिन")]]} />
               <Select t={t} lang={lang} label={tx(lang,"Detected coverage","मिली कवरेज")} value={kind} onChange={setKind} options={[["all",tx(lang,"Zero or low","शून्य या कम")],["zero",GAP_STATE.zero[lang==="hi"?1:0]],["low",GAP_STATE.low[lang==="hi"?1:0]]]} />
               <Select t={t} lang={lang} label={tx(lang,"Rated publishers","रेटेड प्रकाशक")} value={min} onChange={setMin} options={[["0",tx(lang,"Any number","कोई भी संख्या")],["5",tx(lang,"5 or more","5 या ज़्यादा")],["10",tx(lang,"10 or more","10 या ज़्यादा")]]} />
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2"><ShareRow path="/blindspot" title={tx(lang,"Coverage gaps on Paksh","पक्ष पर कवरेज का अंतर")} t={t} lang={lang} />
-              <a href="/about" onClick={e=>{ e.preventDefault(); go("about"); }} className={`text-[12.5px] font-semibold underline underline-offset-4 ${t.ts} ${isHi(lang)}`}>{tx(lang,"How gaps are measured","अंतर कैसे मापे जाते हैं")}</a></div>
+            </FilterBox></div>
           </div>
 
           {/* facing columns — absence gets the same room as presence: a full editorial sentence,
@@ -2598,10 +2528,12 @@ const {useState,useEffect,useMemo,useRef}=React;
               Text, not a legend widget - visually subordinate to the catalogue, same paragraph
               and link styling used elsewhere on this page. */}
           <p className={`mt-2 max-w-[74ch] text-[12.5px] leading-[1.55] ${t.tf} ${readCls(lang)}`}>{STR[lang].srcSignalsIntro} {go && <button onClick={()=>go("about")} className={`font-semibold underline underline-offset-2 ${t.ts} hover:${t.tp}`}>{STR[lang].navMethod}</button>}</p>
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:max-w-[520px]">
+          <div className="mt-3 flex flex-wrap"><FilterBox t={t} lang={lang}>
+          <div className="grid grid-cols-2 gap-3 sm:max-w-[520px]">
             <label className={`flex flex-col gap-1 text-[11px] font-medium ${t.tf} ${isHi(lang)}`}>{tx(lang,"Publication or owner","प्रकाशन या स्वामी")}<input value={q} onChange={e=>setQ(e.target.value)} className={`w-full border px-2 text-[14px] ${t.surface} ${t.border} ${t.tp}`} style={{minHeight:40}} /></label>
             <Select t={t} lang={lang} label={tx(lang,"Language","भाषा")} value={language} onChange={setLanguage} options={[["all",tx(lang,"All","सभी")],["en",tx(lang,"English","अंग्रेज़ी")],["hi",tx(lang,"Hindi","हिंदी")]]} />
           </div>
+          </FilterBox></div>
           {groups.length===0 ? (
             <div className={`py-24 text-center ${t.ts} ${isHi(lang)}`}>{ui("noOutlets",lang)}</div>
           ) : (
@@ -3078,13 +3010,15 @@ const {useState,useEffect,useMemo,useRef}=React;
             </div>
           </div>
           {!browsing && searchStatus==="ready" && results.length>0 && (
-            <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-5">
+            <div className="mt-3 flex flex-wrap justify-end"><FilterBox t={t} lang={lang}>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
               <Select t={t} lang={lang} label={tx(lang,"Order","क्रम")} value={sort} onChange={setSort} options={[["best",tx(lang,"Best match","सबसे सटीक")],["new",tx(lang,"Newest first","नई पहले")]]} />
               <Select t={t} lang={lang} label={tx(lang,"Date","तारीख़")} value={span} onChange={setSpan} options={[["all",tx(lang,"Any time","कभी भी")],["1",tx(lang,"Last 24 hours","पिछले 24 घंटे")],["7",tx(lang,"Last 7 days","पिछले 7 दिन")],["30",tx(lang,"Last 30 days","पिछले 30 दिन")]]} />
               <Select t={t} lang={lang} label={tx(lang,"Topic","विषय")} value={topic} onChange={setTopic} options={[["all",tx(lang,"All topics","सभी विषय")]].concat(topics.map(x=>[x,lang==="hi"?(TOPIC_HI[x]||x):x]))} />
               <Select t={t} lang={lang} label={tx(lang,"Region","क्षेत्र")} value={region} onChange={setRegion} options={[["all",tx(lang,"India and world","भारत और विश्व")],["India",tx(lang,"India","भारत")],["World",tx(lang,"World","विश्व")]]} />
               {pubs.length>0&&<Select t={t} lang={lang} label={tx(lang,"Covered by","कवर करने वाला")} value={pub} onChange={setPub} options={[["all",tx(lang,"Any publication","कोई भी प्रकाशन")]].concat(pubs)} />}
             </div>
+            </FilterBox></div>
           )}
           {outletHits.length>0 && <p className={`mt-4 text-[14px] ${t.ts} ${isHi(lang)}`}>{tx(lang,"Publications: ","प्रकाशन: ")}{outletHits.map((s,i)=><React.Fragment key={s.id}>{i>0&&", "}<a href={"/source/"+encodeURIComponent(s.id)} onClick={e=>{ if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return; e.preventDefault(); go("source/"+encodeURIComponent(s.id)); }} className={`font-semibold underline underline-offset-4 ${t.tp}`}>{s.name}</a></React.Fragment>)}</p>}
           {searchStatus==="pending" ? say(ui("searchPending",lang))
@@ -3975,7 +3909,6 @@ const {useState,useEffect,useMemo,useRef}=React;
           {/* PAKSH 3.3: moved above the timeline (was below it) - a first-time reader should
               know what a storyline IS before parsing a dated list of entries, not after. */}
           <p className={`mt-4 text-[12px] leading-[1.6] ${t.tf} ${isHi(lang)}`}>{L.note}</p>
-          <div className="mt-4"><ShareRow path={"/storyline/"+encodeURIComponent(id)} title={title} t={t} lang={lang} /></div>
           <div className="mt-6"><StorylineTimeline storyline={storyline} t={t} lang={lang} open={open} /></div>
         </div>
       );
@@ -4188,7 +4121,6 @@ const {useState,useEffect,useMemo,useRef}=React;
       const [followedStories,setFollowedStories]=useState(()=>new Set()); // Phase 31: story_ids the user follows
       const [followedStoryRows,setFollowedStoryRows]=useState(null); // Phase 31: full rows (title/topic) for My Paksh
       const [lensStats,setLensStats]=useState({topics:[],sides:{left:0,center:0,right:0},total:0}); // reading summary → feed/gaps personalization
-      const [onboard,setOnboard]=useState(()=>{ try{ return !localStorage.getItem("paksh-onboarded"); }catch(e){ return false; } });
       const [interests,setInterestsState]=useState(readInterests); // Phase 31 (G5): onboarding topic picks
       const [query,setQuery]=useState("");
       const [data,setData]=useState(_boot.ready||{events:[],blindspots:[],gaps:{left:[],right:[],agg:{}},topics:[],sources:[],summary:{},storylines:[],sections:[],freshness:{},failed:false});
@@ -4280,7 +4212,7 @@ const {useState,useEffect,useMemo,useRef}=React;
             // G-onboarding: a returning authenticated reader on a device that never ran
             // onboarding locally (new browser/device) must not be re-onboarded just because
             // THIS device's localStorage is empty - the account itself already says so.
-            if(p.onboarded){ try{ localStorage.setItem("paksh-onboarded","1"); }catch(e){} setOnboard(false); }
+            if(p.onboarded){ try{ localStorage.setItem("paksh-onboarded","1"); }catch(e){} }
           });
           refreshSaved(); refreshLens(); refreshFollows(); }).catch(()=>setAuth(null)); },[]);
       // Pull the saved list (ids for button state + rows for the Saved page).
@@ -4338,7 +4270,7 @@ const {useState,useEffect,useMemo,useRef}=React;
       // G-onboarding: mark the ACCOUNT as onboarded too (prefs.onboarded), not just this
       // device's localStorage - the one thing that lets a returning signed-in reader on a
       // brand-new device skip onboarding (see the loadPrefs().then(...) restore above).
-      const finishOnboarding=()=>{ try{ localStorage.setItem("paksh-onboarded","1"); }catch(e){} setOnboard(false); if(auth) savePrefsRemote({ onboarded:true }); };
+      const finishOnboarding=()=>{ try{ localStorage.setItem("paksh-onboarded","1"); }catch(e){} setSetup(false); if(auth) savePrefsRemote({ onboarded:true }); };
       // Clip / unclip a story. A guest is sent to sign in (Saved is a personal feature; news is
       // not) - the intended action is remembered (see writePendingAction) and replayed once
       // sign-in succeeds, so the reader never has to repeat the click.
@@ -4602,7 +4534,6 @@ const {useState,useEffect,useMemo,useRef}=React;
               case a future breaking-news treatment wants it. */}
           <Masthead t={t} lang={lang} setLang={chooseLang} go={go} view={route.view} auth={auth} openHelp={()=>go("about")} savedCount={savedIds.size} regionFilter={regionFilter} setRegionFilter={setRegionFilter} story={story} sectionLabel={route.view==="blindspot"?STR[lang].osTitle:(route.view==="storyline"?ui("developingStories",lang):undefined)} openTopic={goTopic} saved={savedIds} onToggleSave={toggleSave} followingStory={!!(story && followedStories.has(String(story.id)))} onToggleFollowStory={toggleFollowStory} query={query} setQuery={setQuery} />
           <main id="main" className="pb-24 md:pb-10" style={{minHeight:"100vh"}}>
-            {lang==="hi" && ["home","topic","topics","all-topics","section","blindspot"].includes(route.view) && <HindiScope t={t} value={hiScope} onChange={setHiScope} />}
             <div className="pk-page" key={route.view+(route.id||route.topic||"")}>
             {route.view==="login" ? <LoginPage t={t} lang={lang} go={go} onAuthed={onAuthed} />
             : route.view==="settings" ? <SettingsPage t={t} lang={lang} setLang={chooseLang} a11y={a11y} setA11y={setA11y} auth={auth} onSignOut={onSignOut} consent={consent} setConsent={setConsentChoice} adsConsent={adsConsent} setAdsConsent={setAdsChoice} go={go} />
@@ -4622,7 +4553,7 @@ const {useState,useEffect,useMemo,useRef}=React;
                `story` itself; blindspot's data comes from the same catalogue load as home,
                so it still gates on `ready`. */
             : route.view==="story" ? (storyNotFound ? <NotFoundPage t={t} lang={lang} go={go} /> : story ? <StoryPage story={story} t={t} lang={lang} go={go} openTopic={goTopic} related={related} open={open} a11y={a11y} auth={auth} goStoryline={goStoryline} /> : <StorySkeleton t={t} />)
-            : route.view==="blindspot" ? (ready ? <BlindspotPage left={gapL} right={gapR} roster={rosterByLean} agg={gapAgg} stats={stats} t={t} lang={lang} open={open} go={go} auth={auth} lens={lensStats} freshness={data.freshness} /> : <BlindspotSkeleton t={t} />)
+            : route.view==="blindspot" ? (ready ? <BlindspotPage left={gapL} right={gapR} roster={rosterByLean} agg={gapAgg} stats={stats} t={t} lang={lang} open={open} go={go} auth={auth} lens={lensStats} /> : <BlindspotSkeleton t={t} />)
             : route.view==="source" ? <OutletPage id={route.id} t={t} lang={lang} go={go} open={open} />
             : (!ready || (data.partial && NEEDS_FULL.includes(route.view))) ? (route.view==="home" ? <FeedSkeleton t={t} /> : <PageSkeleton t={t} />)
             : (data.failed && !["about","contact","privacy","support"].includes(route.view)) ? <LoadFailed t={t} lang={lang} />
@@ -4640,14 +4571,15 @@ const {useState,useEffect,useMemo,useRef}=React;
             : route.view==="support" ? <SupportPage t={t} lang={lang} go={go} />
             : route.view==="search" ? <SearchPage t={t} lang={lang} go={go} sources={data.sources} query={query} setQuery={setQuery} results={results} browseCards={browseCards} searchStatus={searchStatus} open={open} outletNames={(searchIndex&&searchIndex.outlets)||[]} older={(searchIndex&&searchIndex.older)||"done"} deep={deepSearch?(archive==="error"?"error":Array.isArray(archive)?"ready":"loading"):""} onDeep={()=>setDeepSearch(true)} />
             : (!homeCards.length ? <PageWrap><div className={`py-28 text-center ${t.tf} ${isHi(lang)}`}>{STR[lang].noStories}</div></PageWrap>
-               : <HomeView cards={homeCards} gapLeft={gapL} gapRight={gapR} topics={topicsOrdered} counts={countsByTopic} stats={stats} t={t} lang={lang} open={open} goTopic={goTopic} go={go} auth={auth} lens={lensStats} interests={interests} interestSectionIds={interestSectionIds} openHelp={()=>go("about")} storylines={data.storylines} goStoryline={goStoryline} goStorylines={goStorylines} freshness={data.freshness} welcome={onboard?<WelcomeStrip t={t} lang={lang} onSetup={()=>setSetup(true)} onDismiss={finishOnboarding} />:null} />)}
+               : <HomeView cards={homeCards} gapLeft={gapL} gapRight={gapR} topics={topicsOrdered} counts={countsByTopic} stats={stats} t={t} lang={lang} open={open} goTopic={goTopic} go={go} auth={auth} lens={lensStats} interests={interests} interestSectionIds={interestSectionIds} openHelp={()=>go("about")} storylines={data.storylines} goStoryline={goStoryline} goStorylines={goStorylines} />)}
             </div>
+            {lang==="hi" && ["home","topic","topics","all-topics","section","blindspot"].includes(route.view) && <HindiScope t={t} value={hiScope} onChange={setHiScope} />}
           </main>
-          <Footer t={t} lang={lang} go={go} />
+          <Footer t={t} lang={lang} go={go} onSetup={()=>setSetup(true)} />
           <BottomNav t={t} lang={lang} view={headerView} go={go} auth={auth} />
-          {onboard && setup && <Onboarding t={t} lang={lang} setLang={chooseLang} onDone={finishOnboarding} interests={interests} onToggleInterest={toggleInterest} auth={auth} go={go} />}
+          {setup && <Onboarding t={t} lang={lang} setLang={chooseLang} onDone={finishOnboarding} interests={interests} onToggleInterest={toggleInterest} auth={auth} go={go} />}
           {/* Asked once, never over a dialog. The ad question appears only when there are ads to show. */}
-          {!(onboard && setup) && (consent==="" || (adsConsent==="" && ADSENSE_CLIENT)) && <ConsentBanner t={t} lang={lang} go={go}
+          {!setup && (consent==="" || (adsConsent==="" && ADSENSE_CLIENT)) && <ConsentBanner t={t} lang={lang} go={go}
             needAnalytics={consent===""} needAds={adsConsent==="" && !!ADSENSE_CLIENT}
             onChoose={(v)=>{ setConsentChoice(v); }} onChooseAds={(v)=>{ setAdsChoice(v); }} />}
         </div>
