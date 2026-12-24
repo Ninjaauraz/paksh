@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Story not found | Paksh</title>
-<meta name="description" content="This story doesn&#x27;t exist or is no longer available on Paksh."/>
+<title>Page not found | Paksh</title>
+<meta name="description" content="This page doesn&#x27;t exist or is no longer available on Paksh."/>
 
 <link rel="alternate" type="application/rss+xml" title="Paksh: News with context." href="/rss.xml"/>
 <meta name="theme-color" content="#F4F1EA"/>
@@ -16,8 +16,8 @@
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png"/>
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Paksh"/>
-<meta property="og:title" content="Story not found | Paksh"/>
-<meta property="og:description" content="This story doesn&#x27;t exist or is no longer available on Paksh."/>
+<meta property="og:title" content="Page not found | Paksh"/>
+<meta property="og:description" content="This page doesn&#x27;t exist or is no longer available on Paksh."/>
 
 <!-- Versioned root/brand card (og_images.py render_root_card, OG_VERSION="v2") - keep this
      "v2" in sync with og_images.OG_VERSION by hand whenever that constant is bumped; this file
@@ -28,8 +28,8 @@
 <meta property="og:locale" content="en_IN"/>
 <meta property="og:locale:alternate" content="hi_IN"/>
 <meta name="twitter:card" content="summary_large_image"/>
-<meta name="twitter:title" content="Story not found | Paksh"/>
-<meta name="twitter:description" content="This story doesn&#x27;t exist or is no longer available on Paksh."/>
+<meta name="twitter:title" content="Page not found | Paksh"/>
+<meta name="twitter:description" content="This page doesn&#x27;t exist or is no longer available on Paksh."/>
 <meta name="twitter:image" content="https://paksh.news/static/og/v2/root.png"/>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Paksh","url":"https://paksh.news/","inLanguage":["en","hi"],"description":"Paksh maps how India's media covers every story — coverage, gaps, and how it develops, in English and Hindi.","publisher":{"@type":"Organization","name":"Redstocks Technology LLP"}}
@@ -41,8 +41,7 @@
 <!-- React is SELF-HOSTED (pinned 18.3.1), not loaded from a CDN: no third-party script can
      be compromised to run on paksh, and the CSP script-src can stay 'self'. Update by
      re-downloading the pinned files into static/vendor/ (same pattern as vendor/babel.min.js). -->
-<script src="/static/vendor/react.production.min.js"></script>
-<script src="/static/vendor/react-dom.production.min.js"></script>
+<!-- The build puts the two pinned files at the start of /static/app.js, so nothing here blocks the text. -->
 <!-- Google AdSense is deliberately NOT loaded here. It used to be a hard-coded <script> that ran for
      every visitor before any consent. It is now injected by static/app.jsx (loadAdSense) only after
      the visitor explicitly allows advertising (localStorage "paksh-consent-ads" = "granted"), and
