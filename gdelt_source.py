@@ -444,11 +444,11 @@ def _run(queries, timespan, verbose, writer):
                                           ok_q, failed_q, len(queries), added)
     _emit_stage_metrics(stage_metrics)
     timings.counts("gdelt.", {
-        "queries_planned": len(queries), "queries_attempted": ok_q + failed_q, "queries_ok": ok_q,
-        "queries_exhausted": sum(bool(q.get("attempts_exhausted")) for q in query_metrics),
-        "queries_refused": sum("HTTP_429" in q.get("classifications", []) for q in query_metrics),
-        "refusals": stage_metrics["count_429"], "queries_skipped": len(queries) - ok_q - failed_q,
-        "requests": stage_metrics["total_http_attempts"], "reports_received": sum(q.get("articles") or 0 for q in query_metrics), "inserted": added})
+        "queries_planned": lambda: len(queries), "queries_attempted": lambda: ok_q + failed_q, "queries_ok": lambda: ok_q,
+        "queries_exhausted": lambda: sum(bool(q.get("attempts_exhausted")) for q in query_metrics),
+        "queries_refused": lambda: sum("HTTP_429" in q.get("classifications", []) for q in query_metrics),
+        "refusals": lambda: stage_metrics["count_429"], "queries_skipped": lambda: len(queries) - ok_q - failed_q,
+        "requests": lambda: stage_metrics["total_http_attempts"], "reports_received": lambda: sum(q.get("articles") or 0 for q in query_metrics), "inserted": lambda: added})
 
     if verbose:
         print(f"\nGDELT queries: {ok_q} ok, {failed_q} failed, of {len(queries)}.")

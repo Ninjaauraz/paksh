@@ -223,7 +223,7 @@ def fetch_feed(feed_url: str):
         return feedparser.parse(feed_url, agent=USER_AGENT, request_headers=REQUEST_HEADERS)
     except Exception as e:
         print(f"      ! fetch error: {e}")
-        timings.count("rss.feeds_timed_out" if "timed out" in str(e) else "rss.feeds_failed")
+        timings.feed(error=e)
         return None
 
 
@@ -236,7 +236,7 @@ def ingest_feed(feed_url: str, source: dict, seen: set, writer=None):
     if parsed is None:
         return 0, 0
     if parsed.bozo and not parsed.entries:
-        timings.count("rss.feeds_timed_out" if "timed out" in str(getattr(parsed, "bozo_exception", "")) else "rss.feeds_failed")
+        timings.feed(parsed)
         reason = getattr(parsed, "bozo_exception", "unreadable")
         print(f"      ! no entries ({reason})")
         return 0, 0
@@ -258,7 +258,7 @@ def ingest_feed(feed_url: str, source: dict, seen: set, writer=None):
             new += 1
     if writer is not None:
         timings.timed("db_write")(writer.flush)()                 # commit at the end of every feed: the write lock is never held across a network wait
-    timings.counts("rss.", {"feeds_ok": 1, "reports_received": len(parsed.entries), "reports_rejected": len(parsed.entries) - considered, "duplicates": considered - new, "inserted": new})
+    timings.feed(parsed, considered, new)
     return new, considered
 
 
@@ -271,14 +271,14 @@ def ingest_source(source: dict, seen: set, writer=None) -> int:
     print(f"  > {source['name']} ({source['language']}, {tag})")
     total_new = 0
     timings.count("rss.sources_attempted")
-    was_ok, was_late = timings.value("rss.feeds_ok"), timings.value("rss.feeds_timed_out")
+    before = timings.feeds()
     for u in urls:
         new, considered = ingest_feed(u, source, seen, writer)
         total_new += new
         print(f"      {new:>3} new / {considered:>3} items   {u}")
         with timings.wait("pace"):
             time.sleep(POLITE_DELAY)
-    timings.count("rss.sources_ok" if timings.value("rss.feeds_ok") > was_ok else "rss.sources_timed_out" if timings.value("rss.feeds_timed_out") > was_late else "rss.sources_failed")
+    timings.source(before)
     return total_new
 
 
@@ -329,7 +329,7 @@ def main():
     socket.setdefaulttimeout(FETCH_TIMEOUT)
     print("\n=== Paksh ingestion ===")
     init_db()
-    timings.count("rss.sources_planned", sum(1 for s in SOURCES if FEEDS.get(s["id"])))
+    timings.count("rss.sources_planned", lambda: sum(1 for s in SOURCES if FEEDS.get(s["id"])))
     seen: set = set()
     with ArticleWriter() as writer:            # batched commits (see database.ArticleWriter); closes and flushes on exit
         total_new = sum(ingest_source(s, seen, writer) for s in SOURCES)

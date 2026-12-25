@@ -2013,7 +2013,7 @@ def _merge_into_existing(details, articles):
         # accepted merge this phase changes the resummarise decision for.
         resummarise = MERGE_RESUMMARISE or _merge_needs_resummarise(m["shared"], m["sim"])
         recount_event(m["event"]["event_id"], resummarise=resummarise)
-    timings.count("editorial.stories_merged", len(matches))
+    timings.count("editorial.stories_merged", lambda: len(matches))
     if matches:
         print(f"Cross-cycle merge: folded {len(matches)} continuing cluster(s) "
               f"into existing events (no duplicates created).")
@@ -2199,7 +2199,7 @@ def main():
         llm_analyses = _run_summaries(rows_by_rank[:n_llm], LLM_CONCURRENCY)
 
     timings.mark("db_write")
-    timings.counts("editorial.", {"stories_processed": n_llm, "stories_created": len(budget)})
+    timings.counts("editorial.", {"stories_processed": n_llm, "stories_created": lambda: len(budget)})
     llm_n = ext_n = 0
     for rank, ids in enumerate(budget):
         rows = rows_by_rank[rank]

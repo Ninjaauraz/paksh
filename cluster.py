@@ -530,7 +530,7 @@ def cached_embedder(texts, raw_embedder=_embed_via_api):
         except Exception:
             pass
 
-    timings.counts("embed.", {"cache_hits": len(keys) - len(miss_idx), "cache_misses": len(miss_idx), "generated": len(miss_idx)})
+    timings.counts("embed.", {"cache_hits": lambda: len(keys) - len(miss_idx), "cache_misses": lambda: len(miss_idx), "generated": lambda: len(miss_idx)})
     return [cache[k] for k in keys]
 
 

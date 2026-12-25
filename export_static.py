@@ -2004,7 +2004,7 @@ def _export():
     timings.mark("directory_publish")
     _publish_build(build_dir, OUT)
     timings.mark(None)
-    timings.count("export.stories", len(events))
+    timings.count("export.stories", lambda: len(events))
 
     print(f"Built static site in {OUT}")
     print(f"  events: {len(events)}  |  one-sided: {len(get_blindspot_events())}  "

@@ -462,7 +462,7 @@ def render_story_cards_batch(rows, out_dir, workers=OG_FETCH_WORKERS):
 
     urls = {r["id"]: r.get("image_url") for r in rows if r.get("image_url")}
     photos = {}
-    timings.count("export.images_requested", len(urls))
+    timings.count("export.images_requested", lambda: len(urls))
     timings.mark("share_photos")
     if urls:
         with ThreadPoolExecutor(max_workers=workers) as ex:
@@ -475,7 +475,7 @@ def render_story_cards_batch(rows, out_dir, workers=OG_FETCH_WORKERS):
                     photos[eid] = None
 
     timings.mark("share_cards")
-    timings.count("export.images_usable", sum(p is not None for p in photos.values()))
+    timings.count("export.images_usable", lambda: sum(p is not None for p in photos.values()))
     made = set()
     for r in rows:
         try:
@@ -484,7 +484,7 @@ def render_story_cards_batch(rows, out_dir, workers=OG_FETCH_WORKERS):
             made.add(r["id"])
         except Exception:
             pass  # never let one bad row fail the whole batch
-    timings.count("export.images_written", len(made))
+    timings.count("export.images_written", lambda: len(made))
     return made
 
 

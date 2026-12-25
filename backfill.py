@@ -116,8 +116,8 @@ def run(cap=BACKFILL_CAP, do_all=False, verbose=True):
             print(f"  [{i}/{len(todo)}] event {eid} -> {analysis['title'][:56]}")
 
     conn.close()
-    timings.counts("backfill.", {"waiting": total, "attempted": len(todo), "upgraded": upgraded, "left": left})
-    timings.counts("editorial.", get_retry_stats())
+    timings.counts("backfill.", {"waiting_after_analyze": total, "attempted": lambda: len(todo), "upgraded": upgraded, "left": left})
+    timings.counts("editorial.", get_retry_stats)
     if verbose:
         print(f"\nUpgraded {upgraded}, left {left}. "
               f"{total - upgraded} extractive event(s) remain.")

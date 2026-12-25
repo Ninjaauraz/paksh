@@ -103,7 +103,7 @@ FAILURE_TAIL_LINES = 40
 
 
 def _run(args):
-    with timings.span(args[0].split(".")[0].replace("export_static", "export")) as s:
+    with timings.span(lambda: args[0].split(".")[0].replace("export_static", "export")) as s:
         rc = _run_program(args)
         s.exit(rc)
         return rc
