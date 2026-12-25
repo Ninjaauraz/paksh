@@ -29,6 +29,7 @@ import urllib.request
 
 import feedparser
 
+import cycle_timings as timings
 from database import init_db, insert_article, count_articles, ArticleWriter
 from sources import SOURCES, get_source
 from feeds import FEEDS, VERIFIED
@@ -215,12 +216,14 @@ def normalize_entry(entry, source: dict):
 
 # ----------------------------- fetching -----------------------------
 
+@timings.timed("feed_fetch_and_parse")
 def fetch_feed(feed_url: str):
     """Parse one feed URL. Returns feedparser result or None on hard failure."""
     try:
         return feedparser.parse(feed_url, agent=USER_AGENT, request_headers=REQUEST_HEADERS)
     except Exception as e:
         print(f"      ! fetch error: {e}")
+        timings.count("rss.feeds_timed_out" if "timed out" in str(e) else "rss.feeds_failed")
         return None
 
 
@@ -228,11 +231,12 @@ def ingest_feed(feed_url: str, source: dict, seen: set, writer=None):
     """Ingest one feed URL into the DB. Returns (new, considered).
     `writer` (a database.ArticleWriter) batches the commits; without one every article is inserted with
     insert_article() exactly as before. Either way the same rows and the same 'new' count result."""
-    add = writer.insert if writer is not None else insert_article
+    add = timings.timed("db_write")(writer.insert if writer is not None else insert_article)
     parsed = fetch_feed(feed_url)
     if parsed is None:
         return 0, 0
     if parsed.bozo and not parsed.entries:
+        timings.count("rss.feeds_timed_out" if "timed out" in str(getattr(parsed, "bozo_exception", "")) else "rss.feeds_failed")
         reason = getattr(parsed, "bozo_exception", "unreadable")
         print(f"      ! no entries ({reason})")
         return 0, 0
@@ -253,7 +257,8 @@ def ingest_feed(feed_url: str, source: dict, seen: set, writer=None):
         if rowid is not None:          # None => already in DB (cross-run dupe)
             new += 1
     if writer is not None:
-        writer.flush()                 # commit at the end of every feed: the write lock is never held across a network wait
+        timings.timed("db_write")(writer.flush)()                 # commit at the end of every feed: the write lock is never held across a network wait
+    timings.counts("rss.", {"feeds_ok": 1, "reports_received": len(parsed.entries), "reports_rejected": len(parsed.entries) - considered, "duplicates": considered - new, "inserted": new})
     return new, considered
 
 
@@ -265,11 +270,15 @@ def ingest_source(source: dict, seen: set, writer=None) -> int:
         return 0
     print(f"  > {source['name']} ({source['language']}, {tag})")
     total_new = 0
+    timings.count("rss.sources_attempted")
+    was_ok, was_late = timings.value("rss.feeds_ok"), timings.value("rss.feeds_timed_out")
     for u in urls:
         new, considered = ingest_feed(u, source, seen, writer)
         total_new += new
         print(f"      {new:>3} new / {considered:>3} items   {u}")
-        time.sleep(POLITE_DELAY)
+        with timings.wait("pace"):
+            time.sleep(POLITE_DELAY)
+    timings.count("rss.sources_ok" if timings.value("rss.feeds_ok") > was_ok else "rss.sources_timed_out" if timings.value("rss.feeds_timed_out") > was_late else "rss.sources_failed")
     return total_new
 
 
@@ -320,6 +329,7 @@ def main():
     socket.setdefaulttimeout(FETCH_TIMEOUT)
     print("\n=== Paksh ingestion ===")
     init_db()
+    timings.count("rss.sources_planned", sum(1 for s in SOURCES if FEEDS.get(s["id"])))
     seen: set = set()
     with ArticleWriter() as writer:            # batched commits (see database.ArticleWriter); closes and flushes on exit
         total_new = sum(ingest_source(s, seen, writer) for s in SOURCES)
@@ -335,4 +345,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with timings.program("ingest"):
+        main()

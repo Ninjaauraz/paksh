@@ -33,6 +33,7 @@ import os
 import re
 import threading
 import time
+import cycle_timings as timings
 import urllib.request
 import urllib.error
 from pathlib import Path
@@ -607,6 +608,7 @@ def _chat_once(provider, prompt, as_json, timeout=120):
     url = provider["base_url"].rstrip("/") + "/chat/completions"
     key = os.environ[_key_env(provider)]
     limiter = _limiter_for(provider)
+    allowance = "paid" if provider.get("billed") else "free"
 
     for json_mode in ([True, False] if as_json else [False]):
         body = {
@@ -623,15 +625,21 @@ def _chat_once(provider, prompt, as_json, timeout=120):
                      "Content-Type": "application/json",
                      "Accept": "application/json",
                      "User-Agent": _UA})
+        asked_at = time.monotonic()
         if limiter:
-            limiter.acquire(_estimate_tokens(prompt))   # may raise TimeoutError - treated as transient by the caller
+            with timings.wait("quota"):
+                limiter.acquire(_estimate_tokens(prompt))   # may raise TimeoutError - treated as transient by the caller
+        quota_s = time.monotonic() - asked_at
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with timings.wait("net"), urllib.request.urlopen(req, timeout=timeout) as r:
                 obj = json.loads(r.read().decode("utf-8", "replace"))
             if limiter:
                 limiter.release()
-            return obj["choices"][0]["message"]["content"]
+            text = obj["choices"][0]["message"]["content"]
+            timings.ai(provider["name"], provider["model"], True, usage=obj.get("usage"), texts=(prompt, text), allowance=allowance, quota_s=quota_s)
+            return text
         except urllib.error.HTTPError as e:
+            timings.ai(provider["name"], provider["model"], False, "rate_limit" if e.code == 429 else "server" if e.code >= 500 else "format" if e.code == 400 else "other", allowance=allowance, quota_s=quota_s)
             detail = ""
             try:
                 detail = e.read().decode("utf-8", "replace")[:500]
@@ -644,7 +652,8 @@ def _chat_once(provider, prompt, as_json, timeout=120):
                 continue                     # provider dislikes JSON mode -> retry plain
             # surface status + short body so fallback logic can read the code
             raise RuntimeError(f"HTTP {e.code} {detail[:200]}") from e
-        except Exception:
+        except Exception as e:
+            timings.ai(provider["name"], provider["model"], False, timings.failure_reason(e), allowance=allowance, quota_s=quota_s)
             if limiter:
                 limiter.release()
             raise
@@ -712,6 +721,8 @@ def pool_generate(prompt, as_json=False, retries_per_provider=1, max_billed_atte
             try:
                 result = _chat_once(p, prompt, as_json)
                 cap.record_success()
+                if errors:
+                    timings.count("editorial.provider_fallbacks")
                 return result
             except Exception as e:
                 errors.append(f"{p['name']}: {e}")

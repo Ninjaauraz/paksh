@@ -31,6 +31,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import cycle_timings as timings
 import database
 import editorial
 import hindi_text
@@ -98,6 +99,7 @@ SEARCH_PRELOAD = "".join('<link rel="preload" href="/data/%s.json" as="fetch" cr
 APP_ONLY_ROUTES = ("search", "login", "settings", "account", "saved", "lens", "my-paksh")
 
 
+@timings.timed("json_write")
 def write_json(path: Path, obj):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
@@ -444,6 +446,7 @@ def _warn_recovery_unavailable(reason):
               f"original article URLs (Google News wrapper links stay labelled as such).")
 
 
+@timings.timed("address_lookup")
 def _load_recovered_urls(conn, sources):
     """{original_url: publisher_url} for this story's wrapper sources, from article_publisher_url.
     Only status VERIFIED_SIBLING with domain_consistent not 0 (0 = registry says the host belongs
@@ -482,6 +485,7 @@ def _story_og_image(ev, og_ids):
     return img
 
 
+@timings.timed("story_html")
 def _story_html(shell, ev, og_ids=None):
     """The app shell rewritten for ONE story: its own title / description / OG /
     canonical / NewsArticle JSON-LD, and the loading skeleton in #root replaced by
@@ -1317,6 +1321,7 @@ def _export():
 
     try:
         # 1) the app shell + assets
+        timings.mark("shell_and_assets")
         shutil.copytree(ROOT / "static", OUT / "static")
         # copytree also placed the raw, un-substituted source index.html at
         # OUT/static/index.html - a byproduct, not a page anything routes to. Left in place it
@@ -1334,6 +1339,7 @@ def _export():
         (OUT / "index.html").write_text(shell, encoding="utf-8")
 
         # 2) the data the SPA reads (mirrors the API exactly)
+        timings.mark("db_read")
         events = get_all_events()
         _now = datetime.utcnow()
         _hi_fixes = hindi_text.corrections()
@@ -1363,6 +1369,7 @@ def _export():
 
         # Storylines: stitch separate events into sagas tracked across days (derived only; never
         # touches a bias count). story_map: event_id -> storyline_id; story_by_id: the full thread.
+        timings.mark("storylines")
         storylines, story_map, story_by_id = [], {}, {}
         try:
             from storylines import build_storylines
@@ -1382,6 +1389,7 @@ def _export():
         # when someone opens Search / a Topic (see app.jsx). Same row shape in both, so search /
         # topic cards render identically -- nothing is lost, it just arrives on demand. Every
         # story also keeps its own /data/events/<id>.json + pre-rendered HTML (SEO untouched).
+        timings.mark("rank")
         recent, archive = events[:RECENT_FEED_N], events[RECENT_FEED_N:]
 
         # Deterministic homepage ranking (deferred import - same reason storylines is
@@ -1412,6 +1420,7 @@ def _export():
         except Exception as _e:
             print(f"  homepage: ranking skipped ({_e}); feed_rank falls back to breadth*recency")
 
+        timings.mark("lists_data")
         recent_rows = [feed_row(e, story_map, _now, homepage_scores.get(e["id"])) for e in recent]
         write_json(OUT / "data" / "events.json", {"events": recent_rows})
         if homepage_sections:
@@ -1474,7 +1483,9 @@ def _export():
 
         # per-story social share cards (bias bar). og_ids = the stories that got one, so
         # _story_html can point og:image at the card and everything else falls back cleanly.
+        timings.mark("share_images")
         og_ids = _build_og_cards(recent_rows, OG_CARD_N)
+        timings.mark("lists_data")
 
         # Coverage Gaps (symmetric blindspots): the SAME formula surfaces both directions.
         # Each column is ranked by gap * recency so the lopsided lists stay fresh instead of
@@ -1551,6 +1562,7 @@ def _export():
         # pattern already fixed in reframe.py::_collect() (Phase 7B F3); this loop runs
         # on every export_static.py build (every scheduled refresh), so it was the
         # larger real-world cost of the two.
+        timings.mark("db_read")
         full_by_id = get_events_by_ids([e["id"] for e in events])
 
         # Phase 21G: verified Story Memory context (a SEPARATE mechanism from Storyline
@@ -1560,6 +1572,7 @@ def _export():
         # must never break the export - the site builds without it, exactly like storylines.
         # Read-only, no LLM calls, one connection reused across the whole loop (matching this
         # loop's own batching philosophy above).
+        timings.mark("story_pages")
         build_story_context, sm_conn = None, None
         try:
             from reader_context import build_story_context
@@ -1613,11 +1626,13 @@ def _export():
 
         # Compact search index (about a quarter of the archive download) and one file per topic, so neither
         # Search nor a Topic page has to fetch every story ever published.
+        timings.mark("search_index")
         _voting = [x["name"] for x in SOURCES]
         _new, _old = pages.split_index(pages.search_index(_index_rows, _voting))
         write_json(OUT / "data" / "search-index.json", _new)
         write_json(OUT / "data" / "search-index-older.json", _old)
         write_json(OUT / "data" / "front.json", {"events": pages.front_rows(recent_rows), "gaps": pages.front_gaps(_gaps_small)})
+        timings.mark("topic_pages")
         _by_topic = {}
         for e in events:
             _by_topic.setdefault(e.get("topic") or "", []).append(e)
@@ -1660,6 +1675,7 @@ def _export():
         # (static/app.jsx's document.title useEffect) - /about's own nav label is
         # "Method", not "About", so the static and post-hydration titles agree instead
         # of a crawler and a real visitor seeing two different titles for the same URL.
+        timings.mark("publication_pages")
         _section_pages = [
             ("topics", "Sections | Paksh"),
             # Regression fix: /all-topics restores the raw-topic hub + Follow Topic as a
@@ -1720,6 +1736,7 @@ def _export():
                 canonical_url="%s/%s" % (SITE_URL, slug),
             ), _b), encoding="utf-8")
         # developing stories: each thread gets a real page with its dated entries
+        timings.mark("storyline_pages")
         for x in storylines:
             _f = OUT / "storyline" / f"{x['id']}.html"
             _f.parent.mkdir(parents=True, exist_ok=True)
@@ -1731,11 +1748,13 @@ def _export():
                              "<ol>%s</ol>" % "".join("<li>%s: %s</li>" % (_html.escape((v["date"] or "")[:10]), pages.link("/story/%s" % v["id"], v["title"])) for v in reversed(x["events"])))),
                 encoding="utf-8")
         # The homepage: the same shell and markers, with today's real headlines instead of an empty skeleton.
+        timings.mark("homepage")
         (OUT / "index.html").write_text(pages.set_body(shell, pages.page_body(
             "Top Stories", [],
             pages.lead_story(_front[0]) if _front else "", pages.story_list(_front[1:]), pages.section("Topics", _topic_links),
             pages.section("About Paksh", "<p>One story. Every <span lang=\"hi\">पक्ष</span>. See how India's news outlets cover the same story, what they emphasise, and what others miss.</p>"))), encoding="utf-8")
         # Private and utility screens: the app without an indexable copy of the homepage.
+        timings.mark("fixed_pages")
         _app = _page_meta_html(shell, title="Paksh", description="Paksh", canonical_url=None, noindex=True)
         (OUT / "app.html").write_text(_app, encoding="utf-8")
         # The same screen, but the search index starts downloading at once instead of after the app has started.
@@ -1750,6 +1769,7 @@ def _export():
         # above - so every slug always gets a file even if that section has no qualifying
         # stories today (SectionPage/section_rank already handle an empty section gracefully,
         # same as an empty/typo'd topic does).
+        timings.mark("section_pages")
         _editorial_section_slugs = []
         try:
             import section_rank as _sr
@@ -1791,6 +1811,7 @@ def _export():
         #    exclusive with cleanUrls/rewrites/headers/trailingSlash, so headers live here too.
         #    Verify after deploy:  curl -I https://paksh.vercel.app/about   -> HTTP/2 200
         # Content-Security-Policy: see CSP_POLICY at the top of this file (enforced, not report-only).
+        timings.mark("routing")
         _sec_headers = {
             "X-Content-Type-Options": "nosniff",
             "X-Frame-Options": "DENY",
@@ -1895,6 +1916,7 @@ def _export():
         # (see app.jsx) instead of a crawl block, so Google can still follow the real story
         # links a search-results view contains; a private/account page has no such content
         # worth crawling into, so blocking the crawl entirely is the stronger, correct tool.
+        timings.mark("sitemap")
         _DISALLOW = ["/login", "/account", "/saved", "/lens", "/settings", "/my-paksh"]
         _news = pages.news_sitemap(SITE_URL, events, datetime.utcnow())
         if _news:
@@ -1943,6 +1965,7 @@ def _export():
         # reader can subscribe to just Politics / Economy / etc. recent_rows is newest-first
         # and already carries title/summary/topic/lean_counts, so no extra work. Each feed
         # item shows the bias line and the share card, so even a feed reader sees the split.
+        timings.mark("rss_output")
         from urllib.parse import quote as _q
         (OUT / "rss.xml").write_text(
             _rss_xml("Paksh News",
@@ -1968,6 +1991,7 @@ def _export():
         _rmtree_safe(build_dir)
         raise
 
+    timings.mark("checks")
     if os.environ.get("PAKSH_ALLOW_EXPORT_COLLAPSE") != "1":
         try:
             _check_export_plausible(len(events), final_dir)
@@ -1977,7 +2001,10 @@ def _export():
             raise
 
     OUT = final_dir
+    timings.mark("directory_publish")
     _publish_build(build_dir, OUT)
+    timings.mark(None)
+    timings.count("export.stories", len(events))
 
     print(f"Built static site in {OUT}")
     print(f"  events: {len(events)}  |  one-sided: {len(get_blindspot_events())}  "
@@ -1986,4 +2013,5 @@ def _export():
 
 
 if __name__ == "__main__":
-    main()
+    with timings.program("export"):
+        main()

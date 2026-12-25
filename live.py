@@ -29,6 +29,7 @@ import time
 import traceback
 from pathlib import Path
 
+import cycle_timings as timings
 import paksh_paths
 import runlocked
 
@@ -102,12 +103,19 @@ FAILURE_TAIL_LINES = 40
 
 
 def _run(args):
+    with timings.span(args[0].split(".")[0].replace("export_static", "export")) as s:
+        rc = _run_program(args)
+        s.exit(rc)
+        return rc
+
+
+def _run_program(args):
     """Run one pipeline script. Its output still streams to this window; if it fails, the last lines
     are also written to live_log.txt. (Before this, the log only said "failed": the reason was lost
     with the terminal - which is why the November 2026 failures left no error message.)"""
     _log(f"  $ {os.path.basename(PY)} {' '.join(args)}")
     tail = collections.deque(maxlen=FAILURE_TAIL_LINES)
-    env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+    env = timings.child_env(dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"))
     p = subprocess.Popen([PY, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
                          text=True, encoding="utf-8", errors="replace")
     try:
@@ -208,11 +216,13 @@ def _deploy():
         return res
 
     msg = "live refresh " + datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    timings.mark("git_stage")
     rc, _o, err = _git(git, ["add", "--", "_site"])
     if rc != 0:
         res["detail"] = "git add failed"
         _log(f"  ! deploy stopped - git add failed: {err.strip()[:200]}")
         return res
+    timings.mark("git_commit")
     rc, out, err = _git(git, ["commit", "-m", msg, "--", "_site"])
     combined = out + err
     nothing_new = "nothing to commit" in combined or "nothing added to commit" in combined
@@ -223,6 +233,7 @@ def _deploy():
     res["commit_ok"] = True
 
     # Never rewrite local history automatically: just detect whether the remote moved.
+    timings.mark("git_compare")
     rc, _o, err = _git(git, ["fetch", "origin", branch], timeout=GIT_NET_TIMEOUT_S)
     if rc != 0:
         res["detail"] = "git fetch failed"
@@ -246,6 +257,7 @@ def _deploy():
         res["detail"] = "nothing new"
         return res
 
+    timings.mark("git_push")
     rc, _o, err = _git(git, ["push", "origin", branch], timeout=GIT_NET_TIMEOUT_S)
     if rc != 0:
         res["detail"] = "git push failed"
@@ -255,6 +267,7 @@ def _deploy():
     res["push_ok"] = True
 
     # Authoritative read-back: ask the remote itself for the branch head.
+    timings.mark("remote_receipt")
     rc, out, err = _git(git, ["ls-remote", "origin", f"refs/heads/{branch}"], timeout=GIT_NET_TIMEOUT_S)
     rc2, local, _e2 = _git(git, ["rev-parse", "HEAD"])
     remote_head = out.split()[0] if rc == 0 and out.split() else ""
@@ -336,7 +349,9 @@ def cycle(deploy, backfill_n):
                      "the previous _site is untouched or was restored by the exporter.")
                 return
         if deploy:
-            d = _deploy()
+            with timings.span("publish"):
+                d = _deploy()
+            timings.published(d)
             if isinstance(d, dict) and not d.get("remote_ok"):
                 _log(f"  cycle finished WITHOUT a verified deploy ({d.get('detail')}).")
                 return
@@ -405,7 +420,8 @@ def main():
             # BaseException, not Exception, so they still propagate to the
             # outer handler below untouched - Ctrl-C still stops the loop.
             try:
-                cycle(deploy, backfill_n)
+                with timings.cycle(every, deploy, once):
+                    cycle(deploy, backfill_n)
             except Exception:
                 _log("  ! cycle raised an unhandled exception - logging and continuing "
                      "(the always-on loop does not stop for this):")

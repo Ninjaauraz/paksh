@@ -27,8 +27,9 @@ Run `python export_static.py` afterwards to publish the upgraded briefs.
 import json
 import sys
 
+import cycle_timings as timings
 from database import get_connection, init_db
-from analyze import analyze_event
+from analyze import analyze_event, get_retry_stats
 
 BACKFILL_CAP = 20      # events upgraded per run by default (each ~ one LLM call)
 
@@ -82,7 +83,9 @@ def _update_event(conn, event_id, analysis):
 def run(cap=BACKFILL_CAP, do_all=False, verbose=True):
     init_db()
     conn = get_connection()
+    timings.mark("db_read")
     ids = _extractive_events(conn)
+    timings.mark("write_texts")
     total = len(ids)
     todo = ids if do_all else ids[:cap]
     if verbose:
@@ -107,12 +110,14 @@ def run(cap=BACKFILL_CAP, do_all=False, verbose=True):
                 print(f"  [{i}/{len(todo)}] event {eid}: LLM unavailable, left extractive")
             left += 1
             continue
-        _update_event(conn, eid, analysis)
+        timings.timed("db_write")(_update_event)(conn, eid, analysis)
         upgraded += 1
         if verbose:
             print(f"  [{i}/{len(todo)}] event {eid} -> {analysis['title'][:56]}")
 
     conn.close()
+    timings.counts("backfill.", {"waiting": total, "attempted": len(todo), "upgraded": upgraded, "left": left})
+    timings.counts("editorial.", get_retry_stats())
     if verbose:
         print(f"\nUpgraded {upgraded}, left {left}. "
               f"{total - upgraded} extractive event(s) remain.")
@@ -127,4 +132,5 @@ if __name__ == "__main__":
         j = sys.argv.index("--cap")
         if j + 1 < len(sys.argv):
             cap = int(sys.argv[j + 1])
-    run(cap=cap, do_all=do_all)
+    with timings.program("backfill"):
+        run(cap=cap, do_all=do_all)
