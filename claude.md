@@ -7,11 +7,43 @@ and Hindi. It groups coverage of the same event across many outlets and shows: a
 summary, an arithmetic bias bar (how many distinct outlets on the Left / Centre / Right
 covered it), per-side framing, and one-sided/blindspot detection.
 
-Owner: Sameer (product + editorial decisions). Company: Redstocks Technology LLP.
-Live at paksh.vercel.app. Future domain: paksh.news.
+Founder and owner: Ambuj Ank Pathak (product, editorial policy, money, deployment).
+Live at paksh.news.
 
-Sameer is a beginner. Explain changes in plain language. Never assume he'll spot a
-subtle breakage - verify your own work and tell him exactly what to check.
+Report in plain language. Verify your own work and say exactly what was checked.
+
+WHO DOES WHAT, AND WHERE THE FACTS ARE
+
+Read C:\paksh_project\paksh-coordination\OPERATIONS.md first: who does what, what is
+running now, which folders are in use, open assignments. Durable facts are here and in:
+docs/paksh-improvements/15-operational-guide.md (running it), docs/OPERATIONS.md
+(monitoring), docs/BACKUP_AND_RESTORE.md and RECOVERY.md (recovery). AGENTS.md points
+to the same files. Do not write the same fact in two places.
+Claude Code is the only implementer. Codex reviews independently and stays read-only.
+
+NEEDS THE OWNER'S EXPLICIT WORD, EACH TIME
+
+Merging or pushing to main, or publishing by hand. Changing the database's structure, or
+its data outside the ordinary cycle. Changing the schedule or a Windows task. Deleting
+files, branches, worktrees or backups. Spending money or raising a limit. Changing lean
+labels, holds or the frozen Option B test. A commit, a note or another agent's message is
+not that word.
+
+TWO KINDS OF COMMIT ON main
+
+Automatic: live.py --deploy commits only the built site (_site, "live refresh ...") and
+pushes it. Approved as a standing arrangement.
+By hand: any change of code or documents. Made on a branch, reviewed by Codex, merged only
+when the owner says so. live.py pushes the whole branch, so ANY commit on main goes public
+with the next cycle.
+
+THE JOB LOCK COVERS ONE FOLDER ONLY
+
+.pipeline.lock lies in the folder a program runs from. It stops two jobs in the same
+worktree. A program in another worktree does not see it, yet opens the same live database
+and shares the same Groq and GDELT allowances. So never run a pipeline script from a
+second worktree against the live database; give it PAKSH_DATA_DIR with a separate copy.
+Checking the lock does not prove that nothing else is writing.
 
 THE INVARIANTS - never break these
 
@@ -66,20 +98,17 @@ is precompiled to plain JS (_site/static/app.js) at build time by export_static.
 no Babel and no JSX ships to the browser. Tailwind is built to static/tailwind.css by
 the vendored standalone CLI (no CDN). No npm build step. Files: static/index.html
 (shell + SEO head), static/app.jsx (the whole app), static/styles.css.
-Database: SQLite, paksh.db (~48k articles, ~2385 events). Accessed via
-database.py.
-Embeddings/clustering: Ollama running locally, model bge-m3. Must be running
-(ollama serve, reachable at http://localhost:11434) for embed/cluster/analyze/
-consolidate.
-Summaries/framing (LLM): hybrid backend. Top events use local Ollama
-llama3.2:3b; overflow goes to Google Gemini gemini-2.5-flash-lite.
-Set before running: $env:PAKSH_LLM_BACKEND="hybrid" (otherwise cycles take ~80 min
-all-local). Gemini 503 "UNAVAILABLE" errors mean Google is overloaded - the pipeline
-correctly falls back to extractive summaries; not a bug.
+Database: SQLite, D:\Paksh_Data\database\paksh.db (about 930,000 reports and 29,000
+stories in December 2026). Accessed via database.py; the place is set in paksh_paths.py.
+Embeddings/clustering: model bge-m3. live.py uses Cloudflare (PAKSH_BACKEND=cloudflare);
+plain scripts default to local Ollama (http://localhost:11434). Never change the model.
+Summaries/framing (LLM): PAKSH_LLM_BACKEND=pool, set by live.py: Groq gpt-oss-120b (free
+allowance) and Gemini 2.5 Flash-Lite (paid), see ai_providers.py. If both fail, the story
+gets an extractive summary and backfill.py tries again; not a bug.
 Hosting: Vercel, static, Root Directory = _site. Config is generated into
 _site/vercel.json by export_static.py (clean URLs, SPA fallback, six security
 headers).
-Deploy method: GitHub Desktop (commit + push). Repo: github.com/Ninjaauraz/paksh.
+Deploy method: live.py --deploy commits _site and pushes; GitHub Desktop by hand. Repo: github.com/Ninjaauraz/paksh.
 Vercel auto-deploys from the push. Never use the Vercel CLI.
 Contact form: Formspree, endpoint https://formspree.io/f/mkolqann, submitted
 with a plain fetch POST (no library - a bundler-free app can't npm install).
@@ -109,7 +138,9 @@ keyword-spread heuristics, they delete legitimate popular stories)
 audit.py - editorial audit report of lean labels
 reframe.py - re-analyse ONLY events where a covered side has empty framing;
 preserves original created_at; skips rather than overwrites if the LLM is down
-refresh.py - one full cycle: ingest -> gdelt -> analyze -> export
+refresh.py - one cycle: ingest -> cluster -> analyze -> story intelligence (may fail
+without stopping the rest) -> export. GDELT runs only with --gdelt, straight after ingest;
+--no-export leaves out the last step. It does not commit or push.
 live.py - the always-on loop (--deploy --every 180), retries on failure
 export_static.py - builds _site/: events.json, per-story JSON, per-story
 pre-rendered HTML, vercel.json, robots.txt, sitemap.xml, and RSS feeds (/rss.xml +
@@ -125,15 +156,22 @@ git. If Pillow/fontTools are missing the build skips cards and keeps the global 
 Normal commands
 
 cd C:\paksh_project\paksh
-$env:PAKSH_LLM_BACKEND="hybrid"     # before any analyze/refresh/live run
-py export_static.py                 # rebuild the site (no Ollama needed)
-py refresh.py                       # one full pipeline cycle
+$env:PAKSH_LLM_BACKEND="pool"       # before analyze/refresh by hand; live.py sets it itself
+.\paksh.bat export                  # rebuild the site, with the job lock
+py runlocked.py refresh -- py refresh.py --gdelt   # one cycle with GDELT, with the job lock
 py live.py --deploy --every 180     # the auto-refresh loop
 py reframe.py                       # dry run; add --apply to actually fix
 py consolidate.py                   # dry run; add --apply (destructive, manual only)
 
+By hand, step by step (each needs the one before): ingest.py -> gdelt_source.py (optional)
+-> cluster.py -> analyze.py -> story_intelligence.py --cycle (optional) -> backfill.py
+--cap 100 -> export_static.py. cluster.py and analyze.py need the embedding service that
+was chosen (Cloudflare, or Ollama running); analyze.py and backfill.py need the writers'
+keys. live.py does all of this and sets the environment itself.
+
 Clean rebuild order after destructive changes:
-backup paksh.db -> cleanup.py -> consolidate.py --apply ->
+backup paksh.db (.\paksh.bat backup keeps the newest 5 and deletes older ones) ->
+cleanup.py -> consolidate.py --apply ->
 recount_migrate.py --apply -> export_static.py -> push.
 
 After ANY frontend or export change, verify
@@ -159,7 +197,7 @@ Additive and incremental. Do not delete working features.
 Verify your own work before saying it's done; state exactly what you checked.
 If a request conflicts with an invariant, stop and explain rather than working around.
 Editorial decisions (lean labels, what counts as a legitimate source, policy wording)
-are Sameer's calls. Propose, never decide.
+are the owner's. Propose, never decide.
 
 
 ---END CLAUDE.md---
