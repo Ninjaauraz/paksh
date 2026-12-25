@@ -8,10 +8,19 @@ summary, an arithmetic bias bar (how many distinct outlets on the Left / Centre 
 covered it), per-side framing, and one-sided/blindspot detection.
 
 Owner: Sameer (product + editorial decisions). Company: Redstocks Technology LLP.
-Live at paksh.vercel.app. Future domain: paksh.news.
+Live at paksh.news.
 
 Sameer is a beginner. Explain changes in plain language. Never assume he'll spot a
 subtle breakage - verify your own work and tell him exactly what to check.
+
+WHO DOES WHAT, AND WHERE THE FACTS ARE
+
+Read C:\paksh_project\paksh-coordination\OPERATIONS.md first: who does what, what is
+running now, which folders are in use, open assignments. Durable facts are here and in:
+docs/paksh-improvements/15-operational-guide.md (running it), docs/OPERATIONS.md
+(monitoring), docs/BACKUP_AND_RESTORE.md and RECOVERY.md (recovery). AGENTS.md points
+to the same files. Do not write the same fact in two places.
+Every commit on main is published by the next update cycle. Work on a branch.
 
 THE INVARIANTS - never break these
 
@@ -66,20 +75,17 @@ is precompiled to plain JS (_site/static/app.js) at build time by export_static.
 no Babel and no JSX ships to the browser. Tailwind is built to static/tailwind.css by
 the vendored standalone CLI (no CDN). No npm build step. Files: static/index.html
 (shell + SEO head), static/app.jsx (the whole app), static/styles.css.
-Database: SQLite, paksh.db (~48k articles, ~2385 events). Accessed via
-database.py.
-Embeddings/clustering: Ollama running locally, model bge-m3. Must be running
-(ollama serve, reachable at http://localhost:11434) for embed/cluster/analyze/
-consolidate.
-Summaries/framing (LLM): hybrid backend. Top events use local Ollama
-llama3.2:3b; overflow goes to Google Gemini gemini-2.5-flash-lite.
-Set before running: $env:PAKSH_LLM_BACKEND="hybrid" (otherwise cycles take ~80 min
-all-local). Gemini 503 "UNAVAILABLE" errors mean Google is overloaded - the pipeline
-correctly falls back to extractive summaries; not a bug.
+Database: SQLite, D:\Paksh_Data\database\paksh.db (about 930,000 reports and 29,000
+stories in December 2026). Accessed via database.py; the place is set in paksh_paths.py.
+Embeddings/clustering: model bge-m3. live.py uses Cloudflare (PAKSH_BACKEND=cloudflare);
+plain scripts default to local Ollama (http://localhost:11434). Never change the model.
+Summaries/framing (LLM): PAKSH_LLM_BACKEND=pool, set by live.py: Groq gpt-oss-120b (free
+allowance) and Gemini 2.5 Flash-Lite (paid), see ai_providers.py. If both fail, the story
+gets an extractive summary and backfill.py tries again; not a bug.
 Hosting: Vercel, static, Root Directory = _site. Config is generated into
 _site/vercel.json by export_static.py (clean URLs, SPA fallback, six security
 headers).
-Deploy method: GitHub Desktop (commit + push). Repo: github.com/Ninjaauraz/paksh.
+Deploy method: live.py --deploy commits _site and pushes; GitHub Desktop by hand. Repo: github.com/Ninjaauraz/paksh.
 Vercel auto-deploys from the push. Never use the Vercel CLI.
 Contact form: Formspree, endpoint https://formspree.io/f/mkolqann, submitted
 with a plain fetch POST (no library - a bundler-free app can't npm install).
@@ -125,8 +131,8 @@ git. If Pillow/fontTools are missing the build skips cards and keeps the global 
 Normal commands
 
 cd C:\paksh_project\paksh
-$env:PAKSH_LLM_BACKEND="hybrid"     # before any analyze/refresh/live run
-py export_static.py                 # rebuild the site (no Ollama needed)
+$env:PAKSH_LLM_BACKEND="pool"       # before analyze/refresh by hand; live.py sets it itself
+.\paksh.bat export                  # rebuild the site, with the job lock
 py refresh.py                       # one full pipeline cycle
 py live.py --deploy --every 180     # the auto-refresh loop
 py reframe.py                       # dry run; add --apply to actually fix
