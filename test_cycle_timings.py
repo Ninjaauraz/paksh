@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 R = Path(__file__).resolve().parent; sys.path.insert(0, str(R))
 import cycle_timings as T
+os.environ.pop("PAKSH_TIMINGS", None)          # run_tests.py switches measuring off for all the other tests
 
 SECRET = ["Minister Rao resigns", "https://example.org/a/secret-story", "sk-ABCDEF1234567890", "You are a neutral editor"]
 

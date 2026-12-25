@@ -36,6 +36,7 @@ def isolated_env(data_dir, box):
         cfg.mkdir(parents=True, exist_ok=True)
         (cfg / "data_dir.txt").write_text(str(data_dir), encoding="utf-8")
     env["SUPABASE_URL"] = "http://127.0.0.1:9"   # nothing listens there: no test can reach the real account service
+    env["PAKSH_TIMINGS"] = "0"                    # tests that run live.main() must not add records to cycle_timings.jsonl
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
     return env
