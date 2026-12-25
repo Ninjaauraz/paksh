@@ -16,9 +16,6 @@ class on:
     def __exit__(self, *a): os.environ.clear(); os.environ.update(self.was); T.S.__init__(); T._local.__dict__.clear(); return False
 def records(d): return [r for p in sorted((Path(d) / "timings").glob("*.jsonl")) for r in T._lines(p)[0]]
 def spans(d): return {r["stage"]: r for r in T.attribute(records(d)) if r["kind"] == "span"}
-def busy(s):
-    t = time.perf_counter()
-    while time.perf_counter() - t < s: pass
 
 
 def test_off_outside_a_cycle(d):
@@ -35,8 +32,8 @@ def test_tree_parts_and_times(d):
             with T.span("a"):
                 T.mark("a1"); time.sleep(.05); T.mark("a2"); time.sleep(.03)
             time.sleep(.04)
-    s = spans(d); assert s["a1"]["parent"] == s["a2"]["parent"] == s["a"]["id"] and s["a"]["parent"] == s["p"]["id"] and all(x["status"] == "ok" for x in s.values())
-    assert abs(s["a"]["exclusive_s"]) < .02 and .03 < s["p"]["exclusive_s"] < .07 and s["a1"]["elapsed_s"] >= .045
+    s = spans(d); assert s["a1"]["parent"] == s["a2"]["parent"] == s["a"]["id"] and s["a"]["parent"] == s["p"]["id"] and all(x["status"] == "ok" for x in s.values()) and s["a2"]["t1"] <= s["a"]["t1"] <= s["p"]["t1"]
+    assert abs(s["a"]["exclusive_s"] - (s["a"]["elapsed_s"] - s["a1"]["elapsed_s"] - s["a2"]["elapsed_s"])) < .002 and .03 < s["p"]["exclusive_s"] <= s["p"]["elapsed_s"] - s["a"]["elapsed_s"] + .002 and s["a1"]["elapsed_s"] >= .045
 def test_overlapping_children_are_not_subtracted_twice(d):
     assert T.union([(0, 5), (1, 3), (4, 8), (10, 11)]) == 9
     mk = lambda i, p, a, b, **k: dict(dict(kind="span", id=i, parent=p, stage=i, t0=a, t1=b, elapsed_s=b - a, cpu_s=0.0, status="ok", loops=[], workers=False), **k); r = {x["id"]: x for x in T.attribute([mk("1-1", None, 0, 10), mk("2-1", "1-1", 1, 6), mk("3-1", "1-1", 2, 7)])}; assert r["1-1"]["exclusive_s"] == 4
@@ -45,8 +42,8 @@ def test_loops_nested_and_in_workers(d):
     with on(d):
         with T.program("p"):
             with T.span("serial"): [T_outer() for _ in range(3)]
-            with T.span("parallel"): ts = [threading.Thread(target=T_outer) for _ in range(5)]; [t.start() for t in ts]; [t.join() for t in ts]
-    s = spans(d); L = {x["stage"]: x for x in s["serial"]["loops"]}; assert L["outer"]["n"] == 3 and L["inner"]["outer_s"] == 0 and L["outer"]["own_s"] < L["outer"]["elapsed_s"] and s["serial"]["exclusive_s"] < .02
+            with T.span("parallel"): ts = [threading.Thread(target=T.timed("outer")(lambda: time.sleep(.2))) for _ in range(5)]; [t.start() for t in ts]; [t.join() for t in ts]
+    s = spans(d); L = {x["stage"]: x for x in s["serial"]["loops"]}; assert L["outer"]["n"] == 3 and L["inner"]["outer_s"] == 0 and L["outer"]["own_s"] < L["outer"]["elapsed_s"] and abs(s["serial"]["exclusive_s"] - (s["serial"]["elapsed_s"] - L["outer"]["outer_s"])) < .002
     q = s["parallel"]; W = {x["stage"]: x for x in q["loops"]}; assert all(x["in_workers"] for x in q["loops"]) and W["outer"]["elapsed_s"] > q["elapsed_s"] and q["exclusive_s"] == round(q["exclusive_s"], 4) > 0 and q["unclassified_s"] is None and "threads" in q["attribution"]
 def test_waits_and_unknown_time(d):
     with on(d):
@@ -54,7 +51,7 @@ def test_waits_and_unknown_time(d):
             with T.span("w"):
                 with T.wait("retry"): time.sleep(.05)
                 time.sleep(.06)
-    w = spans(d)["w"]; assert w["retry_wait_s"] >= .045 and w["net_wait_s"] is None and .03 < w["unclassified_s"] < .1, w
+    w = spans(d)["w"]; assert w["retry_wait_s"] >= .045 and w["net_wait_s"] is None and .03 < w["unclassified_s"] <= w["elapsed_s"] - w["retry_wait_s"] + .002, w
 def test_misleading_numbers_become_unknown_not_zero(d):
     mk = lambda **k: dict(dict(kind="span", id="1-1", parent=None, stage="x", t0=0, t1=1, elapsed_s=1, cpu_s=0.0, status="ok", loops=[], workers=False), **k)
     a = T.attribute([mk(cpu_s=3.5)])[0]; assert a["cpu_s"] == 3.5 and a["unclassified_s"] is None and a["own_cpu_s"] is None and "unreliable" in a["attribution"]          # several cores

@@ -83,8 +83,8 @@ class span:
         if self.main: S.stack.append(self)
         self.t0 = time.monotonic()
     def _close(self, t=None, e=None):
+        while self.main and S.stack and S.stack[-1] is not self: S.stack[-1]._close(t, e)          # parts that were still open: they end before the whole does
         t1 = time.monotonic(); cpu = time.process_time() - self.cpu0
-        while self.main and S.stack and S.stack[-1] is not self: S.stack[-1]._close(t, e)          # parts that were still open
         if self.main and S.stack: S.stack.pop()
         status, name = "ok", None
         if t is not None:
