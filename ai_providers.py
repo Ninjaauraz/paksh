@@ -624,18 +624,18 @@ def _chat_once(provider, prompt, as_json, timeout=120):
                      "Content-Type": "application/json",
                      "Accept": "application/json",
                      "User-Agent": _UA})
-        asked_at = time.monotonic()
+        asked_at = timings.clock()
         if limiter:
             with timings.wait("quota"):
                 limiter.acquire(_estimate_tokens(prompt))   # may raise TimeoutError - treated as transient by the caller
-        quota_s = time.monotonic() - asked_at
+        sent_at = timings.clock()
         try:
             with timings.wait("net"), urllib.request.urlopen(req, timeout=timeout) as r:
                 obj = json.loads(r.read().decode("utf-8", "replace"))
             if limiter:
                 limiter.release()
             text = obj["choices"][0]["message"]["content"]
-            timings.ai(provider, asked_at, quota_s, True, answer=obj, texts=(prompt, text), again=as_json and not json_mode)
+            timings.ai(provider, asked_at, sent_at, True, answer=obj, texts=(prompt, text), again=as_json and not json_mode)
             return text
         except urllib.error.HTTPError as e:
             detail = ""
@@ -646,7 +646,7 @@ def _chat_once(provider, prompt, as_json, timeout=120):
             if limiter:
                 retry_after = _parse_retry_after(e.headers, detail) if e.code == 429 else None
                 limiter.note_error(retry_after)
-            timings.ai(provider, asked_at, quota_s, False, error=e, again=as_json and not json_mode)
+            timings.ai(provider, asked_at, sent_at, False, error=e, again=as_json and not json_mode)
             if json_mode and e.code == 400:
                 continue                     # provider dislikes JSON mode -> retry plain
             # surface status + short body so fallback logic can read the code
@@ -654,7 +654,7 @@ def _chat_once(provider, prompt, as_json, timeout=120):
         except Exception as e:
             if limiter:
                 limiter.release()
-            timings.ai(provider, asked_at, quota_s, False, error=e, again=as_json and not json_mode)
+            timings.ai(provider, asked_at, sent_at, False, error=e, again=as_json and not json_mode)
             raise
     raise RuntimeError("no response")
 

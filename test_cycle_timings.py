@@ -110,8 +110,8 @@ def http(code): return T.urllib.error.HTTPError("u", code, SECRET[2], {}, None)
 def test_ai_reported_and_estimated_apart_and_no_text(d):
     with on(d):
         with T.program("analyze"):
-            now = time.monotonic(); T.ai(PROV, now - 5, 2.0, True, answer=dict(usage=dict(prompt_tokens=1_000_000, completion_tokens=5, total_tokens=1_500_000)), texts=(SECRET[3], SECRET[0])); T.ai(PROV, now - 1, 0.0, True, answer={}, texts=("x" * 400, "y" * 40), again=True)
-            T.ai(dict(name="groq", model="g"), now, 0.0, False, error=RuntimeError(SECRET[2])); T.ai(dict(name="groq", model="g"), now, 2.5, False, error=http(429)); T.ai(dict(name="new", model="n", billed=True), now, 0.0, True, answer=dict(usage=dict(prompt_tokens=5, completion_tokens=5)))
+            now = time.monotonic(); T.ai(PROV, now - 5, now - 3, True, answer=dict(usage=dict(prompt_tokens=1_000_000, completion_tokens=5, total_tokens=1_500_000)), texts=(SECRET[3], SECRET[0])); T.ai(PROV, now - 1, now - 1, True, answer={}, texts=("x" * 400, "y" * 40), again=True)
+            T.ai(dict(name="groq", model="g"), now, now, False, error=RuntimeError(SECRET[2])); T.ai(dict(name="groq", model="g"), now - 2.5, now, False, error=http(429)); T.ai(dict(name="new", model="n", billed=True), now, now, True, answer=dict(usage=dict(prompt_tokens=5, completion_tokens=5)))
             T.rejected(ValueError("model/JSON failure: " + SECRET[0])); T.rejected(ValueError("model/JSON failure: all providers failed -> x"))
     a = ai_records(d); g = a["gemini", "gemini-2.5-flash-lite"]; assert g["tokens_reported"] == dict(requests=1, tokens_in=1_000_000, tokens_out=500_000, est_usd=.3) and g["tokens_estimated"]["tokens_in"] == 100 and g["confirmed_usd"] is None and g["retries"] == {"after_format_refusal": 1}
     assert g["attempts"] == g["ok"] == 2 and 3.9 < g["request_s_sum"] < 4.6 and 2.9 < g["request_s_max"] < 3.4 and 2.9 < g["wall_s"] < g["request_s_sum"] and g["quota_wait_s_sum"] == 2          # two at once: the sum is more than the time that passed
@@ -126,7 +126,7 @@ class Awful:
 def test_malformed_values_are_counted_and_the_rest_goes_on(d):
     with on(d):
         with T.program("x"):
-            for u in (5, "x", [], dict(prompt_tokens="many"), dict(prompt_tokens=3), dict(prompt_tokens=3, total_tokens=1), dict(prompt_tokens=True, completion_tokens=1), Awful()): T.ai(PROV, time.monotonic(), 0.0, True, answer=dict(usage=u), texts=("a" * 40, "b" * 8))
+            for u in (5, "x", [], dict(prompt_tokens="many"), dict(prompt_tokens=3), dict(prompt_tokens=3, total_tokens=1), dict(prompt_tokens=True, completion_tokens=1), Awful()): T.ai(PROV, time.monotonic(), time.monotonic(), True, answer=dict(usage=u), texts=("a" * 40, "b" * 8))
             T.ai(Awful(), 0.0, 0.0, True, answer=Awful(), texts=Awful()); T.ai(PROV, None, None, True); T.ai(PROV, 0.0, 0.0, False, error=Awful()); T.feed(Awful()); T.retry_reason(Awful(), None); T.rejected(Awful()); T.count("a", lambda: Awful().x); T.count("a", "three"); T.counts("b.", dict(x=lambda: 1 / 0, y=4)); T.count("good", 2)
             with T.span(lambda: 1 / 0): pass
             assert T.S.on
@@ -158,10 +158,39 @@ def test_workload_classes(d):
     many = dict(kind_counts={"rss.inserted": 900}); assert W([old()] * 20, **many)["class"] == "exceptional" and W([old()] * 19, **many)["class"] == "ordinary_healthy" and W([old(**{"class": "ordinary_degraded"})] * 20, **many)["class"] == "ordinary_healthy"          # degraded ones set no standard
 def test_failed_or_poor_updates_are_no_baseline_but_are_kept(d):
     f = W([old()], push_ok=False, remote_ok=False); assert f["class"] == "failed" and f["outcome"] == "failed: publish" and not f["baseline"] and f["steps"]["git_commit"] == "ok" and f["steps"]["git_push"] == "failed" and f["elapsed_s"] == 1800
-    for c, word in (({"rss.sources_ok": 80}, "rss: 80 of 100"), ({"gdelt.queries_ok": 7}, "gdelt: 7 of 16"), ({"editorial.not_accepted.no_provider": 30}, "texts: 67 of 100"), ({"rss.sources_planned": 0}, "collecting was not measured")):
+    for c, word in (({"rss.sources_ok": 80}, "rss: 80 of 100"), ({"gdelt.queries_ok": 7}, "gdelt: 7 of 16"), ({"editorial.not_accepted.no_provider": 30}, "texts: 67 of 100")):
         a = W([old()], kind_counts=c); assert a["class"] == "ordinary_degraded" and not a["baseline"] and a["degraded_because"] == [word], a["degraded_because"]
     assert W([old()], spans=[("backfill", dict(exit_code=1, status="failed"))])["degraded_because"] == ["backfill ended with code 1"] and "did not finish" in W([old()], spans=[("start_x", dict(status="interrupted", exit_code=None))])["degraded_because"][0]
     r = flow(); r[1]["status"] = "failed"; assert T.workload(r, [old()], 180, False)["class"] == "failed"
+def test_a_text_that_was_written_at_the_second_try_is_no_fault(d):
+    R = flow({"editorial.not_accepted.no_provider": 30, "backfill.upgraded": 33, "backfill.left": 0}); a = T.workload(R, [old()], 180, False); assert a["class"] == "ordinary_healthy" and a["texts"] == dict(refused_at_first=33, still_plain=0), a["texts"]
+    R = flow({"editorial.not_accepted.no_provider": 30, "backfill.upgraded": 20}); a = T.workload(R, [old()], 180, False); assert a["class"] == "ordinary_degraded" and a["degraded_because"] == ["texts: 87 of 100"], a["degraded_because"]
+    R = flow() + [dict(kind="counts", program="backfill", counts={"editorial.not_accepted.not_json": 40, "backfill.upgraded": 0})]; assert T.workload(R, [old()], 180, False)["class"] == "ordinary_healthy"          # old stories that failed again are no fault of this update
+    assert T.workload(flow({"gdelt.queries_ok": 16, "gdelt.refusals": 40}), [old()], 180, False)["class"] == "ordinary_healthy"          # refused first, answered later
+def test_missing_measurements_are_no_fault_of_the_update(d):
+    a = W([old()], kind_counts={"rss.sources_planned": None}); assert a["class"] == "ordinary_unmeasured" and not a["baseline"] and a["degraded_because"] == [] and a["not_measured"] == ["ingest: no counts"], a
+    s = lambda code: flow(spans=[("start_analyze", dict(id="p", exit_code=code, status="ok" if code == 0 else "failed")), ("analyze", dict(id="q", parent="p", exit_code=None, status="interrupted", elapsed_s=None))])
+    a = T.workload(s(0), [old()], 180, False); assert a["class"] == "ordinary_unmeasured" and "ended well" in a["not_measured"][0], a["not_measured"]
+    a = T.workload(s(1), [old()], 180, False); assert a["class"] == "ordinary_degraded" and any("did not finish" in x for x in a["degraded_because"]), a["degraded_because"]
+    a = W([old()], kind_counts={"rss.sources_planned": None, "gdelt.queries_ok": 2}); assert a["class"] == "ordinary_degraded" and a["not_measured"]          # both are told; the real fault gives the name
+    assert T.workload(flow(), [old(**{"class": "ordinary_unmeasured"})], 180, False)["class"] == "ordinary_healthy"
+def test_no_clock_of_the_measuring_can_stop_a_program(d):
+    import types, io as _io, ai_providers as P
+    def broken(*a): raise OSError("no clock")
+    real, opened = T.time, P.urllib.request.urlopen; provider = dict(name="gemini", model="m", base_url="http://x", billed=True); os.environ["GEMINI_API_KEY"] = "test"; answer = json.dumps(dict(choices=[dict(message=dict(content="hello"))])).encode()
+    fake = types.SimpleNamespace(monotonic=broken, perf_counter=broken, process_time=broken, time=broken, time_ns=broken, sleep=real.sleep)
+    class R(_io.BytesIO): pass
+    P.urllib.request.urlopen = lambda *a, **k: R(answer)
+    try:
+        for clocks_break_after_the_start in (False, True):
+            with on(d):
+                if not clocks_break_after_the_start: T.time = fake
+                with T.program("analyze"):
+                    T.time = fake; assert P._chat_once(provider, "x", True) == "hello"
+                    with T.span("a"), T.loop("b"), T.wait("net"): T.mark("c"); T.count("d"); done = T.timed("e")(lambda: 5)()
+                    assert done == 5
+                T.time = real
+    finally: T.time, P.urllib.request.urlopen = real, opened; os.environ.pop("GEMINI_API_KEY", None)
 def test_a_site_that_does_not_answer_is_no_failed_push(d):
     r = flow() + [dict(kind="public", marker="not seen", story="not seen", result="timeout")]; a = T.workload(r, [old()], 180, False); assert a["outcome"] == "published" and a["class"] == "ordinary_healthy" and a["steps"]["git_push"] == "ok" and a["steps"]["public_check"] == "timeout" and T.workload(flow() + [], [a], 180, False)["class"] != "recovery"
 def test_site_changes_from_a_real_repository(d):

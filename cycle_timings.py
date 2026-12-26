@@ -165,7 +165,9 @@ class wait:
     """A wait measured around the waiting call itself: net, retry, quota or pace."""
     def __init__(self, kind): self.kind, self.t = kind, None
     def __enter__(self):
-        if S.on: self.t = time.perf_counter()
+        if S.on:
+            try: self.t = time.perf_counter()
+            except Exception: _give_up()          # noqa: BLE001
         return self
     def __exit__(self, t, e, tb):
         if self.t is not None and S.on:
@@ -211,9 +213,15 @@ def failure_kind(e):
 
 
 @_safe(soft=True)
-def ai(provider, asked_at, quota_s, ok, error=None, answer=None, texts=("", ""), again=False):
+def clock():
+    """The time for a measurement, or None. A program never reads a clock of its own for the measuring."""
+    return time.monotonic()
+
+
+@_safe(soft=True)
+def ai(provider, asked_at, sent_at, ok, error=None, answer=None, texts=("", ""), again=False):
     """One request. All arguments are handed over as they are and read here. Tokens: the provider's own numbers, and apart from them an estimate from the length."""
-    now = time.monotonic(); name, model = _value(lambda: str(provider["name"])), _value(lambda: str(provider["model"])); start = asked_at + quota_s; s = max(0.0, now - start)
+    now = time.monotonic(); name, model = _value(lambda: str(provider["name"])), _value(lambda: str(provider["model"])); quota_s = max(0.0, sent_at - asked_at); start = sent_at; s = max(0.0, now - start)
     def numbers():
         u = answer.get("usage")
         if u is None: return None
@@ -378,15 +386,33 @@ def attribute(R):
     return R
 
 
+def _ended_well(r, up):
+    """The program that started this one saw it end with code 0"""
+    x = up.get(r.get("parent")) or {}; return x.get("stage") != "cycle" and x.get("exit_code") == 0
+
+
 def degraded(R, C):
     """-> why an update that went through is not a healthy one"""
     P = [r for r in R if r["kind"] == "span"]; why = [f"{r['stage']} ended with code {r['exit_code']}" for r in P if r["exit_code"] and r["stage"] not in ("cycle", "refresh", "export")]
     share = lambda name, a, b: why.append(f"{name}: {a} of {b}") if b and a / b < LEAST[name] else None
     share("rss", C.get("rss.sources_ok", 0), C.get("rss.sources_planned", 0)); share("gdelt", C.get("gdelt.queries_ok", 0), C.get("gdelt.queries_planned", 0))
-    share("texts", C.get("editorial.stories_processed", 0) - sum(v for k, v in C.items() if k.startswith("editorial.not_accepted.")), C.get("editorial.stories_processed", 0))
-    if any(r["status"] == "interrupted" for r in P): why.append("a program did not finish")
-    if not any(r["stage"] == "ingest" for r in P) or not C.get("rss.sources_planned"): why.append("collecting was not measured")
+    share("texts", C.get("editorial.stories_processed", 0) - texts(R, C)["still_plain"], C.get("editorial.stories_processed", 0)); up = {r["id"]: r for r in P}
+    if any(r["status"] == "interrupted" and not _ended_well(r, up) for r in P): why.append("a program did not finish")
     return why
+
+
+def texts(R, C):
+    """Texts refused at first, and those still plain at the end: the later writing (backfill, newest first) puts most of them right. What backfill itself had refused is no new story of this update."""
+    first = sum(v for r in R if r["kind"] == "counts" and r.get("program") != "backfill" for k, v in r["counts"].items() if k.startswith("editorial.not_accepted.") and isinstance(v, (int, float)))
+    return dict(refused_at_first=first, still_plain=max(0, first - (C.get("backfill.upgraded") or 0)))
+
+
+def unmeasured(R, C):
+    """-> what the measuring itself missed. That says nothing about the update: a program that ended with code 0 did its work, whether or not anybody took its time."""
+    P = [r for r in R if r["kind"] == "span"]; up = {r["id"]: r for r in P}; out = [f"{r['stage']}: the measuring stopped, the program ended well" for r in P if r["status"] == "interrupted" and _ended_well(r, up)]; ran = {r["stage"].replace("start_", "").replace("gdelt_source", "gdelt") for r in P if r["exit_code"] == 0 or r["status"] == "ok"}
+    for stage, key in (("ingest", "rss.sources_planned"), ("gdelt", "gdelt.queries_planned"), ("analyze", "editorial.stories_processed")):
+        if (stage in ran or stage == "ingest") and C.get(key) is None: out.append(f"{stage}: no counts")
+    return out
 
 
 def workload(R, history, every_min, first_of_process, purpose=None):
@@ -396,10 +422,10 @@ def workload(R, history, every_min, first_of_process, purpose=None):
     bad = [k for k in ("refresh", "export") if k in P and P[k]["status"] != "ok"]; out = "interrupted" if me["status"] == "interrupted" else f"failed: {bad[0]}" if bad else "failed: cycle" if me["status"] != "ok" else "skipped" if not P else "built" if not pub else "published" if pub["remote_ok"] else "failed: publish"
     good = [h for h in history if h.get("outcome") in ("published", "built")]; prev = good[-1]["end"] if good else None; start = datetime.fromisoformat(me["start"]); h = round((start - datetime.fromisoformat(prev)).total_seconds() / 3600, 2) if prev else None
     healthy = [x for x in history if x.get("class") == "ordinary_healthy"]; normal = [x["elapsed_s"] for x in healthy if x.get("elapsed_s")]; usual = statistics.median(normal) if normal else 3600.0; new = C.get("rss.inserted", 0) + C.get("gdelt.inserted", 0); rate = round(new / h, 1) if h else None; rates = [x["reports_per_hour"] for x in healthy if x.get("reports_per_hour")][-20:]
-    before = history[-1].get("outcome") if history else None; why = degraded(R, C)
-    kind = "failed" if out.startswith(("failed", "interrupted")) else "maintenance" if purpose == "maintenance" or out in ("skipped", "built") else "recovery" if before and before.startswith(("failed", "interrupted")) else "unclassified: no earlier update" if prev is None else "catch_up" if h * 3600 > 1.5 * (every_min * 60 + usual) else "exceptional" if rate and len(rates) >= 20 and rate > 2 * statistics.median(rates) else "ordinary_degraded" if why else "ordinary_healthy"
+    before = history[-1].get("outcome") if history else None; why, blind = degraded(R, C), unmeasured(R, C)
+    kind = "failed" if out.startswith(("failed", "interrupted")) else "maintenance" if purpose == "maintenance" or out in ("skipped", "built") else "recovery" if before and before.startswith(("failed", "interrupted")) else "unclassified: no earlier update" if prev is None else "catch_up" if h * 3600 > 1.5 * (every_min * 60 + usual) else "exceptional" if rate and len(rates) >= 20 and rate > 2 * statistics.median(rates) else "ordinary_degraded" if why else "ordinary_unmeasured" if blind else "ordinary_healthy"
     y = lambda k: "not reached" if not pub else "nothing new" if pub["nothing_new"] else "ok" if pub[k] else "failed"
-    return dict(v=2, kind="workload", cycle=me["cycle"], **{"class": kind}, baseline=kind == "ordinary_healthy", degraded_because=why, outcome=out, start=me["start"], end=me["end"], elapsed_s=me["elapsed_s"], prev_success_end=prev, hours_since=h, prev_outcome=before, first_of_process=first_of_process, reports_in_window=C.get("cluster.reports_in_window"),
+    return dict(v=2, kind="workload", cycle=me["cycle"], **{"class": kind}, baseline=kind == "ordinary_healthy", degraded_because=why, not_measured=blind, texts=texts(R, C), unreadable_values=C.get("telemetry.unreadable", 0), outcome=out, start=me["start"], end=me["end"], elapsed_s=me["elapsed_s"], prev_success_end=prev, hours_since=h, prev_outcome=before, first_of_process=first_of_process, reports_in_window=C.get("cluster.reports_in_window"),
         backlog_left_by_previous=history[-1].get("backlog_left") if history else None, unfinished_texts_after_writing=C.get("backfill.waiting_after_analyze"), backlog_left=C.get("backfill.left"), new_reports=new, reports_per_hour=rate, new_stories=C.get("editorial.stories_created"), merged_stories=C.get("editorial.stories_merged"), backfill_done=C.get("backfill.upgraded"),
         steps=dict(local_build="ok" if "export" in P and P["export"]["status"] == "ok" else "failed" if "export" in P else "not reached", git_commit=y("commit_ok"), git_push=y("push_ok"), remote_receipt=y("remote_ok"), public_marker=see.get("marker", "not checked"), changed_story=see.get("story", "not checked"), public_check=see.get("result", "not done")), counts=C)
 

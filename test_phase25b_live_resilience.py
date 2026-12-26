@@ -16,7 +16,11 @@ import sys
 import tempfile
 
 import live
-import runlocked
+import runlocked
+
+# A lock file of this test's own: the real one belongs to the update that may be running, and other tests run beside this one.
+import pathlib
+runlocked.LOCK = pathlib.Path(tempfile.mkdtemp(prefix="lock-test-")) / ".pipeline.lock"
 
 FAILURES = []
 
