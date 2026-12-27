@@ -1406,10 +1406,12 @@ def _export():
             _hp_ids = [e["id"] for e in recent]
             _hp_si = homepage_rank.fetch_si_signals(_hp_conn, _hp_ids)
             _hp_vel = homepage_rank.fetch_velocity_signals(_hp_conn, _hp_ids, _now)
+            try: import seriousness; _hp_serious = seriousness.fetch(_hp_conn, recent, _now)
+            except Exception as _e: _hp_serious = {}; print(f"  homepage: seriousness skipped ({_e}); order as before")
             _hp_conn.close()
             _hp_ranked = []
             for e in recent:
-                r = homepage_rank.homepage_rank_story(e, _hp_si[e["id"]], _hp_vel[e["id"]], _now)
+                r = homepage_rank.homepage_rank_story(e, _hp_si[e["id"]], _hp_vel[e["id"]], _now, _hp_serious.get(e["id"]))
                 r["momentum"] = homepage_rank.momentum_score(e, _hp_si[e["id"]], _hp_vel[e["id"]], _now)
                 r["event"] = e
                 homepage_scores[e["id"]] = r["score"]
