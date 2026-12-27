@@ -51,6 +51,10 @@ docstring for why)
                it influences, never determines, the final score (a globally
                consequential World story can still lead).
 
+  seriousness  fixed public rule in seriousness.py: people killed or in danger weigh more,
+               films and celebrities less. Read from the publications' own headlines by
+               word lists; no AI, no effect on the bias bar.
+
 Every sub-score is attached to the returned dict (see homepage_rank_story) so a
 ranking can always be explained: "why did this story rank #3" has a real,
 inspectable answer, not a black box.
@@ -252,7 +256,7 @@ def _freshness_age_h(event, si, now):
     return _hours_since(now, newest) or 0.0
 
 
-def homepage_rank_story(event, si, velocity, now):
+def homepage_rank_story(event, si, velocity, now, serious=None):
     """The main homepage score. NOT a plain weighted sum (explicitly required):
     an `interest` sum of bounded/log-scaled evidence-of-attention signals
     (breadth, independence, velocity, developments) is GATED (multiplied) by two
@@ -279,7 +283,9 @@ def homepage_rank_story(event, si, velocity, now):
     freshness = 0.5 ** (age_h / RECENCY_HALF_LIFE_H)
     india = india_relevance(event)
 
-    score = interest * freshness * india * quality_mult(event)
+    serious = serious or {"level": "plain", "weight": 1.0}      # not assessed: the order of before
+
+    score = interest * freshness * india * quality_mult(event) * serious["weight"]
     return {
         "score": round(score, 5),
         "breadth": breadth,
@@ -293,6 +299,7 @@ def homepage_rank_story(event, si, velocity, now):
         "freshness_age_h": round(age_h, 2),
         "freshness": round(freshness, 4),
         "india_relevance": india,
+        "seriousness": serious["level"],
         "has_si": si.get("has_si", False),
         "interest": round(interest, 4),
     }
