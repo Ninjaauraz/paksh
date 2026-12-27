@@ -17,6 +17,7 @@ print("no extra weight")
 for t in ("Convict in 2006 blasts that killed 189 gets bail", "Anniversary of the quake that killed 9000", "Court upholds death penalty for four", "Opposition kills the bill", "Stock markets crash", "Parliament deadlock enters day 4", "1984 riots: 3 killed, court hears plea", "Israel strikes Hezbollah chief near Beirut"): ok(t, L(t) == "plain")
 print("light")
 for t in ("Shah Rukh Khan-starrer King drops scene", "Bollywood actor welcomes baby", "फिल्म का ट्रेलर रिलीज"): ok(t, L(t) == "light")
+for t in ("Actor Imran Khan detained during Mumbai protest", "High Court refuses to ban film"): ok(t + ": public affairs", L(t) == "plain")
 ok("deaths at a film outweigh the film", L("Stampede at film premiere kills 6") == "grave")
 print("one publisher, one voice")
 G, P = "Blast kills 8", "Rescue teams reach site"

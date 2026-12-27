@@ -4,7 +4,8 @@ A fixed, public rule. No AI, no opinion about an outlet, no effect on the bias b
   grave    three or more people reported killed in one event                              x 1.6
   serious  a death or injuries, people trapped or missing, in an accident, disaster,
            attack or killing; or a mass evacuation                                          x 1.25
-  light    films, television, celebrities, viral clips; topic Entertainment (or Sports)    x 0.7 (0.6)
+  light    films, television, celebrities, viral clips, unless it is about protest, detention,
+           courts, elections, government or a ban; topic Entertainment (or Sports)    x 0.7 (0.6)
   plain    everything else                                                                 x 1
 One publisher (owner) is one voice, and a level needs a third of the publishers, so a single loud headline decides nothing once four or more report. Grave beats serious beats light.
 Headlines about old events (trials, verdicts, anniversaries, earlier years) and figures of speech ("death penalty") give no extra weight."""
@@ -28,6 +29,8 @@ OLD = _words(r"anniversary|years? (?:on|ago|later|after)|decades? (?:on|ago|late
 OLD_HI = re.compile(r"बरसी|पुण्यतिथि|उम्रकैद|फांसी की सजा|दोषी करार|बरी|जमानत|साल पहले|साल बाद")
 LIGHT = _words(r"films?|movies?|cinema|box office|trailers?|teasers?|actors?|actress(?:es)?|bollywood|tollywood|hollywood|starrer|co-stars?|celebrit(?:y|ies)|web series|sitcom|reality show|bigg boss|ott|screenings?|on-screen|album|singer|red carpet|viral videos?|dance videos?|horoscopes?|zodiac|memes?")
 LIGHT_HI = re.compile(r"फिल्म|फ़िल्म|अभिनेता|अभिनेत्री|एक्टर|एक्ट्रेस|बॉलीवुड|बॉक्स ऑफिस|ट्रेलर|वायरल वीडियो|राशिफल|वेब सीरीज")
+PUBLIC = _words(r"protest(?:s|ers|ing)?|detain(?:ed|s)?|detention|parliament|supreme court|high court|elections?|ministers?|government|govt|ban(?:s|ned)?|censor(?:s|ed|ship)?|cbfc|sedition")     # an actor detained at a protest is public affairs, not film news
+PUBLIC_HI = re.compile(r"प्रदर्शन|हिरासत|संसद|सुप्रीम कोर्ट|हाई कोर्ट|हाईकोर्ट|चुनाव|मंत्री|सरकार|प्रतिबंध|सेंसर")
 NUM = dict(three=3, four=4, five=5, six=6, seven=7, eight=8, nine=9, ten=10, eleven=11, twelve=12, dozen=12, dozens=24, scores=40, hundreds=100, hundred=100, thousands=1000,
            तीन=3, चार=4, पांच=5, पाँच=5, छह=6, सात=7, आठ=8, नौ=9, दस=10, दर्जन=12, दर्जनों=24, सैकड़ों=100)
 _NOT_PEOPLE = re.compile(r"^(?:years?|yrs?|days?|hours?|hrs?|months?|weeks?|minutes?|km|metres?|meters?|feet|crore|lakh|per|percent|%|am|pm|साल|वर्षीय|दिन|घंटे|घंटों|करोड़|लाख|किमी|बजे)$", re.I)
@@ -49,7 +52,7 @@ def _many_killed(title):
 
 def level_of(title, year=None):
     """The level one headline alone speaks for."""
-    t = title or ""; light = "light" if LIGHT.search(t) or LIGHT_HI.search(t) else "plain"
+    t = title or ""; light = "light" if (LIGHT.search(t) or LIGHT_HI.search(t)) and not (PUBLIC.search(t) or PUBLIC_HI.search(t)) else "plain"
     if OLD.search(t) or OLD_HI.search(t) or (year and any(int(y) < year for y in _YEAR.findall(t))): return light
     if _many_killed(t): return "grave"
     death, harm, ev = DEATH.search(t) or DEATH_HI.search(t), HARM.search(t) or HARM_HI.search(t), EVENT.search(t) or EVENT_HI.search(t)
