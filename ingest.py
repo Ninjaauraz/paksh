@@ -170,7 +170,7 @@ def parse_date(entry) -> str:
         st = entry.get(key)
         if st:
             try:
-                dt = datetime.fromtimestamp(calendar.timegm(st), tz=timezone.utc)
+                dt = datetime(*st[:6], tzinfo=timezone.utc)
                 return dt.isoformat()
             except (ValueError, OverflowError):
                 pass
