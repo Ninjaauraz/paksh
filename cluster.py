@@ -28,6 +28,7 @@ import json
 import hashlib
 import urllib.request
 import urllib.error
+import cycle_timings as timings
 import numpy as np
 
 # Windows consoles default stdout to cp1252, which cannot encode Devanagari (Hindi)
@@ -407,6 +408,7 @@ def _cf_or_ollama_batch(batch):
     try:
         return _cf_embed_batch(batch)
     except Exception as e:
+        timings.count("embed.batches_moved_to_ollama")
         if not _cf_fell_back:
             print("    (Cloudflare unavailable: %s -> falling back to local Ollama)"
                   % str(e)[:90], flush=True)
@@ -504,7 +506,7 @@ def cached_embedder(texts, raw_embedder=_embed_via_api):
     keys = [_emb_key(t) for t in texts]
     try:
         import database
-        cached_bytes = database.embeddings_get(keys)
+        cached_bytes = timings.timed("vector_db_read")(database.embeddings_get)(keys)
     except Exception:
         cached_bytes = {}
     cache = {k: np.frombuffer(b, dtype=np.float32).copy() for k, b in cached_bytes.items()}
@@ -516,7 +518,7 @@ def cached_embedder(texts, raw_embedder=_embed_via_api):
             seen.add(k)
 
     if miss_idx:
-        new_vecs = raw_embedder([texts[i] for i in miss_idx])
+        new_vecs = timings.timed("embed")(raw_embedder)([texts[i] for i in miss_idx])
         store = {}
         for i, v in zip(miss_idx, new_vecs):
             arr = np.asarray(v, dtype=np.float32)
@@ -524,10 +526,11 @@ def cached_embedder(texts, raw_embedder=_embed_via_api):
             store[keys[i]] = arr.tobytes()
         try:
             import database
-            database.embeddings_put(store)
+            timings.timed("vector_db_write")(database.embeddings_put)(store)
         except Exception:
             pass
 
+    timings.counts("embed.", {"cache_hits": lambda: len(keys) - len(miss_idx), "cache_misses": lambda: len(miss_idx), "generated": lambda: len(miss_idx)})
     return [cache[k] for k in keys]
 
 
@@ -573,6 +576,7 @@ def _keywords(a):
     return (latin - _STOP) | (deva - _HI_STOP)
 
 
+@timings.timed("grouping")
 def cluster_vectors(vecs, join=None, merge=None, kw=None, langs=None):
     """Leader clustering + centroid merge, with a keyword gate. vecs unit-normalised.
     Joining rule (when kw is given):
@@ -898,4 +902,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with timings.program("cluster"):
+        main()

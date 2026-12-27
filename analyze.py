@@ -58,6 +58,7 @@ try:
     from sources import VERIFIED_BY_NAME
 except ImportError:                              # older sources.py / registry not generated yet
     VERIFIED_BY_NAME = {}
+import cycle_timings as timings
 import cluster
 from source_selection import select_sources
 
@@ -1678,6 +1679,7 @@ def analyze_event(articles, backend=None, on_failure=None, pdi_payload=None) -> 
             raise ValueError("generic placeholder title")
     except Exception as e:
         print(f"    summary -> extractive fallback ({e})")
+        timings.rejected(e)
         if on_failure is not None:
             try:
                 on_failure(e)
@@ -1690,6 +1692,7 @@ def analyze_event(articles, backend=None, on_failure=None, pdi_payload=None) -> 
         _record_retry_stat("first_pass_complete")
     else:
         _record_retry_stat("retry_attempted")
+        timings.retry_reason(result, compute_content_complete)
         try:
             retry_raw = _call_json_cached(build_prompt(articles, region=result.get("region"), pdi_context=pdi_context), backend=backend)
             if (retry_raw.get("title") or retry_raw.get("summary")) and not _looks_generic(retry_raw.get("title", "")):
@@ -2010,6 +2013,7 @@ def _merge_into_existing(details, articles):
         # accepted merge this phase changes the resummarise decision for.
         resummarise = MERGE_RESUMMARISE or _merge_needs_resummarise(m["shared"], m["sim"])
         recount_event(m["event"]["event_id"], resummarise=resummarise)
+    timings.count("editorial.stories_merged", lambda: len(matches))
     if matches:
         print(f"Cross-cycle merge: folded {len(matches)} continuing cluster(s) "
               f"into existing events (no duplicates created).")
@@ -2084,8 +2088,10 @@ def main():
     reset_retry_stats()   # Paksh 7B (F2): fresh counters for this run, not a prior one
     init_db()
     from ingest import is_junk
+    timings.mark("db_read")
     articles = get_unclustered_articles()
     before = len(articles)
+    timings.count("cluster.reports_in_window", before)
     articles = [a for a in articles if not is_junk(a.get("title", ""))]
     dropped = before - len(articles)
     print(f"Found {len(articles)} un-grouped articles."
@@ -2094,6 +2100,7 @@ def main():
         print("Not enough articles yet. Run `python ingest.py` first.\n")
         return
 
+    timings.mark("cluster_and_merge")
     print("Clustering (embeddings) ...")
     if MERGE_ENABLED:
         try:
@@ -2111,6 +2118,7 @@ def main():
     # iHeart subdomains or the World News Network) add breadth but cannot create
     # an event on their own -> this drops all-unrated / content-farm junk clusters
     # and stops them from eating the per-run summary budget.
+    timings.mark("choose_stories")
     src_by_id = {a["id"]: a["source"] for a in articles}
 
     def _rated_count(ids):
@@ -2144,7 +2152,9 @@ def main():
     print(f"Publishing {len(budget)} event(s): top {n_llm} via {LLM_BACKEND} "
           f"summary, {len(budget) - n_llm} extractive (no model call).\n")
 
+    timings.mark("db_read")
     rows_by_rank = [get_articles_by_ids(ids) for ids in budget]
+    timings.mark("write_texts")
     # the slow part: summarise the top n_llm events
     if LLM_BACKEND == "hybrid":
         nloc = min(LLM_LOCAL_BUDGET, n_llm)
@@ -2188,6 +2198,8 @@ def main():
             print(f"  Summarising top {n_llm} with {LLM_CONCURRENCY} concurrent workers ...")
         llm_analyses = _run_summaries(rows_by_rank[:n_llm], LLM_CONCURRENCY)
 
+    timings.mark("db_write")
+    timings.counts("editorial.", {"stories_processed": n_llm, "stories_created": lambda: len(budget)})
     llm_n = ext_n = 0
     for rank, ids in enumerate(budget):
         rows = rows_by_rank[rank]
@@ -2222,6 +2234,7 @@ def main():
           f"{ext_n} extractive.")
     # Paksh 7B (F2): retry-observability summary - see _RETRY_STATS above.
     stats = get_retry_stats()
+    timings.counts("editorial.", stats)
     llm_calls = stats["first_pass_complete"] + stats["retry_attempted"]
     if llm_calls:
         print(f"Retry: {stats['first_pass_complete']}/{llm_calls} first-pass complete, "
@@ -2232,4 +2245,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with timings.program("analyze"):
+        main()

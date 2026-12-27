@@ -27,6 +27,8 @@ import time
 import subprocess
 from pathlib import Path
 
+import cycle_timings as timings
+
 ROOT = Path(__file__).parent
 
 STEPS = [
@@ -46,7 +48,9 @@ OPTIONAL_AFTER_ANALYZE = [
 def run(title: str, script: str) -> None:
     print(f"\n=== {title}  ({script}) ===", flush=True)
     started = time.time()
-    result = subprocess.run([sys.executable, str(ROOT / script)], cwd=str(ROOT))
+    with timings.span("start_" + script[:-3]) as s:
+        result = subprocess.run([sys.executable, str(ROOT / script)], cwd=str(ROOT), env=timings.child_env())
+        s.exit(result.returncode)
     elapsed = time.time() - started
     if result.returncode != 0:
         print(f"\n[X] {script} failed (exit {result.returncode}) after {elapsed:.0f}s. "
@@ -60,7 +64,9 @@ def run_optional(title: str, script: str, *args: str) -> None:
     print(f"\n=== {title}  ({script}) ===", flush=True)
     started = time.time()
     try:
-        result = subprocess.run([sys.executable, str(ROOT / script), *args], cwd=str(ROOT), timeout=600)
+        with timings.span("start_" + script[:-3]) as s:
+            result = subprocess.run([sys.executable, str(ROOT / script), *args], cwd=str(ROOT), timeout=600, env=timings.child_env())
+            s.exit(result.returncode)
         note = "done" if result.returncode == 0 else f"FAILED (exit {result.returncode}) - continuing without it"
     except Exception as e:                                        # noqa: BLE001 - must never stop the cycle
         note = f"FAILED ({type(e).__name__}: {e}) - continuing without it"
@@ -94,4 +100,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    with timings.program("refresh"):
+        main()

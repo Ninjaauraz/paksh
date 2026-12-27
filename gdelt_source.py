@@ -36,6 +36,7 @@ import urllib.parse
 import urllib.error
 from datetime import datetime, timezone
 
+import cycle_timings as timings
 import gdelt_gate
 from database import init_db, insert_article, ArticleWriter
 from sources import resolve_source
@@ -196,7 +197,8 @@ def _fetch(query, timespan=TIMESPAN, maxrecords=MAXRECORDS, retries=4, metrics=N
         metrics["max_gate_wait_s"] = 0.0
         metrics["classifications"] = []
     for attempt in range(retries):
-        waited = gdelt_gate.wait_for_slot(context=query[:40])
+        with timings.wait("pace"):
+            waited = gdelt_gate.wait_for_slot(context=query[:40])
         if metrics is not None:
             metrics["attempts"] += 1
             metrics["attempt_starts_utc"].append(_now_iso())
@@ -205,7 +207,7 @@ def _fetch(query, timespan=TIMESPAN, maxrecords=MAXRECORDS, retries=4, metrics=N
         req = urllib.request.Request(url, headers={"User-Agent": UA})
         t0 = time.monotonic()
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with timings.wait("net"), urllib.request.urlopen(req, timeout=60) as r:
                 body = r.read().decode("utf-8", "replace")
             try:
                 arts = json.loads(body).get("articles", [])
@@ -225,7 +227,8 @@ def _fetch(query, timespan=TIMESPAN, maxrecords=MAXRECORDS, retries=4, metrics=N
                 if metrics is not None:
                     metrics["classifications"].append("OVERLOADED_NON_JSON")
                 if attempt < retries - 1:
-                    time.sleep(delay + random.uniform(0, 3))
+                    with timings.wait("retry"):
+                        time.sleep(delay + random.uniform(0, 3))
                     delay *= 2
                     continue
                 if metrics is not None:
@@ -242,7 +245,8 @@ def _fetch(query, timespan=TIMESPAN, maxrecords=MAXRECORDS, retries=4, metrics=N
                 wait += random.uniform(0, 3)
                 print(f"    GDELT {e.code}: pid={os.getpid()} attempt={attempt + 1}/{retries} "
                       f"retry_after={retry_after or 'none'} backoff={wait:.0f}s")
-                time.sleep(wait)
+                with timings.wait("retry"):
+                    time.sleep(wait)
                 delay *= 2
                 continue
             if metrics is not None:
@@ -254,7 +258,8 @@ def _fetch(query, timespan=TIMESPAN, maxrecords=MAXRECORDS, retries=4, metrics=N
             if metrics is not None:
                 metrics["classifications"].append(_classify_exc(e))
             if attempt < retries - 1:
-                time.sleep(delay)
+                with timings.wait("retry"):
+                    time.sleep(delay)
                 delay *= 2
                 continue
             if metrics is not None:
@@ -385,6 +390,7 @@ def run(queries=QUERIES, timespan=TIMESPAN, verbose=True):
 
 
 def _run(queries, timespan, verbose, writer):
+    insert = timings.timed("db_write")(writer.insert)
     seen = set()
     added = rated_n = unrated_n = 0
     unrated_domains = set()
@@ -421,7 +427,7 @@ def _run(queries, timespan, verbose, writer):
             if not norm or norm["url"] in seen:
                 continue
             seen.add(norm["url"])
-            rowid = writer.insert(
+            rowid = insert(
                 norm["source"], norm["language"], norm["title"], norm["url"],
                 norm["summary"], norm["image_url"], norm["published"],
             )
@@ -432,11 +438,17 @@ def _run(queries, timespan, verbose, writer):
                 else:
                     unrated_n += 1
                     unrated_domains.add(norm["domain"])
-        writer.flush()                 # commit after every query, right away - gdelt_gate paces the next _fetch() call
+        timings.timed("db_write")(writer.flush)()                 # commit after every query, right away - gdelt_gate paces the next _fetch() call
 
     stage_metrics = _build_stage_metrics(query_metrics, stage_start_utc, time.monotonic() - stage_t0,
                                           ok_q, failed_q, len(queries), added)
     _emit_stage_metrics(stage_metrics)
+    timings.counts("gdelt.", {
+        "queries_planned": lambda: len(queries), "queries_attempted": lambda: ok_q + failed_q, "queries_ok": lambda: ok_q,
+        "queries_exhausted": lambda: sum(bool(q.get("attempts_exhausted")) for q in query_metrics),
+        "queries_refused": lambda: sum("HTTP_429" in q.get("classifications", []) for q in query_metrics),
+        "refusals": lambda: stage_metrics["count_429"], "queries_skipped": lambda: len(queries) - ok_q - failed_q,
+        "requests": lambda: stage_metrics["total_http_attempts"], "reports_received": lambda: sum(q.get("articles") or 0 for q in query_metrics), "inserted": lambda: added})
 
     if verbose:
         print(f"\nGDELT queries: {ok_q} ok, {failed_q} failed, of {len(queries)}.")
@@ -462,4 +474,5 @@ if __name__ == "__main__":
         queries = INTL_QUERIES
     else:
         queries = QUERIES + INTL_QUERIES
-    run(queries=queries, timespan=span)
+    with timings.program("gdelt"):
+        run(queries=queries, timespan=span)

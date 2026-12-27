@@ -22,7 +22,11 @@ import os
 import tempfile
 
 import live
-import runlocked
+import runlocked
+
+# A lock file of this test's own: the real one belongs to the update that may be running, and other tests run beside this one.
+import pathlib
+runlocked.LOCK = pathlib.Path(tempfile.mkdtemp(prefix="lock-test-")) / ".pipeline.lock"
 
 # live.cycle() calls live._log() internally (Phase 25B-D), which appends to
 # live.LOG_PATH - point that at a throwaway temp file for this whole test run

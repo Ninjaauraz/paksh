@@ -33,6 +33,8 @@ import re
 import unicodedata
 import urllib.request
 
+import cycle_timings as timings
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(ROOT, "static", "fonts")
 
@@ -155,6 +157,7 @@ def _wrap(draw, text, font, max_w, max_lines):
     return lines
 
 
+@timings.timed("card_text")
 def _headline_layout(headline):
     """Fixed type scale with exactly two rungs (per the approved spec - never shrink below the
     second): 52px/~980px for the normal (<=2-line) case, 42px/~1040px if that would overflow a
@@ -174,6 +177,7 @@ def _headline_layout(headline):
     return f42, 1040, 52, lines42
 
 
+@timings.timed("photo_fetch")
 def _fetch_image(url):
     """Downloads url with a short timeout and a hard byte cap. Returns raw bytes or None on any
     failure - network errors, timeouts, oversized responses, and non-2xx statuses are all
@@ -186,11 +190,13 @@ def _fetch_image(url):
             data = resp.read(IMAGE_MAX_BYTES + 1)
             if len(data) > IMAGE_MAX_BYTES:
                 return None
+            timings.count("export.images_retrieved")
             return data
     except Exception:
         return None
 
 
+@timings.timed("photo_decode")
 def _open_and_qualify(image_bytes):
     """Bytes -> a quality-checked, EXIF-corrected RGB PIL Image, or None if it fails the
     minimum-dimension floor or simply won't decode. No aspect-ratio/content heuristics -
@@ -209,6 +215,7 @@ def _open_and_qualify(image_bytes):
     return img
 
 
+@timings.timed("card_compose")
 def _cover_crop(img, w, h, anchor_y=0.30):
     """Resize+crop img to exactly (w, h), CSS `background-size:cover` semantics, anchored
     toward the upper-middle (anchor_y, 0=top 1=bottom) rather than dead-center - news photos
@@ -228,6 +235,7 @@ def _cover_crop(img, w, h, anchor_y=0.30):
     return img.crop((x0, y0, x0 + w, y0 + h))
 
 
+@timings.timed("card_compose")
 def _apply_vignette(img):
     """Composites the approved combined top+bottom scrim onto img (must already be W x H).
     Confirmed necessary against real production photos during prototyping: a bottom-only scrim
@@ -252,6 +260,7 @@ def _apply_vignette(img):
     return img
 
 
+@timings.timed("card_text")
 def _draw_wordmark(img, d, x, y, on_dark):
     """पक्ष + PAKSH, exactly the real footer lockup (static/app.jsx:1034 - text-xl/text-[15px]/
     gap-1.5/tracking-[0.24em]), scaled 1.6x for this canvas: deva glyph 32px tall, lat 24px,
@@ -271,6 +280,7 @@ def _draw_wordmark(img, d, x, y, on_dark):
     return (lat_x + d.textlength("PAKSH", font=lat_f)) - x
 
 
+@timings.timed("card_compose")
 def _draw_coverage_blocks(img, d, x, y, counts, on_dark):
     """Discrete "one publisher = one vote" blocks, grouped by lean with a visible gap between
     groups (never a continuous bar) - 14x26px per block, 3px radius, 4px gap within a group,
@@ -295,6 +305,7 @@ def _draw_coverage_blocks(img, d, x, y, counts, on_dark):
                font=_font("mono", 14), fill=label_color)
 
 
+@timings.timed("card_compose")
 def _no_image_background(motif_seed=0):
     """The approved no-image treatment: solid Paksh ink, plus a faint (14% opacity) watermark
     of the same block-grid motif used on the root card - same visual family, not a different
@@ -384,17 +395,23 @@ def render_story_card(ev, out_path, photo=_UNSET):
     kicker_f = _font("mono", 15)
     block_h = 24 + len(lines) * line_h + 24 + 26 + 12  # kicker + headline block + gap + blocks row + breathing room
     bottom_y = H - 44 - block_h + 24
-    d.text((MARGIN, bottom_y), kicker, font=kicker_f, fill=(KICKER_ON_IMG if on_dark else LABEL))
+    with timings.loop("card_text"):
+        d.text((MARGIN, bottom_y), kicker, font=kicker_f, fill=(KICKER_ON_IMG if on_dark else LABEL))
 
-    y = bottom_y + 24
-    for ln in lines:
-        d.text((MARGIN, y), ln, font=hf, fill=(OFFWHITE if on_dark else INK))
-        y += line_h
+        y = bottom_y + 24
+        for ln in lines:
+            d.text((MARGIN, y), ln, font=hf, fill=(OFFWHITE if on_dark else INK))
+            y += line_h
 
     _draw_coverage_blocks(img, d, MARGIN, y + 12, (L, C, R), on_dark)
 
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
-    img.save(out_path, "PNG", optimize=True)
+    timings.count("export.images_composed")
+    png = io.BytesIO()          # the same bytes as saving straight to the file; apart, so that drawing and disk are timed apart
+    with timings.loop("card_encode"):
+        img.save(png, "PNG", optimize=True)
+    with timings.loop("card_write"), open(out_path, "wb") as f:
+        f.write(png.getbuffer())
     return out_path
 
 
@@ -445,6 +462,8 @@ def render_story_cards_batch(rows, out_dir, workers=OG_FETCH_WORKERS):
 
     urls = {r["id"]: r.get("image_url") for r in rows if r.get("image_url")}
     photos = {}
+    timings.count("export.images_requested", lambda: len(urls))
+    timings.mark("share_photos")
     if urls:
         with ThreadPoolExecutor(max_workers=workers) as ex:
             futures = {ex.submit(_fetch_and_qualify, url): eid for eid, url in urls.items()}
@@ -455,6 +474,8 @@ def render_story_cards_batch(rows, out_dir, workers=OG_FETCH_WORKERS):
                 except Exception:
                     photos[eid] = None
 
+    timings.mark("share_cards")
+    timings.count("export.images_usable", lambda: sum(p is not None for p in photos.values()))
     made = set()
     for r in rows:
         try:
@@ -463,6 +484,7 @@ def render_story_cards_batch(rows, out_dir, workers=OG_FETCH_WORKERS):
             made.add(r["id"])
         except Exception:
             pass  # never let one bad row fail the whole batch
+    timings.count("export.images_written", lambda: len(made))
     return made
 
 

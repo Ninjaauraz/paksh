@@ -76,3 +76,7 @@ _og_preview/
 # feed_health.py runtime state
 .feed_pause.json
 .feed_health_state.json
+
+# cycle_timings.py
+cycle_timings*.jsonl
+/timings/
