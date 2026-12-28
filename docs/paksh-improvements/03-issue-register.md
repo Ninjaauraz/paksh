@@ -18,7 +18,7 @@ Status: Fixed (on the branch, not live), Partial, Deferred, Blocked, Kept.
 | P1-9 | P1 | Setup screen covered the first visit | app | opened by itself | one dismissible line | `test_browser` | low | Fixed |
 | P1-10 | P1 | Source icons from google.com revealed which story was open | app | outside favicons | initials | `test_reader_ui` | none | Fixed |
 | P1-11 | P1 | Only local, old backup (15 Oct) | operations | off-machine step never done | documented | n/a | n/a | Blocked: needs owner's storage account |
-| P1-12 | P1 | Story 30931 repeats serious allegations about a named person | content | source reports | flagged | n/a | reputational | Owner decision |
+| P1-12 | P1 | Story 30931 needs an editorial decision | content | source reports | flagged | n/a | editorial | Owner decision |
 | P2-1 | P2 | All reports listed at once, no filters | story | | 12 at a time, five filters | `test_browser` | low | Fixed |
 | P2-2 | P2 | Search downloaded 5.5 MB and did not rank | search | full archive | compact index, ranking, filters | `test_search_client_side`, `test_reader_ui` | low | Fixed |
 | P2-3 | P2 | Slow first load on phones | app | whole feed first, scripts blocked text | `front.json`, page text stays visible | `tools/measure_pages.py` | medium | Fixed; see 12 for what misses target |

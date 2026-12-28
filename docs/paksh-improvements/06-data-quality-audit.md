@@ -13,10 +13,10 @@ Tool: `py data_quality_report.py` (reads only). Base: 16,247 publishable stories
 | English title in Hindi script | 1 | 9487 | owner review |
 | Hindi headline with foreign letters inside a word | 61 | 31357, 31107, 31149, 30491 | owner review; a translation slip by the AI provider |
 | Identical headlines | 63 | | report only |
-| Near-duplicate stories | 31 pairs, 32 stories | Nvidia CEO 31154, 30931, 30796, 30719, 30604, 31257; Rahul Gandhi 30094/29737; Cyclone Akvan 30189/29736; Kal Bhairav 31175/30633 | folded together on Coverage Gaps only |
+| Near-duplicate stories | 31 pairs, 32 stories | 31154, 30931, 30796, 30719, 30604, 31257 (since withheld); Rahul Gandhi 30094/29737; Cyclone Akvan 30189/29736; Kal Bhairav 31175/30633 | folded together on Coverage Gaps only |
 | Very large story | 2 | 30931 (179 reports, 66 publications), 30100 | report only |
 | Articles pointing at a missing event | 10,015 | | report only, invisible to readers |
 | Events with no articles | 15 | | report only |
 | Summary says details were not provided | 366 | | kept: it is honest |
 
-**Needs the owner's eyes:** story 30931 repeats serious personal allegations about a named person. The summary comes from the collected reports, but it should be read by a person before the site is promoted.
+**Needs the owner's eyes:** story 30931 (since withheld by editorial decision).

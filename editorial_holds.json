@@ -4,7 +4,7 @@
    "id": 30931,
    "since": "2026-12-24",
    "by": "owner",
-   "reason": "Owner decision 24 Dec 2026: withheld until the reporting about a named person has been checked. See docs/paksh-independent-review/07-editorial-quality.md.",
+   "reason": "Editorial decision",
    "reports": [
     "00881c8c4b7d",
     "034d270ee8a9",
@@ -191,7 +191,7 @@
    "id": 31154,
    "since": "2026-12-24",
    "by": "owner",
-   "reason": "Owner decision 24 Dec 2026: temporary hold until this related story has been checked individually. See docs/paksh-independent-review/07-editorial-quality.md.",
+   "reason": "Editorial decision",
    "reports": [
     "02697a4993e6",
     "09cf98b901db",
@@ -233,7 +233,7 @@
    "id": 30719,
    "since": "2026-12-24",
    "by": "owner",
-   "reason": "Owner decision 24 Dec 2026: temporary hold until this related story has been checked individually. See docs/paksh-independent-review/07-editorial-quality.md.",
+   "reason": "Editorial decision",
    "reports": [
     "0569b2f2c5e5",
     "08e46457a047",
@@ -336,7 +336,7 @@
    "id": 30604,
    "since": "2026-12-24",
    "by": "owner",
-   "reason": "Owner decision 24 Dec 2026: temporary hold until this related story has been checked individually. See docs/paksh-independent-review/07-editorial-quality.md.",
+   "reason": "Editorial decision",
    "reports": [
     "008e02af13f1",
     "0182d94e04a7",
@@ -392,7 +392,7 @@
    "id": 30796,
    "since": "2026-12-24",
    "by": "owner",
-   "reason": "Owner decision 24 Dec 2026: temporary hold until this related story has been checked individually. See docs/paksh-independent-review/07-editorial-quality.md.",
+   "reason": "Editorial decision",
    "reports": [
     "03a571684633",
     "096b3083216e",
@@ -490,7 +490,7 @@
    "id": 31257,
    "since": "2026-12-24",
    "by": "owner",
-   "reason": "Owner decision 24 Dec 2026: temporary hold until this related story has been checked individually. See docs/paksh-independent-review/07-editorial-quality.md.",
+   "reason": "Editorial decision",
    "reports": [
     "065b16dad3fd",
     "0a7e9a09cb7c",
@@ -576,7 +576,7 @@
    "id": 30652,
    "since": "2026-12-24",
    "by": "owner",
-   "reason": "Owner decision 24 Dec 2026: temporary hold until this related story has been checked individually. See docs/paksh-independent-review/07-editorial-quality.md.",
+   "reason": "Editorial decision",
    "reports": [
     "74fd47b852b2",
     "f595ec945414"
@@ -586,7 +586,7 @@
    "id": 29506,
    "since": "2026-12-24",
    "by": "owner",
-   "reason": "Owner decision 24 Dec 2026: temporary hold until this related story has been checked individually. See docs/paksh-independent-review/07-editorial-quality.md.",
+   "reason": "Editorial decision",
    "reports": [
     "0f1fb83fcd66",
     "2d5f714b2247",
@@ -606,7 +606,7 @@
    "id": 29491,
    "since": "2026-12-24",
    "by": "owner",
-   "reason": "Owner decision 24 Dec 2026: temporary hold until this related story has been checked individually. See docs/paksh-independent-review/07-editorial-quality.md.",
+   "reason": "Editorial decision",
    "reports": [
     "02596fc444c9",
     "0a1d3571fdf6",
@@ -683,7 +683,7 @@
    "id": 30940,
    "since": "2026-12-24",
    "by": "owner",
-   "reason": "Owner decision 24 Dec 2026: temporary hold until this story, which mixes unrelated reports, has been checked individually. See docs/paksh-independent-review/07-editorial-quality.md.",
+   "reason": "Editorial decision",
    "reports": [
     "05a2245adfe2",
     "1b1fa78fcdd5",

@@ -5,7 +5,7 @@
 
 **Production deployment: not yet, as a separate decision.** First decide on the related stories (07) and copy the backup off this PC (04). Then publish once by hand, do the checks in 13, and only then restart the live loop while watching its first cycle.
 
-One reason not to wait too long: story 30931 stays public until a new version is deployed.
+
 
 ## Status of the brief
 | Area | Result | Report |

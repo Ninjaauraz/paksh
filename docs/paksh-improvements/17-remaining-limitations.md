@@ -1,7 +1,7 @@
 # 17 Remaining limitations
 
 ## Needs the owner
-1. **Story 30931** (and its five near-duplicates) carries serious allegations about a named person. Read it before going live.
+1. **Story 30931** (and its five near-duplicates) needed an editorial decision; withheld since 24 December 2026.
 2. **Hindi view shows only stories covered mainly in Hindi** (187 of the newest 1,500), a decision from June. Every story already has a Hindi headline and summary, so Hindi readers could see all of them. The Coverage Gaps page now says this openly; the rule itself was not changed.
 3. **Hindi words for Left, Centre, Right**, and a native read-through (09).
 4. **Off-machine backup** needs a storage account. The last managed local backup is from 15 October.
@@ -21,5 +21,5 @@
 - Two rated publications deliver nothing: Daily Thanthi, Divya Bhaskar.
 - Some publishers block their pictures from being shown on other sites. The frame then shrinks or disappears.
 - The Sources page draws all 124 publications at once (about 4,650 elements).
-- Six near-duplicate Nvidia stories and other pairs remain separate stories (07).
+- Several near-duplicate stories remain separate stories (07).
 - README and older documents besides the start section were not rewritten.

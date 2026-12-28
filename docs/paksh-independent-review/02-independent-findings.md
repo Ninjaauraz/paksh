@@ -49,7 +49,7 @@
 | N5 | Medium | Hand-started exports could overlap with the loop | Fixed |
 | N6 | Medium | Search failed on punctuation | Fixed |
 | N7 | Medium | Topic pages downloaded the whole topic, up to 7.5 MB (1.2 MB or more compressed) | Fixed: newest 60 first, rest on request |
-| N8 | Medium | Story 30940 contains two unrelated reports naming a private person | Owner decision (07) |
+| N8 | Medium | Story 30940 contains two unrelated reports | Owner decision (07) |
 | N9 | Medium | 11 of the 31 look-alike pairs involve stories that mix several events | Open (06) |
 | N10 | Low | 126 Hindi summaries still have damaged words | Open (08) |
 | N12 | Medium | Story pages had no links to the original reports in their first HTML, only inside JavaScript | Fixed: up to 8, one per publication |

@@ -3,7 +3,7 @@
 Nothing here has been done. Each step needs the owner.
 
 1. `.\paksh.bat backup` in the live folder (the last managed backup is from 15 October).
-2. Read story 30931 and decide whether it stays.
+2. Story 30931: withheld by editorial decision.
 3. Merge branch `paksh-improvements` into `main` in GitHub Desktop. Do not push yet.
 4. `.\paksh.bat export`, then `.\paksh.bat preview`.
 5. In the preview check: front page; a story; refresh that story; the counts; Hindi; a phone-width window; Coverage Gaps; search; `/no-such-page` shows "not found".
