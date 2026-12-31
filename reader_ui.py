@@ -89,8 +89,9 @@ class Visuals:
 
 
 class Reader:
-    def __init__(self, root, out, qualifies):
+    def __init__(self, root, out, qualifies, listed=()):
         self.root, self.out, self.qualifies = Path(root), Path(out), qualifies
+        self.listed = set(listed)
         self.ui, self.visuals, self.node = self.root / "static" / "ui", Visuals(self.root), None
         self._assets()
 
@@ -172,6 +173,10 @@ class Reader:
         for k, v in (("gap_side", g), ("lim_side", l), ("visual", self.visuals.photo(full["id"]))):
             if v is not None:
                 full[k] = v
+        # counted publications that have no entry on the publications page: named, but not linked to a page that is not there
+        no = sorted({n for s in SIDES for n in ((full.get("coverage") or {}).get(s) or {}).get("sources") or []} - self.listed)
+        if no:
+            full["unlisted"] = no
         return full
 
     def row(self, e, topic=True):

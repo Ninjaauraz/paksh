@@ -35,7 +35,19 @@ def rules():
     return R
 
 
-ROUTES = rules()
+ROUTES, STAMP = [], None
+
+
+def routes():        # read again after a rebuild: the security header carries the page script's hash
+    global ROUTES, STAMP
+    f = ROOT / "vercel.json"
+    t = (f if f.is_file() else ROOT / "csp.txt").stat().st_mtime_ns
+    if t != STAMP:
+        ROUTES, STAMP = rules(), t
+    return ROUTES
+
+
+routes()
 
 
 def on_disk(path):
@@ -59,7 +71,7 @@ class H(BaseHTTPRequestHandler):
 
     def resolve(self, path):
         head = {}
-        for r in ROUTES:
+        for r in routes():
             if r.get("handle") == "filesystem":
                 f = on_disk(path)
                 if f and f.name not in ("vercel.json", "csp.txt"):

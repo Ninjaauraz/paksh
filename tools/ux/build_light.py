@@ -40,7 +40,7 @@ for f in ("index.html", "account.html"):
 if "--fast" not in sys.argv:
     X._precompile_jsx()
     X._build_tailwind()
-reader = reader_ui.Reader(ROOT, out, X._gap_qualifies)
+reader = reader_ui.Reader(ROOT, out, X._gap_qualifies, [s["name"] for s in J("sources.json")["sources"]])
 shell = reader.shell((ROOT / "static" / "index.html").read_text(encoding="utf-8"))
 recent, archive = J("events.json")["events"], J("events-archive.json")["events"]
 rows = recent + archive

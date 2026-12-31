@@ -415,7 +415,7 @@
 .pk.nojs [data-k]>.rp{display:block}.D.nojs [data-k]>.rp{display:flex}.pk.nojs [data-k]>.orb{display:block!important}
 .pk:not(.nojs) .acc:not(.op) .acp,.pk:not(.nojs) .nm:not(.op) .nx4,.pk .nm.op .rs{display:none}
 .pk [aria-pressed=true] .sa0{display:none}.pk [aria-pressed=true] .sa1{display:inline}.pk [aria-pressed=true] .bk0 path{fill:currentColor}
-.pk:not(.nojs) .rl1:not(.all) li:nth-child(n+5):not(.f4),.pk .rl1.flt li:not(.fon){display:none}.pk .rl1.all+.b2,.pk .rl1.few+.b2{display:none}
+.pk:not(.nojs) .rl1:not(.all):not(.flt) li:nth-child(n+5):not(.f4),.pk .rl1.flt li:not(.fon){display:none}.pk .rl1.all+.b2,.pk .rl1.few+.b2{display:none}
 .pk .orep .oh{font:inherit}.pk .orep .acb .hd{flex:1}.pk .rs{min-width:44px}.pk .room .sm0{opacity:.85;font-weight:500}
 .pk .fm .fe[hidden]{display:none}.pk .tpx{padding:26px 0 40px}.pk .tpx>.hd{font-size:calc(29px*var(--hs)*var(--k,1));padding:0 var(--gx) 14px}.pk .chips.wr{flex-wrap:wrap}
 .pk .oln{padding:0 var(--gx) 14px}.pk .gl>.sm{padding:20px var(--gx)}.pk .svl .im{position:relative}.pk .cr a:not(.og){text-decoration:underline;text-underline-offset:3px}.pk .em .b1,.pk .em .b2{vertical-align:top}
@@ -433,3 +433,8 @@
 @font-face{font-family:'Noto Sans Devanagari';font-weight:400 700;font-display:swap;src:url(/static/fonts/pk-hindi-clear-1.woff2) format('woff2');unicode-range:U+0900-097F,U+1CD0-1CFF,U+200C-200D,U+20B9,U+25CC,U+A8E0-A8FF}
 @font-face{font-family:'Noto Serif Devanagari';font-weight:400 700;font-display:swap;src:url(/static/fonts/pk-hindi-serif-1.woff2) format('woff2');unicode-range:U+0900-097F,U+1CD0-1CFF,U+200C-200D,U+20B9,U+25CC,U+A8E0-A8FF}
 .pk:not(.quiet) .qx{display:none}
+/* very large text on a narrow screen: rows wrap, long words break instead of pushing the page sideways */
+.pk main p,.pk main li,.pk main a,.pk main .hd{overflow-wrap:break-word}
+.pk.big .lnk,.pk.big .wh{flex-wrap:wrap}
+.pk.big .room,.pk.big .di,.pk.big .di>*,.pk.big .stz li>*{min-width:0;overflow-wrap:anywhere}
+@media (max-width:480px){.pk.huge .g7,.pk.huge .stz li{grid-template-columns:minmax(0,1fr)}.pk.huge .stz p{grid-column:1}.pk.huge .lead,.pk.huge .ins p{overflow-wrap:anywhere;hyphens:auto}}

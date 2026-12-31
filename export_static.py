@@ -1293,7 +1293,7 @@ def _export():
         shell = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         shell = shell.replace("https://paksh.vercel.app", SITE_URL).replace("paksh.vercel.app", host)
         account_shell = (ROOT / "static" / "account.html").read_text(encoding="utf-8")
-        reader = reader_ui.Reader(ROOT, OUT, _gap_qualifies)
+        reader = reader_ui.Reader(ROOT, OUT, _gap_qualifies, [s["name"] for s in SOURCES])
         shell = reader.shell(shell)
 
         # 2) the data the SPA reads (mirrors the API exactly)
