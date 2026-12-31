@@ -484,5 +484,5 @@
 }
 @media (forced-colors:active){.pk .shg button[aria-checked=true],.pk .shz button[aria-checked=true]{outline:2px solid Highlight}}
 /* Paksh as an app: nothing to offer to a reader who is already in it */
-.pk .insN:empty{display:none}
+.pk .insN{padding-top:12px}.pk .insN:empty{display:none}
 @media (display-mode:standalone){.pk .insS{display:none}}
