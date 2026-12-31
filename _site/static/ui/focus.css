@@ -435,7 +435,7 @@
 .pk main p,.pk main li,.pk main a,.pk main .hd{overflow-wrap:break-word}
 .pk.big .lnk,.pk.big .wh{flex-wrap:wrap}
 .pk.big .room,.pk.big .di,.pk.big .di>*,.pk.big .stz li>*{min-width:0;overflow-wrap:anywhere}
-@media (max-width:480px){.pk.huge .g7,.pk.huge .stz li{grid-template-columns:minmax(0,1fr)}.pk.huge .stz p{grid-column:1}.pk.huge .lead,.pk.huge .ins p{overflow-wrap:anywhere;hyphens:auto}}
+@media (max-width:480px){.pk.huge .g7,.pk.huge .sl0,.pk.huge .stz li{grid-template-columns:minmax(0,1fr)}.pk.huge .stz p{grid-column:1}.pk.huge .lead,.pk.huge .ins p{overflow-wrap:anywhere;hyphens:auto}}
 .pk.A .tst{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 @media (min-width:900px){.A .gs .hx .hd{width:auto}
 }.A{--uf:'Schibsted Grotesk','Anek UI','Noto Sans Devanagari UI','Kohinoor Devanagari','Nirmala UI',system-ui,sans-serif;--g:6px;--ph:#22303A;--fo:#fff;--fi:#0A1014}
