@@ -1,0 +1,151 @@
+# Photographs from publications outside PHOTO_PUBLICATIONS (static_pages.py) that someone looked at and that are fine to show.
+# One address a line; the story and publication follow. Filled by tools/ux/check_photos.py.
+https://akm-img-a-in.tosshub.com/businesstoday/images/story/202612/6b34766a69c1f-surat-diamond-baron-savji-dholakias-nephews-gift-staff-bmws--gold-coins-301137371-16x9.jpeg 33583 Business Today
+https://www.khabarfast.com/Upload/News/ED-%E0%A4%95%E0%A5%80-%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%B0%E0%A4%B5%E0%A4%BE%E0%A4%88-%E0%A4%AA%E0%A4%B0-%E0%A4%AE%E0%A5%81%E0%A4%96%E0%A5%8D%E0%A4%AF-%E0%A4%9A%E0%A5%81%E0%A4%A8%E0%A4%BE%E0%A4%B5-%E0%A4%86%E0%A4%AF%E0%A5%81%E0%A4%95%E0%A5%8D%E0%A4%A4-%E0%A4%9C%E0%A5%8D%E0%A4%9E%E0%A4%BE%E0%A4%A8%E0%A5%87%E0%A4%B6-%E0%A4%95%E0%A5%81%E0%A4%AE%E0%A4%BE%E0%A4%B0-%E0%A4%95%E0%A4%BE-%E0%A4%AC%E0%A4%A1%E0%A4%BC%E0%A4%BE-%E0%A4%AC-5488.jpg 33564 Khabar Fast
+https://wpmedia.prabhatkhabar.com/uploads/2026/12/14/1797249196798/sizes/10kg-lpg-cylinder-scheme-c91dc4-hero.webp 33563 Prabhat Khabar
+https://shabiba.eu-central-1.linodeobjects.com/2026/12/1798594056-1798594055-yxzvrbjhbcse-700x400.jpg 33537 Times Of Oman
+https://static.toiimg.com/photo/msid-137182220,imgsize-170256.cms 33531 The Times of India
+https://media.assettype.com/freepressjournal/2026-12-30/cjaj1kob/Don%E2%80%99t-Ever-Put-Me-In-A-Situation-Where-I-Have-To-Step-Out-Of-Character1667.jpg 33529 The Free Press Journal
+https://www.khabarfast.com/Upload/News/Uttarakhand-News_-%E0%A4%85%E0%A4%AC-%E0%A4%B2%E0%A4%96%E0%A4%AA%E0%A4%A4%E0%A4%BF-%E0%A4%B8%E0%A5%87-%E0%A4%95%E0%A4%B0%E0%A5%8B%E0%A4%A1%E0%A4%BC%E0%A4%AA%E0%A4%A4%E0%A4%BF-%E0%A4%AC%E0%A4%A8%E0%A5%87%E0%A4%82%E0%A4%97%E0%A5%80-%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%B2%E0%A4%BE%E0%A4%8F%E0%A4%82-CM-%E0%A4%A7%E0%A4%BE%E0%A4%AE-6730.jpg 33423 Khabar Fast
+https://static.toiimg.com/photo/msid-137145653,imgsize-662581.cms 33268 The Times of India
+https://akm-img-a-in.tosshub.com/businesstoday/images/story/202612/6b34d1048d7b5-centre-extends-textile-pli-deadline-till-february-28-303811905-16x9.png 33349 Business Today
+https://img.punjabkesari.in/multimedia/914/0/0X0/0/static.punjabkesari.in/2026_12image_09_02_489479908two-us-f16-fighter-jet.jpg 33211 Punjab Kesari
+https://static.toiimg.com/photo/msid-137160906,imgsize-665222.cms 33390 The Times of India
+https://img.punjabkesari.in/multimedia/914/0/0X0/0/static.punjabkesari.in/2026_12image_10_18_133530084jaipur.jpg 33212 Punjab Kesari
+https://wpmedia.prabhatkhabar.com/uploads/2026/12/30/1798597592935/sizes/maldives-official-f23cad-hero.webp 33366 Prabhat Khabar
+https://static.toiimg.com/photo/msid-137170608,imgsize-86696.cms 33469 The Times of India
+https://cdn.siasat.com/wp-content/uploads/2026/06/Israeli-National-Security-Minister-Itamar-Ben-Gvir.jpg 33482 The Siasat Daily
+https://akm-img-a-in.tosshub.com/businesstoday/images/story/202612/6b34b5737ed09-anand-mahindra-lauds-gagandeep-reehal-for-his-post-on-minus-zero-shutting-down-304034865-16x9.jpg 33476 Business Today
+https://static.toiimg.com/photo/msid-137169304,imgsize-960007.cms 33462 The Times of India
+https://media.assettype.com/freepressjournal/2026-12-30/1m4bsh0t/Arvind_Kejriwal_PTI_Photo.jpg 33459 The Free Press Journal
+https://www.livehindustan.com/lh-img/smart/img/2026/12/30/1600x900/justice_gr_swaminathan_and_high_court_179551255158_1798629737228_dNAU_1798629737522_mu5k_58be4bdf-3070-430a-92d4-13b713db96ea_lfKV.jpg 33446 Hindustan (Hindi)
+https://img.haribhoomi.com/uploadimage/library/16_9/16_9_5/Kangana_Ranaut__R_Madhavan__Circle_Movie_1798618256.webp 33445 Haribhoomi
+https://wpmedia.prabhatkhabar.com/uploads/2026/12/29/1798576555636/sizes/bsf-officer-sarita-yadav-viral-photo-with-sheikh-hasina-8fa026-hero.webp 33444 Prabhat Khabar
+https://www.khabarfast.com/Upload/News/%E0%A4%B9%E0%A4%B0%E0%A4%BF%E0%A4%AF%E0%A4%BE%E0%A4%A3%E0%A4%BE-%E0%A4%AE%E0%A5%87%E0%A4%82-%E0%A4%AD%E0%A5%80%E0%A4%B7%E0%A4%A3-%E0%A4%B8%E0%A4%A1%E0%A4%BC%E0%A4%95-%E0%A4%B9%E0%A4%BE%E0%A4%A6%E0%A4%B8%E0%A4%BE-7657.jpg 33434 Khabar Fast
+https://www.khabarfast.com/Upload/News/Aus-vs-NZ_-%E0%A4%AC%E0%A4%BE%E0%A4%B0%E0%A4%BF%E0%A4%B6-%E0%A4%A8%E0%A5%87-%E0%A4%9B%E0%A5%80%E0%A4%A8%E0%A5%80-%E0%A4%B0%E0%A5%8B%E0%A4%AE%E0%A4%BE%E0%A4%82%E0%A4%9A%E0%A4%95-%E0%A4%9C%E0%A5%80%E0%A4%A4-%E0%A4%95%E0%A5%80-%E0%A4%89%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A5%80%E0%A4%A6-%E0%A4%AE%E0%A5%87%E0%A4%B2%E0%A4%AC%E0%A4%B0%E0%A5%8D%E0%A4%A8-%E0%A4%9F%E0%A5%87%E0%A4%B8%E0%A5%8D%E0%A4%9F-7878.jpg 33432 Khabar Fast
+https://static.toiimg.com/photo/msid-137167979,imgsize-62078.cms 33428 The Times of India
+https://media.assettype.com/freepressjournal/2026-12-30/ae6vql24/King-Box-Office-Collection-Day-7-.jpg 33424 The Free Press Journal
+https://www.gdnonline.com/gdnimages/20261230%5C20261230_012555_0.jpg 33410 Gulf Daily News
+https://www.dailyexcelsior.com/sortd-service/imaginary/v22-01/jpg/large/high?url=cHVibGlzaC1kYWlseWV4Y2Vsc2lvci1jb20tcHJvZC1zb3J0ZC9tZWRpYWNmNTc3ZjYwLTAyOTQtMTFmMi05MjEwLWQ5NDI5ZGU4MWRmNi5qcGc= 33228 Daily Excelsior
+https://bloximages.chicago2.vip.townnews.com/dailygazette.com/content/tncms/assets/v3/editorial/b/aa/baab8a3a-f752-592c-ba7d-5c21c1971882/6b34d33110699.image.jpg?crop=1763%2C926%2C0%2C124 33398 Schenectady Gazette
+https://static.toiimg.com/photo/msid-137157179,imgsize-920666.cms 33117 The Times of India
+https://www.jagranimages.com/images/2026/12/29/template/image/cyber-arrested-1798488881271_v.webp 32710 Dainik Jagran
+https://akm-img-a-in.tosshub.com/businesstoday/images/story/202612/6b348fca2f781-lall-added-that-the-first-phase-of-mobile-display-capacity-would-be-20-million-units-30595364-16x9.png 33229 Business Today
+https://www.khabarfast.com/Upload/News/New-Project-1506.jpg 33347 Khabar Fast
+https://bmkltsly13vb.compat.objectstorage.ap-singapore-1.oraclecloud.com/cdn.sg.dailymirror.lk/assets/uploads/image_9f17adf91c.jpg 33344 Daily Mirror (Sri Lanka)
+https://static.toiimg.com/photo/msid-137162022,imgsize-53641.cms 33343 The Times of India
+https://www.khabarfast.com/Upload/News/%E0%A4%9C%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A5%82-%E0%A4%95%E0%A4%B6%E0%A5%8D%E0%A4%AE%E0%A5%80%E0%A4%B0-%E0%A4%AE%E0%A5%87%E0%A4%82-%E0%A4%AC%E0%A4%B0%E0%A5%8D%E0%A4%AB%E0%A4%AC%E0%A4%BE%E0%A4%B0%E0%A5%80-%E0%A4%95%E0%A4%BE-%E0%A4%95%E0%A4%B9%E0%A4%B0-%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%87%E0%A4%9C-%E0%A4%AE%E0%A5%87%E0%A4%82-8-%E0%A4%B2%E0%A5%8B%E0%A4%97-%E0%A4%B2%E0%A4%BE%E0%A4%AA%E0%A4%A4%E0%A4%BE-%E0%A4%B8%E0%A5%88%E0%A4%95%E0%A4%A1%E0%A4%BC-6591.jpg 32955 Khabar Fast
+https://www.jagranimages.com/images/2026/12/30/template/image/Untitled-Design---2026-12-30T032219.536-1798581145702_v.webp 33222 Dainik Jagran
+https://www.jagranimages.com/images/2026/12/28/template/image/Navdeep-Renua-1798482393106_v.webp 33034 Dainik Jagran
+https://images.mid-day.com/images/images/2026/dec/CrimeScene_1798444794775_d.jpg 33124 Mid Day
+https://static.toiimg.com/photo/msid-137157002,imgsize-92494.cms 33220 The Times of India
+https://static.toiimg.com/photo/msid-137121501,imgsize-38722.cms 32967 The Times of India
+https://www.livehindustan.com/lh-img/smart/img/2026/12/30/1600x900/Samrat_Cabinet_Meeting_1798604901014_34K4_1798604901239_12pE_763dfdbe-7003-458a-8bd1-dcfae671e403_xeep.JPG 33243 Hindustan (Hindi)
+https://cms.patrika.com/wp-content/uploads/2026/12/challan.webp 33242 Patrika
+https://cms.patrika.com/wp-content/uploads/2026/12/guru-randhawa-2.webp 33241 Patrika
+https://img.punjabkesari.in/multimedia/914/0/0X0/0/static.punjabkesari.in/2026_12image_09_38_365984898fire-breaks-out-in-a-c.jpg 33236 Punjab Kesari
+https://akm-img-a-in.tosshub.com/businesstoday/images/story/202612/6b3473865c749-indian-coast-guard-launches-two-fast-patrol-vessels-representative-image-305916797-16x9.jpg 33221 Business Today
+https://hindibusinessstandard.imagibyte.sortdcdn.net/wp-content/uploads/2024/02/IRCTC.jpg 32779 Business Standard
+https://www.livehindustan.com/lh-img/smart/img/2026/12/30/1600x900/cm_kamal_yojana_1798606539292_lmpu_1798606543588_lIPb_5ae5fd36-7def-4ec9-b00c-3f9ad21d689a_EA7M.jpeg 33110 Hindustan (Hindi)
+https://img.jakpost.net/c/2026/12/23/2026_12_23_182847_1797990624._large.jpg 33209 The Jakarta Post
+https://media.assettype.com/dailypioneer%2F2026-12-29%2Fjol2ao0q%2FRajasthan-HC-recommends-law-training-for-judge-over-non-compliance-with-order.jpg?&ar=40%3A21&auto=format%2Ccompress&ogImage=true&mode=crop&enlarge=true&overlay=false&overlay_position=bottom&overlay_width=100 33125 The Pioneer
+https://static.toiimg.com/photo/msid-137155312,imgsize-72702.cms 33112 The Times of India
+https://static.toiimg.com/photo/msid-137115280,imgsize-98090.cms 32951 The Times of India
+https://media.assettype.com/dailypioneer%2F2026-12-28%2Flb3vpkp7%2FScreenshot-2026-12-28-at-9.35.11-PM.png?&ar=40%3A21&auto=format%2Ccompress&ogImage=true&mode=crop&enlarge=true&overlay=false&overlay_position=bottom&overlay_width=100 32938 The Pioneer
+https://bsmedia.business-standard.com/_media/bs/img/article/2026-12/28/thumb/fitandfill/1200X628/1798473960-8873.jpeg 32933 Business Standard
+https://cdn.siasat.com/wp-content/uploads/2026/12/Untitled-Design-2026-12-28T204837.313.jpg 33051 The Siasat Daily
+https://www.livehindustan.com/lh-img/smart/img/2026/12/29/1600x900/tej_pratap_yadav_news_1798504737898_leve_1798504738059_0JGt_e9573e26-e791-432c-92e4-2c887cec740e_IRsi.jpg 33036 Hindustan (Hindi)
+https://www.khabarfast.com/Upload/News/Uttarakhand-News-%E0%A4%A6%E0%A5%87%E0%A4%B0-%E0%A4%B0%E0%A4%BE%E0%A4%A4-%E0%A4%AC%E0%A5%87%E0%A4%95%E0%A4%BE%E0%A4%AC%E0%A5%82-%E0%A4%B9%E0%A5%8B%E0%A4%95%E0%A4%B0-%E0%A4%96%E0%A4%BE%E0%A4%88-%E0%A4%AE%E0%A5%87%E0%A4%82-%E0%A4%97%E0%A4%BF%E0%A4%B0%E0%A5%80-%E0%A4%95%E0%A4%BE%E0%A4%B0-2-%E0%A4%B2%E0%A5%8B%E0%A4%97%E0%A5%8B-6220.jpg 33035 Khabar Fast
+https://www.jagranimages.com/images/2026/12/29/template/image/aisankot-angry-over-protests-1798487585328_v.webp 33033 Dainik Jagran
+https://media.assettype.com/freepressjournal/2026-01-01/og06nil5/GST-GST-4.jpg 32854 The Free Press Journal
+https://cms.patrika.com/wp-content/uploads/2026/12/raj-thackeray-4.webp 32975 Patrika
+https://static.toiimg.com/photo/msid-137114729,imgsize-198034.cms 32989 The Times of India
+https://www.livehindustan.com/lh-img/smart/img/2026/12/29/1600x900/Samrat_Choudhary_1798502939538_B9N1_1798502939719_MfwG_6d6cb2e3-e94f-4d58-a72b-811aad0ba037_O2Ti.jpg 32892 Hindustan (Hindi)
+https://static.toiimg.com/photo/msid-137120701,imgsize-94748.cms 32943 The Times of India
+https://wpmedia.prabhatkhabar.com/uploads/2026/12/27/1798341300567/sizes/iphone-17-71368a-hero.webp 32972 Prabhat Khabar
+https://cdn.siasat.com/wp-content/uploads/2026/12/New-Project-2026-12-27T193830.239.jpg 32970 The Siasat Daily
+https://www.dainiktribuneonline.com/sortd-service/imaginary/v22-01/jpg/large/high?url=ZGFpbmlrdHJpYnVuZW9ubGluZS1jb20tcHJvZC1zb3J0ZC9tZWRpYWM4YTkxOWEwLTAyZGQtMTFmMi05MjEwLWQ5NDI5ZGU4MWRmNi5qcGc= 32959 Dainik Tribune
+https://img.punjabkesari.in/multimedia/914/0/0X0/0/static.punjabkesari.in/2026_12image_15_28_128202380vivekagnihotri.jpg 32956 Punjab Kesari
+https://www.khabarfast.com/Upload/News/%E0%A4%AC%E0%A4%BE%E0%A4%82%E0%A4%97%E0%A5%8D%E0%A4%B2%E0%A4%BE%E0%A4%A6%E0%A5%87%E0%A4%B6-%E0%A4%AE%E0%A5%87%E0%A4%82-%E0%A4%86%E0%A4%B5%E0%A4%BE%E0%A4%AE%E0%A5%80-%E0%A4%B2%E0%A5%80%E0%A4%97-%E0%A4%AA%E0%A4%B0-%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%B0%E0%A4%B5%E0%A4%BE%E0%A4%88-%E0%A4%AE%E0%A5%81%E0%A4%96%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%B2%E0%A4%AF-%E0%A4%AA%E0%A4%B0-%E0%A4%AC%E0%A5%81%E0%A4%B2%E0%A4%A1%E0%A5%8B%E0%A4%9C%E0%A4%B0-%E0%A4%B6%E0%A5%87%E0%A4%96-1363.jpg 32954 Khabar Fast
+https://chitra-api.kreatio.com/api/v1/wps/818b4a2/7524d90a-1e42-4ac2-a6fc-2bd5ad9293ef/0/ANI-20261225054543-600x315.jpg 32949 London Mercury
+https://cdn.siasat.com/wp-content/uploads/2026/12/Untitled-Design-2026-12-28T212048.404.jpg 32944 The Siasat Daily
+https://cdn.siasat.com/wp-content/uploads/2026/12/Untitled-Design-2026-12-28T215956.412.jpg 32942 The Siasat Daily
+https://www.dainiktribuneonline.com/sortd-service/imaginary/v22-01/jpg/large/high?url=ZGFpbmlrdHJpYnVuZW9ubGluZS1jb20tcHJvZC1zb3J0ZC9tZWRpYWMyODIwOGMwLTAyZDgtMTFmMi05MjEwLWQ5NDI5ZGU4MWRmNi5qcGc= 32941 Dainik Tribune
+https://cms.patrika.com/wp-content/uploads/2026/12/Sarjis-Alam.webp 32860 Patrika
+https://www.livehindustan.com/lh-img/smart/img/2026/12/28/1600x900/kiren_rijiju_vs_Rahul_Gandhi_1798464432386_T47h_1798464439277_XIWU_5b541b3a-6ad8-4293-9018-52fba79538cd_PrsE.jpg 32873 Hindustan (Hindi)
+https://www.dailyexcelsior.com/sortd-service/imaginary/v22-01/jpg/large/high?url=cHVibGlzaC1kYWlseWV4Y2Vsc2lvci1jb20tcHJvZC1zb3J0ZC9tZWRpYTk1MTMxMzEwLTAyOTMtMTFmMi05MjEwLWQ5NDI5ZGU4MWRmNi5qcGc= 32791 Daily Excelsior
+https://media.assettype.com/freepressjournal/2026-12-28/g43w69nz/nothingphone4c.png 32770 The Free Press Journal
+https://images.bhaskarassets.com/thumb/730x0/web2images/521/2026/12/27/cover_1798338548908.jpg 32192 Dainik Bhaskar
+https://bmkltsly13vb.compat.objectstorage.ap-mumbai-1.oraclecloud.com/cdn.ft.lk/assets/uploads/image_8e64ea4ce1.jpg 32932 Dailyft
+https://bsmedia.business-standard.com/_media/bs/img/article/2026-12/28/full/20261228171721.jpg 32876 Business Standard
+https://bsmedia.business-standard.com/_media/bs/img/article/2026-12/28/full/20261228154943.jpg 32875 Business Standard
+https://images.mid-day.com/images/images/2026/dec/SanjayRautPTI1122_1798443671275_d.jpg 32862 Mid Day
+https://bsmedia.business-standard.com/_media/bs/img/article/2026-12/28/full/20261228175217.jpg 32861 Business Standard
+https://media.assettype.com/dailypioneer%2F2026-12-27%2Faayw3r2i%2Fimage-1240x720-16.png?&ar=40%3A21&auto=format%2Ccompress&ogImage=true&mode=crop&enlarge=true&overlay=false&overlay_position=bottom&overlay_width=100 32625 The Pioneer
+https://www.dailyexcelsior.com/sortd-service/imaginary/v22-01/jpg/large/high?url=cHVibGlzaC1kYWlseWV4Y2Vsc2lvci1jb20tcHJvZC1zb3J0ZC9tZWRpYTUxMjdlOTQwLTAxYzItMTFmMi05MjEwLWQ5NDI5ZGU4MWRmNi5qcGc= 32354 Daily Excelsior
+https://hindibusinessstandard.imagibyte.sortdcdn.net/wp-content/uploads/2023/11/olectra.png 32468 Business Standard
+https://etimg.etb2bimg.com/thumb/msid-137104752,imgsize-90674,width-1200,height=627,overlay-ettelecom,resizemode-75/industry/bharti-airtel-vodafone-idea-add-active-subscribers-in-november-2026-jefferies.jpg 32777 The Economic Times
+https://www.gdnonline.com/gdnimages/20261225%5C20261225014132India.jpg 32351 Gulf Daily News
+https://www.khabarfast.com/Upload/News/New-Project---2026-12-27T172613-715-5949.jpg 32795 Khabar Fast
+https://bsmedia.business-standard.com/_media/bs/img/article/2026-12/28/full/20261228122138.jpg 32793 Business Standard
+https://media.assettype.com/freepressjournal/2026-12-28/rebzk53w/20261224096L.jpg 32789 The Free Press Journal
+https://static.toiimg.com/photo/msid-137096205,imgsize-68264.cms 32722 The Times of India
+https://www.dailyexcelsior.com/sortd-service/imaginary/v22-01/jpg/large/high?url=cHVibGlzaC1kYWlseWV4Y2Vsc2lvci1jb20tcHJvZC1zb3J0ZC9tZWRpYTA4NjBlZTAwLTAxYzItMTFmMi05MjEwLWQ5NDI5ZGU4MWRmNi5qcGc= 32372 Daily Excelsior
+https://cdn.siasat.com/wp-content/uploads/2025/11/GHMC-worker-raped-in-Hyderabad.jpg 32431 The Siasat Daily
+https://static.toiimg.com/photo/msid-137098032,imgsize-128976.cms 32712 The Times of India
+https://static.toiimg.com/photo/msid-137096169,imgsize-83716.cms 32693 The Times of India
+https://www.opindia.com/wp-content/uploads/2026/12/image-image-35.jpg 32561 OpIndia
+https://cdn.siasat.com/wp-content/uploads/2026/12/jeddah.jpg 32583 The Siasat Daily
+https://static.toiimg.com/photo/msid-137076310,imgsize-128714.cms 32216 The Times of India
+https://www.jagranimages.com/images/2026/12/28/template/image/keralam-vd-satisan-1798408739438_v.webp 32569 Dainik Jagran
+https://static.toiimg.com/photo/msid-137085674,imgsize-26910.cms 32503 The Times of India
+https://static.toiimg.com/photo/msid-137085076,imgsize-80520.cms 32501 The Times of India
+https://www.dailycamera.com/wp-content/uploads/2026/12/YE_Climate_Top_2_26_Photo_Gallery__1186-1.jpg 32681 Boulder Daily Camera
+https://static.toiimg.com/photo/msid-137082855,imgsize-69252.cms 32642 The Times of India
+https://cdn.siasat.com/wp-content/uploads/2026/12/Modi-4.jpg 32628 The Siasat Daily
+https://static.toiimg.com/photo/msid-137052607,imgsize-39342.cms 31878 The Times of India
+https://static.toiimg.com/photo/msid-137084437,imgsize-86962.cms 32523 The Times of India
+https://cdn.siasat.com/wp-content/uploads/2026/06/Untitled-design-2026-06-16T141329.751.jpg 32558 The Siasat Daily
+https://media.assettype.com/dailypioneer%2F2026-12-27%2F5gwiedov%2FSyllabus?&ar=40%3A21&auto=format%2Ccompress&ogImage=true&mode=crop&enlarge=true&overlay=false&overlay_position=bottom&overlay_width=100 32556 The Pioneer
+https://static.toiimg.com/photo/msid-137090022,imgsize-1825260.cms 32546 The Times of India
+https://www.jagranimages.com/images/2026/12/27/template/image/Chhattisgarh-Urban-Body-Election-(2)-1798358939571_v.webp 32108 Dainik Jagran
+https://media.assettype.com/freepressjournal/2026-12-17/i2z69rs9/Water-cut-shortage.jpg 32449 The Free Press Journal
+https://static.toiimg.com/photo/msid-137076759,imgsize-171038.cms 32376 The Times of India
+https://media.assettype.com/freepressjournal/2026-12-27/4sy3z2kz/sonmarg.jpg 32522 The Free Press Journal
+https://media.assettype.com/freepressjournal/2025-10-01/e88cql5g/arattaiwhatsapp.jpg 31596 The Free Press Journal
+https://static.toiimg.com/photo/msid-137083119,imgsize-1028698.cms 32426 The Times of India
+https://static.toiimg.com/photo/msid-137079654,imgsize-621645.cms 32427 The Times of India
+https://www.jagranimages.com/images/2026/12/27/template/image/sudhir-1798365053698_v.webp 32440 Dainik Jagran
+https://static.toiimg.com/photo/msid-137079932,imgsize-85816.cms 32438 The Times of India
+https://img.etimg.com/thumb/width-1200,height-900,imgsize-119818,resizemode-75,msid-137077147/nri/visit/air-india-to-launch-14-new-international-routes-from-mumbai-by-april-2027-including-melbourne-and-hong-kong.jpg 32370 The Economic Times
+https://static.toiimg.com/photo/msid-137051321,imgsize-286652.cms 31589 The Times of India
+https://www.dailyexcelsior.com/sortd-service/imaginary/v22-01/jpg/large/high?url=cHVibGlzaC1kYWlseWV4Y2Vsc2lvci1jb20tcHJvZC1zb3J0ZC9tZWRpYTE5YTEwODkwLTAxYmMtMTFmMi05MjEwLWQ5NDI5ZGU4MWRmNi5qcGc= 32369 Daily Excelsior
+https://www.livemint.com/lm-img/img/2026/12/27/600x338/delhi_1798353592902_Uu1q_1798353602748_8RUy_db6dcf74-bbb4-494a-98b8-1e66fac06311_eLMk.png 32368 Mint
+https://cf-images.assettype.com/newindianexpress%2F2026-12-27%2F1ezum52w%2FHasina.jpg?&ar=40%3A21&auto=format%2Ccompress&ogImage=true&mode=crop&enlarge=true&overlay=false&overlay_position=bottom&overlay_width=100 32367 The New Indian Express
+https://static.toiimg.com/photo/msid-137076970,imgsize-83342.cms 32349 The Times of India
+https://www.gdnonline.com/gdnimages/20261227%5C20261227_022134_0.jpg 32236 Gulf Daily News
+https://static.toiimg.com/photo/msid-137073718,imgsize-50352.cms 32306 The Times of India
+https://static.toiimg.com/photo/msid-137074617,imgsize-55060.cms 32232 The Times of India
+https://www.dailyexcelsior.com/sortd-service/imaginary/v22-01/jpg/large/high?url=cHVibGlzaC1kYWlseWV4Y2Vsc2lvci1jb20tcHJvZC1zb3J0ZC9tZWRpYTRmYTg4MjkwLTAxN2QtMTFmMi05MjEwLWQ5NDI5ZGU4MWRmNi5qcGc= 32199 Daily Excelsior
+https://www.dailyexcelsior.com/sortd-service/imaginary/v22-01/jpg/large/high?url=cHVibGlzaC1kYWlseWV4Y2Vsc2lvci1jb20tcHJvZC1zb3J0ZC9tZWRpYTBhNjMzNDAwLTAxN2QtMTFmMi05MjEwLWQ5NDI5ZGU4MWRmNi5qcGc= 32197 Daily Excelsior
+https://www.dailyexcelsior.com/sortd-service/imaginary/v22-01/jpg/large/high?url=cHVibGlzaC1kYWlseWV4Y2Vsc2lvci1jb20tcHJvZC1zb3J0ZC9tZWRpYTJmOWFjYTgwLTAxN2QtMTFmMi05MjEwLWQ5NDI5ZGU4MWRmNi5qcGc= 32196 Daily Excelsior
+https://www.dailyexcelsior.com/sortd-service/imaginary/v22-01/jpg/large/high?url=cHVibGlzaC1kYWlseWV4Y2Vsc2lvci1jb20tcHJvZC1zb3J0ZC9tZWRpYWE1M2U2OTUwLTAxN2MtMTFmMi05MjEwLWQ5NDI5ZGU4MWRmNi5qcGc= 32111 Daily Excelsior
+https://media.assettype.com/freepressjournal/2026-12-25/sjfdbi0d/HaXtNEKaMAAXSGX.jpg 31588 The Free Press Journal
+https://static.toiimg.com/photo/msid-137059667,imgsize-152942.cms 32073 The Times of India
+https://www.dailyexcelsior.com/sortd-service/imaginary/v22-01/jpg/large/high?url=cHVibGlzaC1kYWlseWV4Y2Vsc2lvci1jb20tcHJvZC1zb3J0ZC9tZWRpYWRmMmI4OWYwLTAwZTUtMTFmMi05MjEwLWQ5NDI5ZGU4MWRmNi5qcGc= 32050 Daily Excelsior
+https://static.toiimg.com/photo/msid-137057949,imgsize-839616.cms 31533 The Times of India
+https://static.toiimg.com/photo/msid-137059438,imgsize-44148.cms 32010 The Times of India
+https://static.toiimg.com/photo/msid-137056418,imgsize-496463.cms 31999 The Times of India
+https://static.toiimg.com/photo/msid-137057760,imgsize-32350.cms 31970 The Times of India
+https://cdn.images.express.co.uk/img/dynamic/1/1200x630/7285752.jpg 31539 Daily Express
+https://static.toiimg.com/photo/msid-137051854,imgsize-90157.cms 31851 The Times of India
+https://static.toiimg.com/photo/msid-137051290,imgsize-54752.cms 31840 The Times of India
+https://static.toiimg.com/photo/msid-137048947,imgsize-77651.cms 31741 The Times of India
+https://static.toiimg.com/photo/msid-137020358,imgsize-654403.cms 31652 The Times of India
+https://www.opindia.com/wp-content/uploads/2026/12/WhatsApp-Image-2026-12-24-at-19.53.34-768x512.jpeg 31501 OpIndia
+https://static.toiimg.com/photo/msid-137051362,imgsize-222640.cms 31845 The Times of India
+https://static.toiimg.com/photo/msid-137052072,imgsize-25818.cms 31839 The Times of India
+https://www.opindia.com/wp-content/uploads/2026/12/Sonia-Gandhi-1.png 31402 OpIndia
+https://media.assettype.com/freepressjournal/2025-12-12/ij1vuxdw/Untitled-design-2025-12-12T095156.640.jpg 31615 The Free Press Journal
+https://media.assettype.com/freepressjournal/2026-12-25/exm8jezb/Tamil-Nadu-Private-Bus-Overturns-Into-Roadside-Ditch-After-Hitting-Car-2-Killed-38-Injured-CCTV-Footage-Goes-Viral 31393 The Free Press Journal
+https://static.toiimg.com/photo/msid-137051403,imgsize-92530.cms 31719 The Times of India

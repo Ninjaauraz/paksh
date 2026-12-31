@@ -31,6 +31,7 @@ def rebuild_assets():
         shutil.copy2(ROOT / "static" / f, SITE / "static" / f)
     ex._precompile_jsx()
     ex._build_tailwind()
+    ex.reader_ui.Reader(ROOT, SITE, ex._gap_qualifies)      # the reader pages' script and two stylesheets
 
 
 def resolve(path, site=None, routes=None):

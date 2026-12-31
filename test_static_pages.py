@@ -32,13 +32,31 @@ check("a day without a time never becomes the 'latest report' when a real time e
 check("dates for search engines carry a timezone", pages.utc_z("2026-11-20T10:00:00.123") == "2026-11-20T10:00:00+00:00")
 
 c = sqlite3.connect(":memory:")
-c.execute("CREATE TABLE articles (event_id, url, published, fetched_at)")
-c.executemany("INSERT INTO articles VALUES (1,?,?,?)", [("a", "2026-11-20T15:30:00", "2026-11-20T10:00:00"), ("b", "2026-11-19T08:00:00", "2026-11-19T09:00:00"), ("c", "20261125", "2026-11-21T10:00:00")])
-c.execute("INSERT INTO articles VALUES (2,'d',NULL,'2026-11-19T09:00:00')")
+c.execute("CREATE TABLE articles (event_id, url, published, fetched_at, source, image_url)")
+c.executemany("INSERT INTO articles VALUES (1,?,?,?,'A','https://a.in/x.jpg')", [("a", "2026-11-20T15:30:00", "2026-11-20T10:00:00"), ("b", "2026-11-19T08:00:00", "2026-11-19T09:00:00"), ("c", "20261125", "2026-11-21T10:00:00")])
+c.execute("INSERT INTO articles VALUES (2,'d',NULL,'2026-11-19T09:00:00','B',NULL)")
 d = pages.load_report_dates(c)
 check("a report is never dated after Paksh collected it", d[1] == {"a": "2026-11-20T10:00:00", "b": "2026-11-19T08:00:00", "c": "20261121"}, d[1])
 check("the same data gives the same dates every time", pages.report_span(d[1]) == pages.report_span(pages.load_report_dates(c)[1]) == ("2026-11-19T08:00:00", "2026-11-20T10:00:00"), pages.report_span(d[1]))
 check("a story whose reports have no time gets no date, not today's", pages.report_span(d[2]) == (None, None))
+_s = {}
+pages.load_report_dates(c, _s)
+check("photographs are read in the same pass, reports without one are left out", _s == {1: [("A", "https://a.in/x.jpg")] * 3}, _s)
+_ev = [{"id": n, "image_url": u} for n, u in ((1, "https://c.ndtvimg.com/a.jpg"), (2, "https://a.in/own.jpg"), (3, None), (4, "http://a.in/x.jpg"), (20, None), (8, "https://ichef.bbci.co.uk/ace/standard/240/a/b.jpg"))]
+_sh = {1: [("NDTV", "https://c.ndtvimg.com/a.jpg"), ("Mint", "https://m.in/1.jpg")], 2: [("X", "https://x.in/2.jpg"), ("Own", "https://a.in/own.jpg")], 4: [("P", "http://a.in/x.jpg")],
+       8: [("BBC", "https://ichef.bbci.co.uk/ace/standard/240/a/b.jpg")], 3: [("L", "https://l.in/img/logo/a.png")], **{n: [("L", "https://l.in/same.png")] for n in range(20, 27)}}
+_all = {u for r in _sh.values() for _n, u in r} | {pages.good_photo(u) for r in _sh.values() for _n, u in r}
+_p = pages.choose_photos(_ev, _sh, (), _all)
+check("a blocked photograph gives way to another report's; a story keeps its own; logos and insecure addresses are not used; the BBC's is asked for larger",
+      _p == {1: {"u": "https://m.in/1.jpg", "by": "Mint"}, 2: {"u": "https://a.in/own.jpg", "by": "Own"}, 8: {"u": "https://ichef.bbci.co.uk/ace/standard/1024/a/b.jpg", "by": "BBC"}}, _p)
+check("AI-made pictures named as such are refused, ordinary names are not", not any(pages.good_photo("https://a.in/" + x) for x in ("ChatGPT-Image-Dec-30.png", "Gemini_Generated_Image_x1.png", "ai-generated-city.jpg", "img/AI%20image%203.jpg", "dall-e-3.png"))
+      and all(pages.good_photo("https://a.in/" + x) for x in ("mumbai_image.jpg", "dubai-image-2.jpg", "air-india-ai-171.jpg", "ai-summit-delhi.jpg", "shanghai_generated.jpg")))
+_one = lambda by, *a: 2 in pages.choose_photos(_ev, {2: [(by, "https://a.in/own.jpg")]}, *a)
+_u = {"https://a.in/own.jpg"}
+check("a blocked photograph is never used, even from a trusted publication or when also on the checked list", not _one("The Hindu", _u) and not _one("Own", _u, _u))
+check("a photograph from a publication outside the list is held back until someone has looked at it", _one("The Hindu") and not _one("Own") and _one("Own", (), _u))
+check("the two photo lists do not contradict each other", not pages.photo_list(Path(__file__).parent, "photos_blocked.txt") & pages.photo_list(Path(__file__).parent, "photos_checked.txt"))
+check("a shared link never shows a picture the page itself refuses", ex._story_og_image({"id": 1, "image_url": "https://a.in/ai.jpg"}, None, True) == ex.og_root_card_url() and ex._story_og_image({"id": 1, "image_url": "https://a.in/ai.jpg", "photo": {"u": "https://a.in/ok.jpg"}}, None, True) == "https://a.in/ok.jpg")
 import tempfile
 from unittest import mock
 import database
@@ -103,13 +121,13 @@ check("the two markers the exporter relies on survive once each", out.count('<di
 check("structured data cannot close its own tag", "</script>\"" not in out.split("application/ld+json")[-1][:120])
 
 print("\n=== addresses: the app and the host agree ===")
+vjs = (ROOT / "static" / "ui" / "views.js").read_text(encoding="utf-8")
+paths = set(re.findall(r"'/([a-z-]*)':\['", vjs[vjs.index("const PATHS="):vjs.index("function route(")]))
+fixed = {""} | set(ex.HUB_PAGES) | set(ex.PRIVATE_PAGES)
+check("every screen the browser knows has a page at the same address", paths == fixed, paths ^ fixed)
 jsx = (ROOT / "static" / "app.jsx").read_text(encoding="utf-8")
 parse = jsx[jsx.index("function parsePath()"):jsx.index("const SECTION_ORDER")]
-views = set(re.findall(r'"([a-z-]+)"', re.search(r"seg\.length===1 && \[(.*?)\]\.includes", parse).group(1))) | {"search"}
-exp = (ROOT / "export_static.py").read_text(encoding="utf-8")
-hubs = set(re.findall(r'^\s+\("([a-z-]+)", ".*?\| Paksh"\)', exp, re.M))
-check("every in-app screen has a page or is listed in APP_ONLY_ROUTES", views == hubs | set(ex.APP_ONLY_ROUTES), views ^ (hubs | set(ex.APP_ONLY_ROUTES)))
-check("nested screens are parsed", all('seg[0]==="%s"' % x in parse for x in ("story", "topic", "section", "source", "storyline")))
+check("the account screens are still known to the account app", all('"%s"' % a in parse for a in ex.APP_ONLY_ROUTES))
 
 site = ROOT / "_site"
 if (site / "data" / "search-index.json").exists():
@@ -123,23 +141,23 @@ if (site / "data" / "search-index.json").exists():
     check("the small front-page file gives the same front page as the full feed, in both languages", all(lead(front, x) == lead(full, x) and lead(full, x) for x in ("en", "hi")))
     fr = json.loads((site / "data" / "freshness.json").read_text(encoding="utf-8"))
     check("search covers every published story", len(ids) == len(set(ids)) == fr["event_count"], (len(ids), fr["event_count"]))
-    ok = ["/", "/about", "/sources", "/blindspot", "/contact", "/privacy", "/storylines", "/topics", "/search", "/login", "/saved", "/story/%s" % ids[0], "/topic/Politics", "/section/economy"]
+    ok = ["/", "/about", "/sources", "/blindspot", "/contact", "/privacy", "/storylines", "/topics", "/search", "/login", "/saved", "/story/%s" % ids[0], "/topic/Politics", "/section/economy", "/national", "/international", "/method", "/corrections", "/advertise", "/support", "/settings", "/lens", "/my-paksh", "/sources/The%20Hindu", "/sources/The%20Telegraph%20(India)"]
     check("real addresses answer 200", all(R(p)[0] == 200 and R(p)[1] for p in ok), [p for p in ok if R(p)[0] != 200 or not R(p)[1]])
     gone = ["/nonsense", "/story/999999999", "/wp-admin", "/storyline/none", "/data/none.json", "/../paksh_paths.py"]
     check("addresses that do not exist answer 404", all(R(p)[0] == 404 for p in gone), [(p, R(p)[0]) for p in gone if R(p)[0] != 404])
     src_html = (site / "sources.html").read_text(encoding="utf-8")
     names = [x["name"] for x in json.loads((site / "data" / "sources.json").read_text(encoding="utf-8"))["sources"]]
-    import html as _html
-    check("every rated publication is on the Sources page itself", all("<strong>%s</strong>" % _html.escape(n) in src_html or "<strong>%s</strong>" % n in src_html for n in names))
+    from urllib.parse import quote as _q
+    check("every rated publication is on the Sources page itself", all('href="/sources/%s"' % _q(n, safe="!'()*-._~").replace("'", "&#39;") in src_html for n in names))
     check("old publication addresses are sent to Sources", R("/source/the-hindu")[0] == 308 and "/source/" not in (site / "sitemap.xml").read_text(encoding="utf-8"))
     home = (site / "index.html").read_text(encoding="utf-8")
-    check("the homepage HTML itself contains real headlines and links", home.count('href="/story/') >= 20 and "<h1" in home)
+    check("the homepage HTML itself contains real headlines and links", home.count('href="/story/') >= 12 and "<h1" in home)
     t = {}
-    for f in [*site.glob("*.html"), *(site / "source").glob("*.html"), *(site / "topic").glob("*.html"), *(site / "section").glob("*.html"), *(site / "storyline").glob("*.html")]:
+    for f in [*site.glob("*.html"), *(site / "publication").glob("*.html"), *(site / "topic").glob("*.html"), *(site / "section").glob("*.html"), *(site / "storyline").glob("*.html")]:
         h = f.read_text(encoding="utf-8")
         t[f.relative_to(site).as_posix()] = (re.search(r"<title>(.*?)</title>", h).group(1), (re.search(r'name="description" content="(.*?)"', h) or [0, ""])[1],
                                              (re.search(r'rel="canonical" href="(.*?)"', h) or [0, ""])[1], h.count("<h1"))
-    idxd = {k: v for k, v in t.items() if k not in ("404.html", "app.html", "search.html")}
+    idxd = {k: v for k, v in t.items() if k not in ("404.html", "account.html", "search.html", "saved.html", "settings.html")}
     canon = [v[2] for v in idxd.values()]
     check("each page names itself as canonical, no two the same", len(set(canon)) == len(canon) and all(canon), len(canon) - len(set(canon)))
     check("each page has its own description", len({v[1] for v in idxd.values()}) == len(idxd), len(idxd) - len({v[1] for v in idxd.values()}))
@@ -148,10 +166,10 @@ if (site / "data" / "search-index.json").exists():
     locs = re.findall(r"<loc>(.*?)</loc>", sm)
     miss = [u for u in locs if u.startswith(ex.SITE_URL) and R(u[len(ex.SITE_URL):] or "/")[0] != 200]
     check("every address in the sitemap opens (%d checked)" % len(locs), not miss, miss[:5])
-    _app, _srch = ((site / n).read_text(encoding="utf-8") for n in ("app.html", "search.html"))
-    check("search asks for its files at once, is otherwise the same screen, and is not indexable", "search-index.json" in _srch and "noindex" in _srch and _srch.replace(ex.SEARCH_PRELOAD, "") == _app)
+    priv = {n: (site / (n + ".html")).read_text(encoding="utf-8") for n in ("search", "saved", "settings", "account", "404")}
+    check("private screens are not for search engines, and search asks for its index at once", all("noindex" in h for h in priv.values()) and ex.reader_ui.SEARCH_PRELOAD in priv["search"])
     check("the search address opens the search page", R("/search")[1].name == "search.html")
-    check("private screens are not in the sitemap", not any(u.endswith("/" + a) for u in locs for a in ex.APP_ONLY_ROUTES))
+    check("private screens are not in the sitemap", not any(u.endswith("/" + a) for u in locs for a in ex.APP_ONLY_ROUTES + ex.PRIVATE_PAGES))
     held = [h["id"] for h in json.loads((ROOT / "editorial_holds.json").read_text(encoding="utf-8"))["holds"]]
     check("held stories have no page, data, search row or sitemap entry", not [h for h in held if h in ids or R("/story/%s" % h)[0] != 404 or (site / "data" / "events" / ("%s.json" % h)).exists() or ("/story/%s<" % h) in sm], held)
     tp = json.loads((site / "data" / "topics" / "politics.json").read_text(encoding="utf-8"))

@@ -55,9 +55,9 @@ check("F1c: ordering preserved - filesystem, then story rewrite, then a real 404
       filesystem_idx < story_idx < catchall_idx)
 
 app_js = (SITE / "static" / "app.js").read_text(encoding="utf-8")
-check("F1d: compiled app.js contains the not-found sentinel", "STORY_NOT_FOUND" in app_js)
-check("F1e: the story route renders NotFoundPage for the not-found state",
-      "storyNotFound" in app_js and "NotFoundPage" in app_js)
+check("F1d: a missing story is loaded as an ordinary page, so the host's real 404 is shown (never an endless wait)",
+      "if(e.status||navigator.onLine)location.assign(href)" in app_js)
+check("F1e: the not-found page exists and is not for search engines", "noindex" in (SITE / "404.html").read_text(encoding="utf-8"))
 
 
 print("\nF2: garbage cluster removal")
@@ -78,7 +78,7 @@ conn.close()
 
 print("\nF3: nothing floats over the text a reader is reading")
 check("F3: the floating Support chip is gone; Support is a plain link in the footer of every page",
-      "FloatingSupport" not in app_js and '["support",' in app_js.replace(" ", ""))
+      "FloatingSupport" not in app_js and all('href="/support"' in (SITE / n).read_text(encoding="utf-8") for n in ("index.html", "about.html", "sources.html")))
 
 
 print("\nF4: Context historical date provenance")
