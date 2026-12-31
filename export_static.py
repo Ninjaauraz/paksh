@@ -758,6 +758,40 @@ def _share_downloads(reader, home):
             write_json(files[i], ev)
 
 
+HOME_TITLE = "Paksh News: How India's media covers every story"      # the same words as title() in views.js
+HOME_DESC = ("Paksh News compares how India's media covers every story: which publications reported it, what each side said "
+             "and what was left out. In English and Hindi.")
+
+
+def _home_shell(shell, share):
+    """The front page's own name for search engines. Only the front page: Google reads a site's name there
+    (developers.google.com/search/docs/appearance/site-names)."""
+    esc = lambda x: _html.escape(x, quote=True)
+    site = {"@context": "https://schema.org", "@graph": [
+        {"@type": "WebSite", "@id": SITE_URL + "/#website", "name": "Paksh News", "alternateName": ["Paksh", "पक्ष", "paksh.news"],
+         "url": SITE_URL + "/", "inLanguage": ["en", "hi"], "description": HOME_DESC, "publisher": {"@id": SITE_URL + "/#organization"}},
+        {"@type": "NewsMediaOrganization", "@id": SITE_URL + "/#organization", "name": "Paksh", "alternateName": ["Paksh News", "पक्ष"],
+         "url": SITE_URL + "/", "logo": {"@type": "ImageObject", "url": SITE_URL + "/static/icons/paksh-512.png", "width": 512, "height": 512},
+         "parentOrganization": {"@type": "Organization", "name": "Redstocks Technology LLP"},
+         "correctionsPolicy": SITE_URL + "/corrections", "publishingPrinciples": SITE_URL + "/method"}]}
+    ld = json.dumps(site, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    shell, n = re.subn(r'<script type="application/ld\+json">.*?</script>', lambda m: '<script type="application/ld+json">%s</script>' % ld, shell, count=1, flags=re.S)
+    if n != 1:
+        raise SystemExit("[export] the site's structured data was not found in static/index.html (the page changed)")
+    return _page_meta_html(shell, HOME_TITLE, HOME_DESC, SITE_URL + "/", share=share)
+
+
+def _install_files():
+    """What browsers ask for at the top of the site: the small icon, and the file that lets a reader install Paksh as an app."""
+    shutil.copyfile(ROOT / "static" / "favicon.ico", OUT / "favicon.ico")
+    pic = lambda px, kind: {"src": "/static/icons/paksh-%d%s.png" % (px, "-maskable" if kind == "maskable" else ""), "sizes": "%dx%d" % (px, px),
+                            "type": "image/png", "purpose": kind}
+    write_json(OUT / "manifest.webmanifest", {
+        "id": "/", "name": "Paksh News", "short_name": "Paksh", "description": HOME_DESC, "lang": "en-IN", "dir": "ltr", "categories": ["news"],
+        "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#FFFFFF", "theme_color": "#171433",
+        "icons": [pic(px, kind) for px in (192, 512) for kind in ("any", "maskable")]})
+
+
 def _write_reader_pages(reader, shell, account_shell, d):
     """Write /data/ui/*.json and every page that is not a story. Also used by tools/ux/build_light.py, which makes a copy
     of the site from its own data files without the database."""
@@ -783,7 +817,8 @@ def _write_reader_pages(reader, shell, account_shell, d):
         f.write_text(reader.page(html, p["view"], p["model"], p["api"], p.get("code"), p.get("ld")), encoding="utf-8")
         n += 1
     _hs = _page_share("home") or ("Paksh: News with context.", "Paksh maps how India's media covers every story — coverage, gaps, and how it develops, in English and Hindi.", og_root_card_url(), "Paksh")
-    (OUT / "index.html").write_text(reader.page(_share_tags(shell, *_hs), "home", made["home"], "/data/ui/home.json"), encoding="utf-8")
+    (OUT / "index.html").write_text(reader.page(_home_shell(shell, _hs), "home", made["home"], "/data/ui/home.json"), encoding="utf-8")
+    _install_files()
     acc = _page_meta_html(account_shell, title="Paksh", description="Paksh", canonical_url=None, noindex=True, share=_page_share("account"))
     (OUT / "account.html").write_text(acc, encoding="utf-8")
     print("  reader pages: home and %d others" % n)
