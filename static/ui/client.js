@@ -112,7 +112,8 @@ async function setX(v,undo){if(v===S.x)return;const was=S.x;try{await sheetOf(v)
  S.x=v;S.c=v;const ok=put();track(undo?'Previous view restored':tried===v?'Previous view restored':'Other view selected');tried=was;const vs=visit();vs.c=1;sess.set('paksh:visit',vs);if(anl())try{localStorage.setItem('paksh-vp',v)}catch(e){}
  hold(()=>{sheets();re();expd(root);repaint('[data-a=view][data-x="'+v+'"]')},true);toast(ok?w('vt'+v):w('tPrefFail'),w('undo'),()=>setX(was,1))}
 let tried='';
-async function setLang(l){const c=cur;l=l||(S.lang==='hi'?'en':'hi');try{await need()}catch(e){toast(w('refF'),w('retry'),()=>setLang(l));return}if(c!==cur)return;S.lang=l;try{localStorage.setItem('paksh-lang',l)}catch(e){}const ok=put();
+async function setLang(l){const c=cur;l=l||(S.lang==='hi'?'en':'hi');try{await need()}catch(e){toast(w('refF'),w('retry'),()=>setLang(l));return}if(l==='hi'&&document.fonts){const f={def:'Anek Devanagari',clear:'Noto Sans Devanagari',serif:'Noto Serif Devanagari'}[S.p.font];/* its typeface first, or the page is laid out twice */await Promise.race([document.fonts.load("400 16px '"+f+"'",'अ').catch(()=>{}),new Promise(r=>setTimeout(r,1200))])}
+ if(c!==cur)return;S.lang=l;try{localStorage.setItem('paksh-lang',l)}catch(e){}const ok=put();
  if(/[?&]lang=/.test(location.search)){const u=new URL(location.href);u.searchParams.delete('lang');history.replaceState(history.state,'',u.pathname+u.search+u.hash)}
  keepText();hold(()=>{draw();if(sheet)paint()});const b=$('[data-a=lang]',sheet?sheetH:root);b&&b.focus({preventScroll:true});if(!ok)toast(w('tPrefFail'))}
 
