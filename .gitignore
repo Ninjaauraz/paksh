@@ -80,3 +80,6 @@ _og_preview/
 # cycle_timings.py
 cycle_timings*.jsonl
 /timings/
+# which share card belongs to which story (share_build.py); rebuilt when missing
+.share_cards.json
+.share_cards.part
