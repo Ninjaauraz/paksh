@@ -48,6 +48,12 @@ def sensitive(title, title_hi=""):
                 or ((s.EVENT.search(t) or s.EVENT_HI.search(t)) and (s.HARM.search(t) or s.HARM_HI.search(t))))
 
 
+# The quick tour keeps away from more than a share card does: marking one story too many only makes it point at another.
+_TOUR_QUIET = re.compile(r"\b(?:sexual\w*|cruelty|missing|trag(?:edy|ic)|hunger strike|on fire|engulfs?|blaze|clash(?:es)?|cancer|chemotherapy|hostages?|detention|injur\w+|hospitali[sz]\w+|evict\w+|refugees?|"
+                         r"famine|starv\w+|disaster|floods?|flooding|earthquakes?|cyclone|landslides?|militants?|militia|airstrikes?|missiles?|drones?|troops|ceasefire|execut(?:ed|ion|ions)|stalk\w+|dowry|kidnap\w*|abduct\w*|overdose|bereave\w*|funerals?|mourn\w*|girl'?s? complaint)\b"
+                         r"|(?<![\u0900-\u097F])(?:यौन|लापता|त्रासदी|आग|कैंसर|झड़प|झड़पें|बंधक|घायल|हिरासत|बाढ़|भूकंप|चक्रवात|भूस्खलन|आतंकी|आतंकियों|मिसाइल|ड्रोन|दहेज|अपहरण|शोक|अंतिम संस्कार)(?![\u0900-\u097F])", re.I)
+
+
 class Visuals:
     """story_visuals.json: photographs with a complete licence record, and hand-written figures."""
     NEED = ("wide", "kind", "caption", "caption_hi", "by", "licence", "licence_url")
@@ -187,7 +193,7 @@ class Reader:
             if v is not None:
                 full[k] = v
         import share_build           # it imports this module
-        if share_build.sens(full.get("title"), full.get("title_hi"), full.get("topic"), full["id"]) or {"allegations", "casualties"} & set(full.get("notes") or []):
+        if share_build.sens(full.get("title"), full.get("title_hi"), full.get("topic"), full["id"]) or full["id"] not in share_build._SAID and _TOUR_QUIET.search("%s | %s" % (full.get("title") or "", full.get("title_hi") or "")) or full["id"] not in share_build._SAID and {"allegations", "casualties"} & set(full.get("notes") or []):
             full["quiet"] = 1        # deaths, violence, abuse: the quick tour says nothing here
             self.quiet.add(full["id"])
         if full.get("photo"):
