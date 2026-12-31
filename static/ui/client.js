@@ -60,7 +60,7 @@ async function go(href,o){o=o||{};const u=new URL(href,location.href),rt=route(u
  const me=++gen;R.setAttribute('aria-busy','true');let m;
  try{m=await modelFor(rt,u.search)}catch(e){if(me!==gen)return;R.removeAttribute('aria-busy');if(e.status||navigator.onLine)location.assign(href);else{banner();toast(w('offl'))}return}
  if(me!==gen)return;R.removeAttribute('aria-busy');snap();hist[cur.k]=cur;const i=(history.state&&history.state.i||0)+1,k=newKey(),was=cur;
- history.pushState({k,i},'',u.pathname+u.search+u.hash);cur={k,rt,m,ui:blank(),y:0};if(rt.v==='search')cur.ui.q=u.searchParams.get('q')||'';
+ if(u.hash===HT)u.hash='';history.pushState({k,i},'',u.pathname+u.search+u.hash);cur={k,rt,m,ui:blank(),y:0};if(rt.v==='search')cur.ui.q=u.searchParams.get('q')||'';
  morph(()=>{closeSheet(1);draw();scrollTo(0,0);R.classList.remove('sc-hid','sc-on');focusT();if(u.hash)jump(u.hash.slice(1))},()=>rt.v==='story'&&was&&nameTile(rt.id));seen(was)}
 async function restore(st){const me=++gen,was=cur;let c=st&&hist[st.k];const rt=route(location.pathname);if(!rt){location.reload();return}
  if(!c){const s=st&&sess.get('paksh:h:'+st.k)||{};c={k:st&&st.k||newKey(),rt,ui:Object.assign(blank(),s.ui),y:s.y||0,r:s.r,f:s.f};if(!st)history.replaceState({k:c.k,i:0},'')}
@@ -199,6 +199,17 @@ const once=n=>{const v=visit();if(v.o.includes(n))return;v.o.push(n);sess.set('p
 function loadVA(){if(!anl()||window.__pakshVA)return;window.__pakshVA=1;window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};const s=document.createElement('script');s.defer=true;s.src='/_vercel/insights/script.js';document.head.append(s)}
 function start(){if(!anl())return;loadVA();const v=visit();if(!v.b){v.b=1;sess.set('paksh:visit',v);const d=new Date().toISOString().slice(0,10),l=LSg('paksh-day'),vp=LSg('paksh-vp');if(l&&l!==d)track('Return visit');if(vp){track('Voluntary preference');try{localStorage.removeItem('paksh-vp')}catch(e){}}try{localStorage.setItem('paksh-day',d)}catch(e){}if(v.s==='home')track('Homepage arrival');if(v.s==='story')track('Direct story arrival')}if(!S.c&&!v.d){v.d=1;sess.set('paksh:visit',v);track('Default view shown')}}
 let obs=null;function watch(){if(obs)obs.disconnect();obs=null;if(!anl()||cur.rt.v!=='story'||!('IntersectionObserver'in window))return;const T=new Map(),done={};obs=new IntersectionObserver(L=>L.forEach(e=>{const k=e.target.dataset.p?'Summary seen':'Comparison seen';clearTimeout(T.get(e.target));if(e.intersectionRatio>=.5&&!done[k])T.set(e.target,setTimeout(()=>{if(!done[k]&&!document.hidden){done[k]=1;track(k)}},1000))}),{threshold:[0,.5]});$$('.p0,.room[data-k]',root).forEach(n=>obs.observe(n))}
+/* ---- the quick tour ----
+   Its two files are fetched only for a reader who may still see it, or who asks for it in Settings. By itself it is the margin note, for first-time readers;
+   the button always means Spotlight. It keeps one small record on this device (paksh:tour) and sends nothing. */
+const HT='#quick-tour';let tour=null,tourL=null;
+const tourFile=(t,a)=>new Promise((ok,no)=>{const n=document.createElement(t);Object.assign(n,a);n.onload=()=>ok(n);n.onerror=()=>{n.remove();no(new Error('tour'))};document.head.append(n)});
+const loadTour=()=>tourL=tourL||Promise.all([tourFile('link',{rel:'stylesheet',href:'/static/ui/tour.css'+q}),tourFile('script',{src:'/static/ui/tour.js'+q})]).then(()=>tour=window.PakshTour.mount({root:document.body,scroller:()=>null,
+ page:()=>$('.erv,.skel',root)?'none':['home','story','gaps','settings'].find(v=>R.classList.contains('v-'+v))||'none',still:()=>mot()!=='full',quiet:()=>R.classList.contains('quiet'),showHeader:()=>R.classList.remove('sc-hid')})).catch(e=>{tourL=null;throw e});
+function tourMay(){if(tourL)return;let m;try{if(location.hash===HT||sessionStorage.getItem('paksh:tour:go')){loadTour().catch(()=>{});return}}catch(e){}
+ try{localStorage.setItem('paksh:tour:t','1');localStorage.removeItem('paksh:tour:t');m=JSON.parse(localStorage.getItem('paksh:tour')||'{}')||{}}catch(e){if(!(e instanceof SyntaxError))return;m={}}
+ const n=m.seen||{};if(!m.end&&!(n.home&&n.story&&n.gaps))loadTour().catch(()=>{})}
+on('click',e=>{if(tour||!e.target.closest||!e.target.closest('[data-tour-open]'))return;e.preventDefault();const go1=()=>loadTour().then(t=>t.start()).catch(()=>toast(w('refF'),w('retry'),go1));go1()});
 /* a page has become the current one */
 function seen(was){const t=cur.rt.v;if(cur.sn!==1){cur.sn=1;if(t==='story'){const v=visit();if(!v.l.includes(cur.rt.id)){v.l=v.l.concat(cur.rt.id).slice(-60);v.n++;sess.set('paksh:visit',v);track('Story opened');if(v.n>1)track('Next story opened')}if(was&&was.rt.v==='gaps')track('Coverage Gaps opened')}if(['sec','topic','nat','inl'].includes(t))track('Section opened');if(t==='gaps')track('Coverage Gaps opened')}watch()}
 function consent(k,v){const key=k==='a'?'paksh-consent':'paksh-consent-ads';try{localStorage.setItem(key,v?'granted':'denied')}catch(e){toast(w('tPrefFail'));return}if(k==='a'){if(v)start();else{window.va=undefined;try{['paksh-day','paksh-vp'].forEach(z=>localStorage.removeItem(z))}catch(e){}}}const b=$('[data-a=consent][data-x='+k+']');b.setAttribute('aria-checked',v);$('.sv',b).textContent=w(v?'on':'off')}
@@ -226,7 +237,7 @@ const A={skip(b,e){e.preventDefault();const h=$('[data-focus]',root)||$('main');
  followT(b){const f=b.getAttribute('aria-pressed')!=='true';account().then(a=>f?a.followT(cur.rt.topic):a.unfollowT(cur.rt.topic)).then(()=>{b.setAttribute('aria-pressed',f);b.textContent=w(f?'following':'followT')}).catch(()=>toast(w('noAcc')))},
  follow(b){const f=b.getAttribute('aria-pressed')!=='true';account().then(async a=>{f?await a.follow(await need()):await a.unfollow(cur.rt.id);b.setAttribute('aria-pressed',f);b.textContent=w(f?'following':'follow')}).catch(()=>toast(w('noAcc')))}};
 const pubs=()=>need().then(m=>{$('[data-publist]').innerHTML=x().V.publist(m,cur.ui.pq||'',cur.ui.pf||'all')}).catch(()=>toast(w('refF')));
-on('click',e=>{if(e.defaultPrevented||e.button)return;const t=e.target.closest&&e.target.closest('[data-a],[data-go],a[href]');if(!t)return;const a=t.dataset.a;
+on('click',e=>{if(e.defaultPrevented||e.button)return;const t=e.target.closest&&e.target.closest('[data-a],[data-go],a[href]');if(!t||t.closest('.qt')/* the quick tour's own Back and Skip */)return;const a=t.dataset.a;
  if(t.dataset.go){const r=$('[data-rail]',t.closest('.rl'));r&&r.scrollBy({left:+t.dataset.go*r.clientWidth*.8,behavior:mot()==='full'?'smooth':'auto'});return}
  if(a&&A[a]){A[a](t,e);return}const h=t.getAttribute('href');if(!h)return;if(t.hasAttribute('data-rep'))track('Original report chosen');if(t.hasAttribute('data-pub'))track('Comparison used');
  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||t.target||t.hasAttribute('download')||h[0]==='#'||!t.href.startsWith(location.origin+'/'))return;
@@ -262,5 +273,5 @@ addEventListener('pagehide',snap);addEventListener('storage',e=>{if(e.key===PK.K
  if(old)place(old);else if(location.hash)jump(location.hash.slice(1));$$('img',root).forEach(i=>{if(i.complete&&i.src&&(!i.naturalWidth&&i.offsetParent||poor(i)))bad(i)});
  if(cur.rt.v==='err'){const k=$('[data-keep]');if(k&&/^(404|410|400|403)$/.test(code||'404'))J('/data/ui/home.json').then(h=>{k.innerHTML=x().V.keep(h.rows.slice(0,6))}).catch(()=>{})}
  if(cur.rt.v==='home')J('/data/freshness.json').then(f=>{cur.bt=f.built_at;const t=Date.parse(f.newest_event_at+'Z');if(Date.now()-t>36*36e5){fresh='old';banner()}}).catch(()=>{});
- start();seen(null)})();
+ start();seen(null);tourMay()})();
 })();
