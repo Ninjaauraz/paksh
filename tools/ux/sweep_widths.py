@@ -20,7 +20,7 @@ def job(part):
         b = p.chromium.launch()
         for v, lang in part:
             c = b.new_context(viewport={"width": 390, "height": 900}, reduced_motion="reduce")
-            c.add_init_script("localStorage.setItem('paksh:v1',%s)" % json.dumps(json.dumps({"x": v, "a": v, "lang": lang})))
+            c.add_init_script("localStorage.setItem('paksh:v1',%s)" % json.dumps(json.dumps({"x": v, "c": v, "lang": lang})))
             g = c.new_page()
             for u in PAGES:
                 g.goto(URL + u, wait_until="load")
