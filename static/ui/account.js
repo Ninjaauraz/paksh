@@ -15,5 +15,6 @@ const st=e=>({story_id:String(e.id),topic:e.topic||null,title:String(e.title||''
 window.PakshAccount={email(){const s=read();return s&&s.user&&s.user.email||''},ensure,
  saved:()=>db('/saved_stories?select=story_id,topic,title,saved_at&order=saved_at.desc'),save:e=>up('saved_stories',Object.assign(st(e),{saved_at:new Date().toISOString()})),unsave:id=>rm('saved_stories',id),
  read:(e,n)=>up('reading_history',Object.assign(st(e),{side:side(n),opened_at:new Date().toISOString()})).catch(()=>{}),
+ followsT:k=>db('/follows_topic?select=topic&topic=eq.'+encodeURIComponent(k)).then(r=>!!(r&&r.length)),followT:k=>up('follows_topic',{topic:k}),unfollowT:k=>db('/follows_topic?topic=eq.'+encodeURIComponent(k),{method:'DELETE',headers:{Prefer:'return=minimal'}}),
  follows:id=>db('/follows_story?select=story_id&story_id=eq.'+encodeURIComponent(String(id))).then(r=>!!(r&&r.length)),follow:e=>up('follows_story',st(e)),unfollow:id=>rm('follows_story',id)};
 })();

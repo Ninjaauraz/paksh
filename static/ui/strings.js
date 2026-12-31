@@ -242,6 +242,7 @@ const T={
 "nojs":["This page needs JavaScript. The news itself does not.","इस पेज के लिए JavaScript चाहिए। खबरों के लिए नहीं।"],
 "unr":["Unrated","बिना रेटिंग"],
 "follow":["Follow this story","इस खबर को फ़ॉलो करें"],
+"followT":["Follow this topic","इस विषय को फ़ॉलो करें"],
 "following":["Following","फ़ॉलो कर रहे हैं"],
 "acSv":["Saved to your account","आपके खाते में सहेजी गई"],
 "acSvX":["From your Paksh account","आपके पक्ष खाते से"],

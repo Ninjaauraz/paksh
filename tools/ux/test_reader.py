@@ -196,6 +196,8 @@ async def switch_while_reading(t):
     b, top = await t.ev(first), await t.ev("document.querySelector('[data-p=\"%s\"]').getBoundingClientRect().top" % a)
     assert b == a or -80 <= top <= 500, (a, b, top)
     eq(await t.ev("location.pathname"), "/story/%d" % PHOTO, "address")
+    await p.keyboard.press("Escape"); await t.view(t.v); await p.keyboard.press("Escape"); y = await t.ev("scrollY")          # the reader's own scrolling is never fought
+    await p.mouse.wheel(0, 300); await p.wait_for_timeout(500); assert await t.ev("scrollY") > y + 100, "scrolling after a switch"
 
 
 @check
