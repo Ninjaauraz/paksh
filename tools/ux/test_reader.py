@@ -241,6 +241,16 @@ async def direct_story_and_reload(t):
 
 
 @check
+async def counts_agree(t):
+    """The number of publications on a list is the number on the story's own page, and the bar is one vote per side as published."""
+    if t.v == "A":
+        for r in HOME["rows"] + GAPS["left"] + GAPS["right"] + GAPS["lim"] + NAT["rows"]:
+            e = json.loads(get("/data/events/%d.json" % r["i"])[1]); eq(r["p"], e["total_sources"], "story %d" % r["i"]); eq(r["n"], [e["lean_counts"][s] for s in ("left", "center", "right")])
+    p = await t.open("/"); r = HOME["rows"][0]
+    assert "%d publications" % r["p"] in await p.locator('a[data-s="%d"]' % r["i"]).first.inner_text()
+
+
+@check
 async def rails_and_overflow(t):
     p = await t.open("/")
     await t.ev("(()=>{const r=[...document.querySelectorAll('[data-rail]')].find(z=>z.scrollWidth>z.clientWidth+80&&z.querySelector('a[href^=\"/s\"]'));r.scrollIntoView({block:'center'});r.scrollLeft=140;window.__r=r.dataset.rail})()")

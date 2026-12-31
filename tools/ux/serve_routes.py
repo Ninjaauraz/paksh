@@ -133,4 +133,5 @@ class H(BaseHTTPRequestHandler):
                 pass
 
 
+ThreadingHTTPServer.request_queue_size = 128          # the default of 5 refuses connections when a test opens many at once
 ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2])), H).serve_forever()

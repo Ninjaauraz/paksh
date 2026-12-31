@@ -407,3 +407,4 @@
 }@media (max-width:389px){.D .nu{font-size:calc(48px*var(--hs)*var(--k,1));padding-top:12px}
 .D .g2 .uc.uc,.D .g3 .s10,.D .g3 .s11,.D .g4 .uc:nth-child(n),.D .g6 .uc:not(:nth-child(3n+1)):not(:last-child),.D .g6 .uc:nth-child(3n){height:auto;min-height:392px}
 }.D.hi{--uf:'Bricolage Grotesque','Anek Devanagari',system-ui,sans-serif}
+@font-face{font-family:'Anek Devanagari';font-weight:400 800;font-stretch:75% 100%;font-display:swap;src:url(/static/fonts/pk-hindi-1.woff2) format('woff2');unicode-range:U+0900-097F,U+1CD0-1CFF,U+200C-200D,U+20B9,U+25CC,U+A8E0-A8FF}

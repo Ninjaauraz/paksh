@@ -61,7 +61,7 @@ class Visuals:
         for k, p in (d.get("photos") or {}).items():
             ok = (all(isinstance(p.get(f), str) and p[f].strip() for f in self.NEED) and p["kind"] in ("file", "representative", "event")
                   and p["licence_url"].startswith("https://") and p["source"].startswith("https://")
-                  and all(re.fullmatch(r"[a-z0-9-]+\.jpg", p[f]) and (root / "static" / "photos" / p[f]).is_file() for f in ("wide", "tall") if p.get(f)))
+                  and all(re.fullmatch(r"[a-z0-9-]+\.webp", p[f]) and (root / "static" / "photos" / p[f]).is_file() for f in ("wide", "tall") if p.get(f)))
             if ok:
                 self.photos[k] = {"u": "/static/photos/" + p["wide"], "c": p["caption"], "ch": p["caption_hi"], "by": p["by"], "li": p["licence"],
                                   "lu": p["licence_url"], "src": p["source"], "pos": p.get("position") if re.fullmatch(r"\d+% \d+%", p.get("position") or "") else "50% 50%",
@@ -91,7 +91,7 @@ class Visuals:
 class Reader:
     def __init__(self, root, out, qualifies, listed=()):
         self.root, self.out, self.qualifies = Path(root), Path(out), qualifies
-        self.listed = set(listed)
+        self.listed, self.pubs = set(listed), {}
         self.ui, self.visuals, self.node = self.root / "static" / "ui", Visuals(self.root), None
         self._assets()
 
@@ -154,9 +154,10 @@ class Reader:
 
     def page(self, html, view, model=None, api="", code=None, extra_ld=None, n=0):
         """`html` is the shell with this page's own title and description already in it."""
+        v = (model or {}).get("visual") if view == "story" else None
         inst = " v-inst" if view in ("about", "how", "privacy", "support") else ""
-        attrs = '<html lang="en" class="pk A v2 en v-%s th-def m-full ft-def ln0 wd1%s nojs" data-v="%s"%s%s data-q="%s">' % (
-            view, inst, view, ' data-j="%s"' % api if api else "", ' data-c="%s"' % code if code else "", self.q)
+        attrs = '<html lang="en" class="pk A v2 en v-%s th-def m-full ft-def ln0 wd1%s nojs" data-v="%s"%s%s%s data-q="%s">' % (
+            view, inst, view, ' data-j="%s"' % api if api else "", ' data-c="%s"' % code if code else "", ' data-i="%s"' % (v["u"] + "|" + v.get("up", v["u"])) if v else "", self.q)
         return pages.set_body(html.replace('<html lang="en">', attrs, 1), self.body(view, model, n), extra_ld).replace(
             '<script src="/static/app.js"></script>', '<script src="/static/app.js%s"></script>' % self.q, 1)
 
@@ -174,15 +175,21 @@ class Reader:
             if v is not None:
                 full[k] = v
         # counted publications that have no entry on the publications page: named, but not linked to a page that is not there
+        self.pubs[full["id"]] = full.get("total_sources") or 0
         no = sorted({n for s in SIDES for n in ((full.get("coverage") or {}).get(s) or {}).get("sources") or []} - self.listed)
         if no:
             full["unlisted"] = no
         return full
 
+    def count(self, e):
+        """Publications, as the story's own page says. (`source_count` in the feed counts REPORTS: 23 reports can be 20 publications.)"""
+        n = self.pubs.get(e["id"])
+        return n if n is not None else sum((e.get("lean_counts") or {}).get(s, 0) for s in SIDES) + (e.get("international") or 0)
+
     def row(self, e, topic=True):
         lc = e.get("lean_counts") or {}
         g, l = gap_sides(lc, self.qualifies)
-        r = {"i": e["id"], "t": e.get("title") or "", "p": e.get("source_count") or e.get("total_sources") or 0,
+        r = {"i": e["id"], "t": e.get("title") or "", "p": self.count(e),
              "n": [lc.get(s, 0) for s in SIDES], "w": (e.get("published_at") or "")[:16]}
         if e.get("title_hi"):
             r["h"] = e["title_hi"]
@@ -275,7 +282,7 @@ def write_models(R, d):
     home = {"v": "home", "rows": [R.row(e) for e in top], "gaps": [r for r in (next((r for r in c if r["i"] not in ids), None) for c in (L, G)) if r],
             "lines": [lines_row(s) for s in pick]}
     lead = line_by_id.get(top[0].get("storyline_id")) if top else None
-    if lead and lead["n_events"] >= 4 and (top[0].get("source_count") or 0) >= 20:
+    if lead and lead["n_events"] >= 4 and R.count(top[0]) >= 20:
         home["lead"] = [{"i": v["id"], "t": v["title"], "h": v.get("title_hi") or "", "w": v["date"]} for v in sorted(lead["events"], key=lambda v: v["date"], reverse=True) if v["id"] != top[0]["id"]][:3]
     more = [e for e in order[HOME_N:] + again if e["id"] not in ids][:FIRST]
     home["more"] = 1 if more else 0
@@ -325,7 +332,7 @@ def write_models(R, d):
     made["sections"] = {"v": "secs", "dir": {k: made["section-" + k]["rows"][0] for k in (x.replace("_", "-") for x in section_rank.SECTIONS) if made["section-" + k]["rows"]},
                         "topics": sorted(by_topic, key=lambda k: -len(by_topic[k])), "counts": {k: len(v) for k, v in by_topic.items()}}
     made["lines"] = {"v": "lines", "rows": [lines_row(s) for s in lines]}
-    demo = next((e["id"] for e in top if (e.get("source_count") or 0) >= 6 and all((e.get("lean_counts") or {}).get(s) for s in SIDES) and not sensitive(e.get("title"))), None) or (top[0]["id"] if top else None)
+    demo = next((e["id"] for e in top if R.count(e) >= 6 and all((e.get("lean_counts") or {}).get(s) for s in SIDES) and not sensitive(e.get("title"))), None) or (top[0]["id"] if top else None)
     x = d["details"]([demo]).get(demo) if demo else None
     if x:
         x = dict(x, sources=[{k: s.get(k) for k in ("source", "lean", "headline")} for s in (x.get("sources") or [])[:6]])

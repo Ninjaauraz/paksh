@@ -354,3 +354,4 @@
 @media (max-width:899px){.pk.A .ft{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}}
 .A.hi{--uf:'Schibsted Grotesk','Anek Devanagari',system-ui,sans-serif}
 .A .gp.c2.hp .gt{color:#fff}
+@font-face{font-family:'Anek Devanagari';font-weight:400 800;font-display:swap;src:url(/static/fonts/pk-hindi-normal-1.woff2) format('woff2');unicode-range:U+0900-097F,U+1CD0-1CFF,U+200C-200D,U+20B9,U+25CC,U+A8E0-A8FF} /* Focus sets Hindi in the normal width only: half the size */

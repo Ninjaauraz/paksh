@@ -160,7 +160,10 @@ async function send(f){keepText();const v=f.dataset.form,u=cur.ui.f,er={};if(u.s
 /* ---- counting, only after consent ----
    One adapter: everything else calls track(). The payload is fixed here, so no words, settings or addresses can slip in. */
 const visit=()=>{let v=sess.get('paksh:visit');if(!v){v={s:cur.rt.v==='home'?'home':cur.rt.v==='story'?'story':'other',n:0,l:[],o:[]};sess.set('paksh:visit',v)}return v};
-function track(name){if(!anl()||typeof window.va!=='function')return;const v=visit(),ctx=[S.x,S.a,S.lang,cur.rt.v,'n'+Math.min(v.n,20),v.s].join('|');if(window.__pt)window.__pt.push([name,ctx]);window.va('event',{name,data:{ctx}})}
+/* Vercel's free plan does not record custom events, and may count them against the page-view allowance. So the A/B
+   counts are complete and tested but not sent. Turn this on only with a plan (or another receiver) that records them. */
+const SEND_EVENTS=false;
+function track(name){if(!anl()||typeof window.va!=='function')return;const v=visit(),ctx=[S.x,S.a,S.lang,cur.rt.v,'n'+Math.min(v.n,20),v.s].join('|');if(window.__pt)window.__pt.push([name,ctx]);if(SEND_EVENTS)window.va('event',{name,data:{ctx}})}
 const once=n=>{const v=visit();if(v.o.includes(n))return;v.o.push(n);sess.set('paksh:visit',v);track(n)};
 function loadVA(){if(!anl()||window.__pakshVA)return;window.__pakshVA=1;window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};const s=document.createElement('script');s.defer=true;s.src='/_vercel/insights/script.js';document.head.append(s)}
 function start(){if(!anl())return;loadVA();const v=visit();if(!v.b){v.b=1;sess.set('paksh:visit',v);const d=new Date().toISOString().slice(0,10),l=LSg('paksh-day'),vp=LSg('paksh-vp');if(l&&l!==d)track('Return visit');if(vp){track('Voluntary preference');try{localStorage.removeItem('paksh-vp')}catch(e){}}try{localStorage.setItem('paksh-day',d)}catch(e){}if(v.s==='home')track('Homepage arrival');if(v.s==='story')track('Direct story arrival')}if(!S.ar){S.ar=1;put();track('Initial assignment')}}

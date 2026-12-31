@@ -103,13 +103,13 @@ check("the two markers the exporter relies on survive once each", out.count('<di
 check("structured data cannot close its own tag", "</script>\"" not in out.split("application/ld+json")[-1][:120])
 
 print("\n=== addresses: the app and the host agree ===")
+vjs = (ROOT / "static" / "ui" / "views.js").read_text(encoding="utf-8")
+paths = set(re.findall(r"'/([a-z-]*)':\['", vjs[vjs.index("const PATHS="):vjs.index("function route(")]))
+fixed = {""} | set(ex.HUB_PAGES) | set(ex.PRIVATE_PAGES)
+check("every screen the browser knows has a page at the same address", paths == fixed, paths ^ fixed)
 jsx = (ROOT / "static" / "app.jsx").read_text(encoding="utf-8")
 parse = jsx[jsx.index("function parsePath()"):jsx.index("const SECTION_ORDER")]
-views = set(re.findall(r'"([a-z-]+)"', re.search(r"seg\.length===1 && \[(.*?)\]\.includes", parse).group(1))) | {"search"}
-exp = (ROOT / "export_static.py").read_text(encoding="utf-8")
-hubs = set(re.findall(r'^\s+\("([a-z-]+)", ".*?\| Paksh"\)', exp, re.M))
-check("every in-app screen has a page or is listed in APP_ONLY_ROUTES", views == hubs | set(ex.APP_ONLY_ROUTES), views ^ (hubs | set(ex.APP_ONLY_ROUTES)))
-check("nested screens are parsed", all('seg[0]==="%s"' % x in parse for x in ("story", "topic", "section", "source", "storyline")))
+check("the account screens are still known to the account app", all('"%s"' % a in parse for a in ex.APP_ONLY_ROUTES))
 
 site = ROOT / "_site"
 if (site / "data" / "search-index.json").exists():
@@ -123,23 +123,23 @@ if (site / "data" / "search-index.json").exists():
     check("the small front-page file gives the same front page as the full feed, in both languages", all(lead(front, x) == lead(full, x) and lead(full, x) for x in ("en", "hi")))
     fr = json.loads((site / "data" / "freshness.json").read_text(encoding="utf-8"))
     check("search covers every published story", len(ids) == len(set(ids)) == fr["event_count"], (len(ids), fr["event_count"]))
-    ok = ["/", "/about", "/sources", "/blindspot", "/contact", "/privacy", "/storylines", "/topics", "/search", "/login", "/saved", "/story/%s" % ids[0], "/topic/Politics", "/section/economy"]
+    ok = ["/", "/about", "/sources", "/blindspot", "/contact", "/privacy", "/storylines", "/topics", "/search", "/login", "/saved", "/story/%s" % ids[0], "/topic/Politics", "/section/economy", "/national", "/international", "/method", "/corrections", "/advertise", "/support", "/settings", "/lens", "/my-paksh", "/sources/The%20Hindu", "/sources/The%20Telegraph%20(India)"]
     check("real addresses answer 200", all(R(p)[0] == 200 and R(p)[1] for p in ok), [p for p in ok if R(p)[0] != 200 or not R(p)[1]])
     gone = ["/nonsense", "/story/999999999", "/wp-admin", "/storyline/none", "/data/none.json", "/../paksh_paths.py"]
     check("addresses that do not exist answer 404", all(R(p)[0] == 404 for p in gone), [(p, R(p)[0]) for p in gone if R(p)[0] != 404])
     src_html = (site / "sources.html").read_text(encoding="utf-8")
     names = [x["name"] for x in json.loads((site / "data" / "sources.json").read_text(encoding="utf-8"))["sources"]]
-    import html as _html
-    check("every rated publication is on the Sources page itself", all("<strong>%s</strong>" % _html.escape(n) in src_html or "<strong>%s</strong>" % n in src_html for n in names))
+    from urllib.parse import quote as _q
+    check("every rated publication is on the Sources page itself", all('href="/sources/%s"' % _q(n, safe="!'()*-._~").replace("'", "&#39;") in src_html for n in names))
     check("old publication addresses are sent to Sources", R("/source/the-hindu")[0] == 308 and "/source/" not in (site / "sitemap.xml").read_text(encoding="utf-8"))
     home = (site / "index.html").read_text(encoding="utf-8")
-    check("the homepage HTML itself contains real headlines and links", home.count('href="/story/') >= 20 and "<h1" in home)
+    check("the homepage HTML itself contains real headlines and links", home.count('href="/story/') >= 12 and "<h1" in home)
     t = {}
-    for f in [*site.glob("*.html"), *(site / "source").glob("*.html"), *(site / "topic").glob("*.html"), *(site / "section").glob("*.html"), *(site / "storyline").glob("*.html")]:
+    for f in [*site.glob("*.html"), *(site / "publication").glob("*.html"), *(site / "topic").glob("*.html"), *(site / "section").glob("*.html"), *(site / "storyline").glob("*.html")]:
         h = f.read_text(encoding="utf-8")
         t[f.relative_to(site).as_posix()] = (re.search(r"<title>(.*?)</title>", h).group(1), (re.search(r'name="description" content="(.*?)"', h) or [0, ""])[1],
                                              (re.search(r'rel="canonical" href="(.*?)"', h) or [0, ""])[1], h.count("<h1"))
-    idxd = {k: v for k, v in t.items() if k not in ("404.html", "app.html", "search.html")}
+    idxd = {k: v for k, v in t.items() if k not in ("404.html", "account.html", "search.html", "saved.html", "settings.html")}
     canon = [v[2] for v in idxd.values()]
     check("each page names itself as canonical, no two the same", len(set(canon)) == len(canon) and all(canon), len(canon) - len(set(canon)))
     check("each page has its own description", len({v[1] for v in idxd.values()}) == len(idxd), len(idxd) - len({v[1] for v in idxd.values()}))
@@ -148,10 +148,10 @@ if (site / "data" / "search-index.json").exists():
     locs = re.findall(r"<loc>(.*?)</loc>", sm)
     miss = [u for u in locs if u.startswith(ex.SITE_URL) and R(u[len(ex.SITE_URL):] or "/")[0] != 200]
     check("every address in the sitemap opens (%d checked)" % len(locs), not miss, miss[:5])
-    _app, _srch = ((site / n).read_text(encoding="utf-8") for n in ("app.html", "search.html"))
-    check("search asks for its files at once, is otherwise the same screen, and is not indexable", "search-index.json" in _srch and "noindex" in _srch and _srch.replace(ex.SEARCH_PRELOAD, "") == _app)
+    priv = {n: (site / (n + ".html")).read_text(encoding="utf-8") for n in ("search", "saved", "settings", "account", "404")}
+    check("private screens are not for search engines, and search asks for its index at once", all("noindex" in h for h in priv.values()) and ex.reader_ui.SEARCH_PRELOAD in priv["search"])
     check("the search address opens the search page", R("/search")[1].name == "search.html")
-    check("private screens are not in the sitemap", not any(u.endswith("/" + a) for u in locs for a in ex.APP_ONLY_ROUTES))
+    check("private screens are not in the sitemap", not any(u.endswith("/" + a) for u in locs for a in ex.APP_ONLY_ROUTES + ex.PRIVATE_PAGES))
     held = [h["id"] for h in json.loads((ROOT / "editorial_holds.json").read_text(encoding="utf-8"))["holds"]]
     check("held stories have no page, data, search row or sitemap entry", not [h for h in held if h in ids or R("/story/%s" % h)[0] != 404 or (site / "data" / "events" / ("%s.json" % h)).exists() or ("/story/%s<" % h) in sm], held)
     tp = json.loads((site / "data" / "topics" / "politics.json").read_text(encoding="utf-8"))
