@@ -191,6 +191,8 @@ check("10B root card background is the paper tone (brand card, not a story card)
 
 print("\nTEST 11: versioned OG path")
 check("11A OG_VERSION is set and non-empty", bool(og_images.OG_VERSION))
+import share_build
+share_build.DESIGN = "v2"      # these are the cards of the earlier design, kept as the way back; test_share_build.py has the present ones
 root_url = export_static.og_root_card_url()
 check("11B root card URL contains the version segment", "/static/og/%s/" % og_images.OG_VERSION in root_url)
 check("11C root card URL ends with root.png", root_url.endswith("/root.png"))

@@ -227,14 +227,14 @@ def _share_tags(shell, title, desc, img, alt):
     return shell
 
 
-def _share_begin(old, out, published):
+def _share_begin(old, out, published, photos=()):
     """Take over the finished cards of the site being replaced. Never fatal."""
     global _SHARE
     _SHARE = None
     if share_build.DESIGN == "v2":
         return
     try:
-        _SHARE = share_build.Build(old, out, published)
+        _SHARE = share_build.Build(old, out, published, photos)
     except Exception as e:
         print("  [share] cards skipped (%s); every page shows the homepage card" % type(e).__name__)
 
@@ -688,7 +688,7 @@ HUB_PAGES = ("national", "international", "topics", "all-topics", "blindspot", "
 def _share_all(old, reader, events, full_by_id, recent_rows, story_map):
     """Link cards for the newest stories and for every other page. Only stories in `events`, the ones on the site, are ever considered."""
     ids = {e["id"] for e in events}
-    _share_begin(old, OUT, ids)
+    _share_begin(old, OUT, ids, [k for k, p in reader.visuals.raw.items() if k in reader.visuals.photos and not (p.get("card") or {}).get("block")])
     if _SHARE is None:
         return
     hi = {e["id"]: e.get("title_hi") for e in events}

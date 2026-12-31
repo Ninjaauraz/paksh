@@ -50,6 +50,7 @@ shutil.copytree(site / "data" / "storylines", out / "data" / "storylines")
 gaps = J("blindspots-all.json")
 want = [e["id"] for e in rows][: count or None]
 want += [e["id"] for k in ("left_heavier", "right_heavier") for e in gaps[k][:80]] + list(reader.visuals.numbers) + list(reader.visuals.stories)
+want += [r["i"] for r in J("ui", "home.json")["rows"] + J("ui", "home.json")["gaps"]]      # the homepage's own stories, whatever the size
 want = list(dict.fromkeys(want))
 # share cards exactly as the exporter makes them: taken over from the last copy made in OUT_FOLDER, only new ones drawn
 X.OG_CARD_N = min(X.OG_CARD_N, count or X.OG_CARD_N)

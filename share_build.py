@@ -5,6 +5,7 @@ export_static.py calls this. share_cards/ draws; this file decides what is drawn
   * finished cards are taken over from the site that is being replaced (hard links: no second copy on the disk);
   * a story that is not on the site has no card file, whatever the reason, and nothing here says why;
   * drawing runs in its own process with a time limit. If it fails, the previous cards stay and the update goes on;
+  * a photograph that is taken out of story_visuals.json (or gets "block": 1) takes its cards with it;
   * a photograph comes only from story_visuals.json. A publication's own picture never reaches a card.
 """
 import datetime
@@ -228,9 +229,10 @@ def _fingerprint():
 
 class Build:
     """One export. `old` is the site being replaced, `out` the folder being built."""
-    def __init__(self, old, out, published):
+    def __init__(self, old, out, published, photos=()):
         self.old, self.dst = Path(old) / "static" / "og" / DESIGN, Path(out) / "static" / "og" / DESIGN
         self.published, self.version = {int(i) for i in published}, _fingerprint()
+        self.photos = set(photos)          # photographs that may be on a card today
         self.today = datetime.date.today().isoformat()
         self.cache_file = ROOT / CACHE
         try:
@@ -258,7 +260,7 @@ class Build:
         name = folder + self.name(stem, job)
         w = self.was.get(folder + stem) or {}
         if w.get("f") == name and self._take(name):
-            self.now[folder + stem] = {"f": name, "t": w.get("t"), "d": self.today}
+            self.now[folder + stem] = dict(w, d=self.today)
             self.kept += 1
         else:
             self.todo.append((folder + stem, name, job))
@@ -290,16 +292,16 @@ class Build:
                         pass
         except Exception as e:
             print("  [share] cards could not be drawn (%s)" % type(e).__name__)
-        for stem, name, _ in self.todo:
+        for stem, name, job in self.todo:
             if done.get(name) and (self.dst / name).is_file():
-                self.now[stem] = {"f": name, "t": done[name], "d": self.today}
+                self.now[stem] = {"f": name, "t": done[name], "d": self.today, **_photo_of(job)}
                 self.made += 1
                 continue
             if name in done and done[name] is None and stem.startswith("dl/"):
                 continue                                   # "no such download" is an answer, not a fault
             self.failed += 1
             w = self.was.get(stem)
-            if w and not stem.startswith("dl/") and self._take(w["f"]):
+            if w and not stem.startswith("dl/") and w.get("p", "") in self.photos | {""} and self._take(w["f"]):
                 self.now[stem] = dict(w, d=self.today)
         for f in self.dst.rglob("*.part"):
             f.unlink(missing_ok=True)
@@ -314,13 +316,13 @@ class Build:
         prev = dict(self.was.get("_old") or {})
         for k, v in self.was.items():
             if k != "_old" and v.get("f") not in used:
-                prev.setdefault(v["f"], v.get("d") or self.today)
+                prev.setdefault(v["f"], [v.get("d") or self.today, v.get("p", "")])
         limit = (datetime.date.today() - datetime.timedelta(days=KEEP_DAYS)).isoformat()
         keep = {}
-        for f, d in prev.items():
+        for f, (d, p) in prev.items():
             i = re.match(r"(?:dl/)?(\d+)h?-", f)
-            if f not in used and d >= limit and (not i or int(i[1]) in self.published) and self._take(f):
-                keep[f] = d
+            if f not in used and d >= limit and p in self.photos | {""} and (not i or int(i[1]) in self.published) and self._take(f):
+                keep[f] = [d, p]
         self.now["_old"] = keep
         size = sum(f.stat().st_size for f in self.dst.rglob("*.jpg"))
         print("  [share] cards: %d drawn, %d unchanged, %d not drawn, %d earlier ones kept, %.0f MB" % (self.made, self.kept, self.failed, len(keep), size / 1e6))
@@ -331,6 +333,11 @@ class Build:
         t = self.cache_file.with_suffix(".part")
         t.write_text(json.dumps(self.now, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         os.replace(t, self.cache_file)
+
+
+def _photo_of(job):
+    ph = (job.get("story") or job.get("place") or {}).get("ph")
+    return {"p": ph["f"]} if ph else {}
 
 
 def _kill_tree(p):
