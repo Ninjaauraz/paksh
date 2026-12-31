@@ -42,7 +42,7 @@ def job(part):
         for v, lang, look, width in part:
             c = b.new_context(viewport={"width": width, "height": 900}, reduced_motion="reduce")
             hc = look == "hc"
-            c.add_init_script("localStorage.setItem('paksh:v1',%s)" % json.dumps(json.dumps({"x": v, "a": v, "lang": lang, "p": {"theme": "def" if hc else look, **({"hc": True} if hc else {})}})))
+            c.add_init_script("localStorage.setItem('paksh:v1',%s)" % json.dumps(json.dumps({"x": v, "c": v, "lang": lang, "p": {"theme": "def" if hc else look, **({"hc": True} if hc else {})}})))
             g = c.new_page()
             for u in PAGES:
                 g.goto(URL + u, wait_until="load")

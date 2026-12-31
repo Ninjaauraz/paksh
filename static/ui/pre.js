@@ -11,8 +11,8 @@ if(!p){p={};try{var a=JSON.parse(get('paksh-a11y'))||{};p.size=a.textSize==='lar
 for(k in D){v=p[k];s.p[k]=typeof v===typeof D[k]&&(!O[k]||O[k].indexOf(v)>=0)?v:D[k]}
 if(Array.isArray(o.saved))s.saved=o.saved.filter(function(n){return n>0&&n%1===0}).slice(0,500);if(Array.isArray(o.recent))s.recent=o.recent.filter(function(n){return typeof n==='string'}).slice(0,5);
 v=/[?&]lang=(hi|en)\b/.exec(w.location.search);s.lang=v?v[1]:o.lang==='hi'||o.lang==='en'?o.lang:get('paksh-lang')==='hi'||(get('paksh-lang')==null&&/^hi\b/i.test(w.navigator.language||''))?'hi':'en';
-s.a=o.a==='A'||o.a==='D'?o.a:'';s.c=o.c==='A'||o.c==='D'?o.c:'';s.x=o.x==='A'||o.x==='D'?o.x:s.a;s.ar=o.ar===1?1:0;
-if(!s.a){s.a=s.x||(w.Math.random()<.5?'A':'D');s.x=s.x||s.a;s.nw=1;try{w.localStorage.setItem(K,JSON.stringify(out(s)))}catch(e){s.a=s.x='A';s.no=1}}if(ONLY){s.wx=s.x;s.x=ONLY}return s}
+/* Wall for everybody who has not chosen (owner, 1 Jan 2027). c: the view this reader chose, and only that decides. a: what the random halves of 31 Dec 2026 gave; kept as it was, never given again, never obeyed */
+s.a=o.a==='A'||o.a==='D'?o.a:'';s.c=o.c==='A'||o.c==='D'?o.c:'';s.x=s.c||'D';s.ar=o.ar===1?1:0;if(ONLY){s.wx=s.x;s.x=ONLY}return s}
 function out(s){return{p:s.p,saved:s.saved,lang:s.lang,x:s.wx||s.x,a:s.a,c:s.c,ar:s.ar,recent:s.recent}}
 function mot(p){return p.motion==='none'?'none':p.motion==='red'||mq('(prefers-reduced-motion: reduce)')?'red':'full'}
 function apply(s,v,x){var p=s.p,z=p.size/100,t=p.theme==='sys'?(mq('(prefers-color-scheme: dark)')?'dark':'light'):p.theme,c=['pk',s.x,'v2',s.lang,'v-'+v,'th-'+t,'m-'+mot(p),'ft-'+p.font,'ln'+p.line,'wd'+p.width];
