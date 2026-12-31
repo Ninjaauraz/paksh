@@ -55,7 +55,7 @@ class T:
         s.c = await s.b.new_context(viewport={"width": w, "height": h}, java_script_enabled=js, locale="en-IN", **k)
         await s.c.route(re.compile(r"^https?://(?!127\.0\.0\.1)"), s.outside)
         if not first:
-            st = {"x": s.v, "a": s.v, "lang": "en", **(store or {})}
+            st = {"x": s.v, "a": "", "c": s.v, "lang": "en", **(store or {})}
             await s.c.add_init_script("if(location.origin==='%s'&&!localStorage.getItem('paksh:v1'))localStorage.setItem('paksh:v1',%s)" % (B, json.dumps(json.dumps(st))))
         if init:
             await s.c.add_init_script(init)
@@ -140,25 +140,83 @@ def eq(a, b, what=""):
 async def first_visit(t):
     p = await t.open("/", first=True)
     st, c = await t.store(), await t.cls()
-    assert st["a"] in "AD" and st["x"] == st["a"] and st["c"] == "", st
-    assert st["a"] in c and "nojs" not in c, c
+    assert not st.get("c") and not st.get("a"), st            # nobody is given a view at random any more
+    assert "D" in c and "A" not in c and "nojs" not in c, c
     assert await p.locator("main a[data-s]").count() >= 10
     eq(await p.locator(".sheet").count(), 0, "nothing forced on a first visit")
-    before = st["a"]
-    await p.reload(); await t.ready()
-    eq((await t.store())["a"], before, "assignment kept after reload")
+    await p.reload(); await t.ready(); assert "D" in await t.cls(), "Wall again after a reload"
+
+
+EVERYWHERE = ["/", "/story/%d" % PHOTO, "/national", "/section/economy", "/blindspot", "/search?q=delhi", "/saved", "/about", "/method", "/sources", "/corrections", "/privacy", "/settings", "/storylines", "/story/999999999", "/nothing-here"]
+# every class the page has had, from the first one: a wrong view that is shown for one frame would be in it
+SEEN = "window.__cl=[];new MutationObserver(()=>{const c=document.documentElement&&document.documentElement.className;if(c&&!__cl.includes(c))__cl.push(c)}).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});"
 
 
 @check
-async def assignment_is_even(t):
-    if t.v == "D":
-        return
-    n = 0
-    p = await t.open("/about", first=True)
-    for i in range(24):
-        await t.ev("localStorage.clear()"); await p.reload(wait_until="domcontentloaded")
-        n += (await t.store())["a"] == "A"
-    assert 3 <= n <= 21, "%d of 24 were Focus" % n
+async def wall_for_everybody(t):
+    """Fresh browser, every kind of page, both languages: Wall from the first frame, only its stylesheet, no second page load."""
+    asked = []
+    for lang in ("en", "hi"):
+        p = await t.open("/", first=True, init=SEEN + "try{localStorage.setItem('paksh-lang','%s')}catch(e){}" % lang, w=390 if t.v == "A" else 1280)
+        p.on("request", lambda r: asked.append((r.is_navigation_request(), r.url)))
+        for path in EVERYWHERE:
+            asked.clear(); await t.go(path); await p.wait_for_timeout(120)
+            c = await t.ev("__cl"); assert c and all("D" in x.split() and "A" not in x.split() for x in c), (path, lang, c)
+            eq(sum(n for n, _ in asked), 1, path + " loaded once"); assert not [u for _, u in asked if "focus.css" in u] and [u for _, u in asked if "wall.css" in u], path
+            assert await t.ev("document.documentElement.scrollWidth-innerWidth") <= 0, path
+        await t.c.close()
+    await t.open("/")
+
+
+@check
+async def who_keeps_what(t):
+    """The random half of 31 Dec 2026 moves to Wall; whoever chose keeps the choice, also against the half they were given."""
+    for st, want in (({"x": "A", "a": "A", "c": ""}, "D"), ({"x": "D", "a": "D", "c": ""}, "D"), ({"x": "A", "a": "D", "c": "A"}, "A"), ({"x": "A", "a": "A", "c": "A"}, "A"), ({"x": "D", "a": "A", "c": "D"}, "D"), ({"x": "A"}, "D")):
+        full = {**st, "lang": "hi", "saved": [SID], "recent": ["rbi"], "p": {"size": 130, "theme": "dark", "hc": True}}
+        for path in ("/", "/story/%d" % PHOTO):
+            p = await t.open(path, first=True, init=SEEN + "if(!localStorage.getItem('paksh:v1'))localStorage.setItem('paksh:v1',%s);" % json.dumps(json.dumps(full)))
+            c = [x for x in await t.ev("__cl") if "nojs" not in x]; assert c and all(want in x.split() for x in c), (st, path, c); assert "hi" in await t.cls() and "th-dark" in await t.cls() and "hc" in await t.cls() and "big" in await t.cls()
+            await t.act("lang"); await t.until("document.documentElement.lang==='en'"); await t.act("lang"); await t.until("document.documentElement.lang==='hi'"); s = await t.store(); eq((s["a"], s["c"], s["x"]), (st.get("a", ""), st.get("c", ""), want), "what is stored afterwards"); assert s["recent"] == ["rbi"] and s["p"]["size"] == 130 and s["lang"] == "hi"
+            await t.c.close()
+    await t.open("/")
+
+
+@check
+async def storage_refused_or_cleared(t):
+    p = await t.open("/", first=True, init=SEEN + "Object.defineProperty(window,'localStorage',{get(){throw new DOMException('no','SecurityError')}});")
+    assert all("D" in c.split() for c in await t.ev("__cl")); await t.view("A"); assert "A" in await t.cls(), "can still change"
+    i = await t.ev("[...document.querySelectorAll('main a[data-s]')].filter(z=>z.offsetParent)[2].dataset.s"); await p.keyboard.press("Escape"); await t.tap("/story/%s" % i); assert "A" in await t.cls(), "kept while moving about"
+    await t.c.close(); p = await t.open("/", first=True); await t.view("A"); await p.reload(); await t.ready(); assert "A" in await t.cls(); await t.ev("localStorage.clear()"); await p.reload(); await t.ready(); assert "D" in await t.cls(), "cleared: Wall again"
+
+
+@check
+async def in_app_browsers(t):
+    for ua in ("Mozilla/5.0 (Linux; Android 14; Pixel 7 Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 Instagram 350.0.0.0.90 Android", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 350.0.0", "Mozilla/5.0 (Linux; Android 14; SM-A155F; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 WhatsApp/2.24"):
+        for w, h in ((360, 560), (412, 740)):
+            p = await t.open("/story/%d?fbclid=x&utm_source=ig" % PHOTO, first=True, init=SEEN, w=w, h=h, user_agent=ua)
+            assert all("D" in c.split() for c in await t.ev("__cl")) and await t.ev("document.documentElement.scrollWidth-innerWidth") <= 0; await t.view("A"); assert "A" in await t.cls(); eq(await t.ev("location.pathname"), "/story/%d" % PHOTO); await t.c.close()
+    await t.open("/")
+
+
+@check
+async def slow_line(t):
+    """A slow stylesheet delays the page; it never shows another view first. Changing says that it is loading."""
+    p = await t.open("/", first=True); await t.c.route(re.compile(r"/static/ui/(wall|focus)\.css"), lambda r: _late(r, 1.5)); await t.ev("0"); await t.c.add_init_script(SEEN)
+    await p.goto(B + "/story/%d" % PHOTO, wait_until="commit"); await t.ready(); assert all("D" in c.split() for c in await t.ev("__cl"))
+    await t.act("sheet", "view"); await t.act("view", "A"); await t.p.locator(".ts1").wait_for(); assert "D" in await t.cls() or "A" in await t.cls(); await t.until("document.documentElement.classList.contains('A')"); eq(await t.ev("[...document.querySelectorAll('link[data-v]')].filter(l=>l.media==='all').length"), 1)
+
+
+async def _late(r, s):
+    await asyncio.sleep(s); await r.continue_()
+
+
+@check
+async def switch_keeps_everything(t):
+    """Language, search words, opened parts, history and saved stories stay when the view changes."""
+    p = await t.open("/search?q=delhi", store={"saved": [SID], "p": {"size": 115}}); await p.locator(".srl a").first.wait_for(); n = await p.locator(".srl a").count(); await t.act("sheet", "view"); await t.act("view", t.other); await t.until("document.documentElement.classList.contains('%s')" % t.other)
+    eq((await p.input_value(".sq input"), await p.locator(".srl a").count(), await t.ev("location.search")), ("delhi", n, "?q=delhi"), "search"); s = await t.store(); eq((s["saved"], s["p"]["size"], s["lang"]), ([SID], 115, "en"), "settings")
+    await p.keyboard.press("Escape"); await p.locator(".srl a").first.click(); await t.until("location.pathname.startsWith('/story/')"); assert t.other in await t.cls(); await p.go_back(); await t.until("location.pathname==='/search'"); assert t.other in await t.cls(); eq(await p.input_value(".sq input"), "delhi"); await p.go_forward(); await t.until("location.pathname.startsWith('/story/')"); assert t.other in await t.cls()
+    await t.act("lang"); await t.until("document.documentElement.lang==='hi'"); await t.view(t.v); eq(await t.ev("document.documentElement.lang"), "hi", "language")
 
 
 @check
@@ -166,7 +224,8 @@ async def existing_reader(t):
     p = await t.open("/", first=True, init="if(!localStorage.getItem('paksh:v1')){localStorage.setItem('paksh-lang','hi');localStorage.setItem('paksh-a11y','{\"textSize\":\"large\",\"highContrast\":true}')}")
     c = await t.cls()
     assert "hi" in c and "hc" in c, c
-    eq((await t.store())["p"]["size"], 115, "old text size kept")
+    eq(await t.ev("document.documentElement.style.getPropertyValue('--rs')"), "1.15", "old text size used")
+    await t.act("lang"); await t.until("document.documentElement.lang==='en'"); s = await t.store(); eq((s["p"]["size"], s["p"]["hc"], s["lang"], s["c"]), (115, True, "en", ""), "old settings kept once anything is stored")
 
 
 @check
@@ -184,7 +243,7 @@ async def switch_and_restore(t):
     before = [x for x in await p.locator("main a[data-s]").evaluate_all("n=>n.map(z=>z.dataset.s)")]
     await t.view(t.other)
     st = await t.store()
-    eq((st["x"], st["a"], st["c"]), (t.other, t.v, t.other), "three separate fields")
+    eq((st["x"], st["a"], st["c"]), (t.other, "", t.other), "the choice is stored, nothing is assigned")
     eq([x for x in await p.locator("main a[data-s]").evaluate_all("n=>n.map(z=>z.dataset.s)")], before, "same stories")
     eq(await t.ev("[...document.querySelectorAll('link[data-v]')].filter(l=>l.media==='all').map(l=>l.dataset.v)"), [t.other], "one stylesheet in force")
     await t.act("tact")
@@ -283,11 +342,11 @@ async def search_and_restore(t):
         await t.until("document.querySelectorAll('.srl a').length>0&&!document.querySelector('.oln')", timeout=9000)
         top = await p.locator(".srl .et").first.inner_text()
         assert re.search(want, top, re.I), (q, top)
-    await p.wait_for_timeout(700); assert "q=hospital%20fire" in await t.ev("location.search")
+    await p.fill(".sq input", "supreme court"); await p.locator(".srl a").nth(2).wait_for(); await p.wait_for_timeout(700); assert "q=supreme%20court" in await t.ev("location.search")
     n = await p.locator(".srl a").nth(2).get_attribute("href"); await p.locator(".srl a").nth(2).click()
     await t.until("location.pathname.startsWith('/story/')"); await p.wait_for_timeout(300)
     await p.go_back(); await p.locator(".srl a").nth(2).wait_for()
-    eq(await p.input_value(".sq input"), "hospital fire", "words kept"); eq(await p.locator(".srl a").nth(2).get_attribute("href"), n, "same results")
+    eq(await p.input_value(".sq input"), "supreme court", "words kept"); eq(await p.locator(".srl a").nth(2).get_attribute("href"), n, "same results")
     await p.fill(".sq input", "zzqqxxyy"); await p.locator("[data-results] .em").wait_for()
 
 
@@ -380,7 +439,7 @@ async def save_and_remove(t):
 @check
 async def storage_blocked(t):
     p = await t.open("/story/%d" % PHOTO, first=True, init="Object.defineProperty(window,'localStorage',{get(){throw new DOMException('no','SecurityError')}});Object.defineProperty(window,'sessionStorage',{get(){throw new DOMException('no','SecurityError')}})")
-    assert await p.locator("main h1").count() == 1 and "A" in await t.cls()
+    assert await p.locator("main h1").count() == 1 and "D" in await t.cls()
     await t.act("save"); await p.locator(".ts1").wait_for(); assert not t.errs, t.errs
     await t.tap("/")
 
@@ -665,7 +724,7 @@ async def measurement(t):
     L = await t.ev("window.__pt"); names = [n for n, _ in L]
     eq(names.count("Story opened"), 1, "counted once: %s" % names); eq(names.count("Summary seen") <= 1, True, str(names))
     await t.act("sheet", "read"); await t.act("size", "1"); n = len(await t.ev("window.__pt")); eq(n, len(L), "settings are never measured")
-    assert all(re.fullmatch(r"[AD]\|[AD]\|(en|hi)\|[a-z]+\|n\d+\|(home|story|other)", c) for _, c in L), L
+    assert all(re.fullmatch(r"[AD]\|(default|chosen)\|(en|hi)\|[a-z]+\|n\d+\|(home|story|other)", c) for _, c in L), L
     await p.keyboard.press("Escape"); await t.go("/search?q=secretword"); await p.wait_for_timeout(1800); assert "secretword" not in json.dumps(await t.ev("(window.vaq||[]).map(a=>[...a])"))
     await t.go("/privacy"); await t.act("consent", "a"); assert not await t.ev("!!window.va"), "off again at once"
 

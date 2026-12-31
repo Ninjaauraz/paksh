@@ -101,8 +101,8 @@ Tech stack (all currently in use - keep using these)
 
 
 Frontend: plain JavaScript and CSS in static/ui/, no framework and no npm. Two views of one website:
-Focus (letter A, focus.css) and Wall (letter D, wall.css); shared.css is put before each. New readers get
-one of them at random and can change it. strings.js holds every interface text in English and Hindi.
+Focus (letter A, focus.css) and Wall (letter D, wall.css); shared.css is put before each. Everybody
+starts in Wall (owner, 1 Jan 2027); a reader's own choice of Focus is kept. strings.js holds every interface text in English and Hindi.
 Build side: reader_ui.py. Approved photographs with their licence: story_visuals.json and static/photos/.
 Other photographs come from the reports themselves, loaded from the publication and credited to it. No AI-made
 pictures (owner, 31 Dec 2026): publications in PHOTO_PUBLICATIONS (static_pages.py) are shown automatically, any

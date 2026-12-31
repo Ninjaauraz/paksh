@@ -438,7 +438,7 @@
 .pk main p,.pk main li,.pk main a,.pk main .hd{overflow-wrap:break-word}
 .pk.big .lnk,.pk.big .wh{flex-wrap:wrap}
 .pk.big .room,.pk.big .di,.pk.big .di>*,.pk.big .stz li>*{min-width:0;overflow-wrap:anywhere}
-@media (max-width:480px){.pk.huge .g7,.pk.huge .stz li{grid-template-columns:minmax(0,1fr)}.pk.huge .stz p{grid-column:1}.pk.huge .lead,.pk.huge .ins p{overflow-wrap:anywhere;hyphens:auto}}
+@media (max-width:480px){.pk.huge .g7,.pk.huge .sl0,.pk.huge .stz li{grid-template-columns:minmax(0,1fr)}.pk.huge .stz p{grid-column:1}.pk.huge .lead,.pk.huge .ins p{overflow-wrap:anywhere;hyphens:auto}}
 /* ---- the share sheet (approved 1 January 2027): a sheet from the bottom on a phone, a panel under the header from 900 px ---- */
 .pk .sheet.shr{max-height:92vh;max-height:92dvh}
 .pk .shr .shh{padding:6px 6px 0 18px;min-height:60px}
