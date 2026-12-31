@@ -535,7 +535,7 @@ async def sharing(t):
 @check
 async def sharing_link(t):
     p = await t.open("/story/%d" % FULL, init=SHARES + CLIP % "Promise.resolve()")
-    await t.act("sheet", "share")
+    await p.locator('[data-a="sheet"][data-x="share"]:visible').first.focus(); await p.keyboard.press("Enter")
     await p.locator('[data-a="shCopy"]').focus(); await p.keyboard.press("Enter")      # by keyboard: Safari never focuses a button that is clicked
     await t.until("document.querySelector('[data-sh=nt]').textContent==='Link copied'"); eq(await t.ev("__c"), ["https://paksh.news/story/%d" % FULL])
     assert await t.ev("document.activeElement.dataset.a==='shCopy'"), "the focus stays on the button"
