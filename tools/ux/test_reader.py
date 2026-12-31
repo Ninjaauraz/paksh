@@ -612,6 +612,28 @@ async def tour_no_storage(t):
 
 
 @check
+async def paksh_as_an_app(t):
+    p = await t.open("/", w=390)
+    for f, kind in (("/favicon.ico", "image/"), ("/static/favicon.png", "image/png"), ("/static/apple-touch-icon.png", "image/png"), ("/manifest.webmanifest", "json")):
+        r = await p.request.get(B + f); eq(r.status, 200, f); assert kind in r.headers["content-type"], (f, r.headers["content-type"])
+    m = await (await p.request.get(B + "/manifest.webmanifest")).json()
+    eq(m["start_url"], "/", "start"); eq(m["display"], "standalone", "display")
+    for i in m["icons"]:
+        eq(await t.ev("(u)=>new Promise(k=>{const i=new Image();i.onload=()=>k(i.naturalWidth+'x'+i.naturalHeight);i.onerror=()=>k('');i.src=u})", i["src"]), i["sizes"], i["src"])
+    eq(await t.ev("document.title"), "Paksh News: How India's media covers every story", "title")
+    ld = json.loads(await t.ev("document.querySelector('script[type=\"application/ld+json\"]').textContent"))
+    eq([x["@type"] for x in ld["@graph"]], ["WebSite", "NewsMediaOrganization"], "names for search engines")
+    for lang in ("en", "hi"):
+        p = await t.open("/settings", w=390, store={"lang": lang})
+        n = "document.querySelector('.insN').textContent"
+        eq(await t.ev(n), "", "nothing said before it is asked")
+        await p.locator("[data-a=install]").click(); await t.until(n + "!==''")
+    # a browser that can install: the button opens the browser's own question, once, and nothing opens by itself
+    await t.ev("()=>{window.asked=0;const e=new Event('beforeinstallprompt',{cancelable:true});e.prompt=async()=>{asked++};e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e);window.stopped=e.defaultPrevented}")
+    eq(await t.ev("[asked,stopped]"), [0, True], "not by itself"); await p.locator("[data-a=install]").click(); await t.until("asked===1")
+
+
+@check
 async def tour_small_and_large(t):
     for w, h, size in ((320, 640, 200), (390, 844, 100), (844, 390, 100), (1280, 860, 130)):
         p = await t.open("/story/%d" % OPEN, w=w, h=h, tour=True, store={"p": {"size": size, "motion": "none"}})

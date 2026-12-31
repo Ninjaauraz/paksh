@@ -210,6 +210,12 @@ function tourMay(){if(tourL)return;let m;try{if(location.hash===HT||sessionStora
  try{localStorage.setItem('paksh:tour:t','1');localStorage.removeItem('paksh:tour:t');m=JSON.parse(localStorage.getItem('paksh:tour')||'{}')||{}}catch(e){if(!(e instanceof SyntaxError))return;m={}}
  const n=m.seen||{};if(!m.end&&!(n.home&&n.story&&n.gaps))loadTour().catch(()=>{})}
 on('click',e=>{if(tour||!e.target.closest||!e.target.closest('[data-tour-open]'))return;e.preventDefault();const go1=()=>loadTour().then(t=>t.start()).catch(()=>toast(w('refF'),w('retry'),go1));go1()});
+/* ---- Paksh as an app ----  The browser says when it can install; until a reader asks, nothing is shown. Where it cannot, the button explains the browser's own way. */
+let inst=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e});
+addEventListener('appinstalled',()=>{inst=null;insSay('insOk')});
+function insSay(k){const n=$('.insN',root);if(n)n.textContent=w(k)}
+async function install(){const e=inst;if(e){inst=null;try{await e.prompt();await e.userChoice;return}catch(z){}}
+ const u=navigator.userAgent;insSay(/iPhone|iPad|iPod/.test(u)||/Macintosh/.test(u)&&navigator.maxTouchPoints>1?'insI':/Android/.test(u)?'insA':'insD')}
 /* a page has become the current one */
 function seen(was){const t=cur.rt.v;if(cur.sn!==1){cur.sn=1;if(t==='story'){const v=visit();if(!v.l.includes(cur.rt.id)){v.l=v.l.concat(cur.rt.id).slice(-60);v.n++;sess.set('paksh:visit',v);track('Story opened');if(v.n>1)track('Next story opened')}if(was&&was.rt.v==='gaps')track('Coverage Gaps opened')}if(['sec','topic','nat','inl'].includes(t))track('Section opened');if(t==='gaps')track('Coverage Gaps opened')}watch()}
 function consent(k,v){const key=k==='a'?'paksh-consent':'paksh-consent-ads';try{localStorage.setItem(key,v?'granted':'denied')}catch(e){toast(w('tPrefFail'));return}if(k==='a'){if(v)start();else{window.va=undefined;try{['paksh-day','paksh-vp'].forEach(z=>localStorage.removeItem(z))}catch(e){}}}const b=$('[data-a=consent][data-x='+k+']');b.setAttribute('aria-checked',v);$('.sv',b).textContent=w(v?'on':'off')}
@@ -225,7 +231,7 @@ setInterval(check,6e5);on('visibilitychange',()=>{if(!document.hidden)check()});
 async function refresh(){fresh='';const c=cur;mem.clear();try{const m=await modelFor(c.rt,location.search);if(c!==cur)return;c.m=m;if(c.ui.n)await fill(c,c.ui.n);hold(draw);toast(w('tRef'))}catch(e){fresh='new';banner();toast(w('refF')+'. '+w('refFX'))}}
 
 /* ---- clicks ---- */
-const A={skip(b,e){e.preventDefault();const h=$('[data-focus]',root)||$('main');h.setAttribute('tabindex','-1');h.focus()},back,sheet:b=>openSheet(b.dataset.x),shut:()=>closeSheet(),lang:()=>setLang(),save:b=>save(+b.dataset.x),quiet:()=>{pref('quiet',false);focusT()},
+const A={skip(b,e){e.preventDefault();const h=$('[data-focus]',root)||$('main');h.setAttribute('tabindex','-1');h.focus()},back,install,sheet:b=>openSheet(b.dataset.x),shut:()=>closeSheet(),lang:()=>setLang(),save:b=>save(+b.dataset.x),quiet:()=>{pref('quiet',false);focusT()},
  tog(b){const k=b.closest('[data-k]'),o=!isOpen(k);k.classList.toggle('op',o);k.classList.toggle('cl',!o);cur.ui.open[k.dataset.k]=o;b.setAttribute('aria-expanded',o);if(k.classList.contains('nm'))$('.nx4',k).focus();if(o&&k.closest('.room'))track('Comparison used')},
  reps(b){$('[data-reps]').classList.add('all');cur.ui.reps=1;const n=$$('[data-reps] li')[4],a=n&&$('a',n);a&&a.focus({preventScroll:true})},rf:b=>{filt(b.dataset.x);track('Comparison used')},more:b=>more(b.dataset.x,b),
  pref:b=>{const z=b.dataset.v;pref(b.dataset.x,/^\d+$/.test(z)?+z:z)},flip:b=>pref(b.dataset.x,!S.p[b.dataset.x]),size(b){const Z=[85,100,115,130,150,175,200],i=Z.indexOf(S.p.size)+ +b.dataset.x;if(Z[i])pref('size',Z[i])},
