@@ -515,12 +515,119 @@ async def keyboard_only(t):
 
 
 # 31-34 sharing and forms
+NOSHARE = "try{delete Navigator.prototype.share}catch(e){}try{delete Navigator.prototype.canShare}catch(e){}"
+SHARES = "window.__s=[];Object.defineProperty(navigator,'share',{configurable:true,value:d=>{__s.push({k:Object.keys(d),f:(d.files||[]).map(f=>[f.name,f.size,f.type])});return window.__no?Promise.reject(new DOMException('x',window.__no)):Promise.resolve()}});Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});"
+CLIP = "window.__c=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:s=>{__c.push(s);return %s}}});"
+FULL = next((r["i"] for r in HOME["rows"] if len(((json.loads(get("/data/events/%d.json" % r["i"])[1]).get("share") or {}).get("dl") or {}).get("en", {})) == 4), 0)
+say = lambda t: t.p.locator('[data-sh="nt"]').inner_text()
+
+
 @check
 async def sharing(t):
-    p = await t.open("/story/%d" % PHOTO, init="delete Navigator.prototype.share;Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(new Error('no'))}})")
-    await t.act("sheet", "share"); eq(await p.locator('[data-a="native"]').count(), 0); eq((await p.locator(".shl").inner_text()).strip(), "https://paksh.news/story/%d" % PHOTO)
-    wa = await p.locator('[data-a="wa"]').get_attribute("href"); assert "paksh.news%2Fstory%2F" in wa, wa
-    await t.act("copy"); await p.locator(".ts1").wait_for(); assert str(PHOTO) in await t.ev("getSelection().toString()"), "address selected to copy by hand"
+    p = await t.open("/story/%d" % PHOTO, init=NOSHARE + CLIP % "Promise.reject(new Error('no'))")
+    await t.act("sheet", "share"); eq(await p.locator('[data-a="shNative"]').count(), 0)
+    eq(await t.ev("document.activeElement.textContent"), "Share", "the focus starts on the heading")
+    wa = await p.locator('[data-a="shTo"][data-x="WhatsApp"]').get_attribute("href"); assert "paksh.news%2Fstory%2F" + str(PHOTO) in wa and "utm" not in wa, wa
+    await t.act("shCopy"); await p.locator(".slk").wait_for(); eq((await p.locator(".slk").inner_text()).strip(), "https://paksh.news/story/%d" % PHOTO)
+    assert str(PHOTO) in await t.ev("getSelection().toString()"), "address selected to copy by hand"; assert "work" in await say(t)
+
+
+@check
+async def sharing_link(t):
+    p = await t.open("/story/%d" % FULL, init=SHARES + CLIP % "Promise.resolve()")
+    await p.locator('[data-a="sheet"][data-x="share"]:visible').first.focus(); await p.keyboard.press("Enter")
+    await p.locator('[data-a="shCopy"]').focus(); await p.keyboard.press("Enter")      # by keyboard: Safari never focuses a button that is clicked
+    await t.until("document.querySelector('[data-sh=nt]').textContent==='Link copied'"); eq(await t.ev("__c"), ["https://paksh.news/story/%d" % FULL])
+    assert await t.ev("document.activeElement.dataset.a==='shCopy'"), "the focus stays on the button"
+    await t.act("shNative"); await t.until("document.querySelector('[data-sh=nt]').textContent.startsWith('Passed')"); eq((await t.ev("__s"))[0]["k"], ["title", "url"])
+    await t.ev("window.__no='AbortError',0"); await t.act("shNative"); await p.wait_for_timeout(150); eq(await say(t), "", "closing the phone's own list is not an error")
+    await t.ev("window.__no='NotAllowedError',0"); await t.act("shNative"); await t.until("document.querySelector('.snt.er')")
+    await p.keyboard.press("Escape"); eq(await p.locator(".sheet").count(), 0); eq(await t.ev("document.activeElement.dataset.x"), "share", "focus returns")
+
+
+@check
+async def sharing_files(t):
+    p = await t.open("/story/%d" % FULL, init=SHARES, accept_downloads=True)
+    await t.act("sheet", "share")
+    for tab, size, name, wh in (("image", "sq", "square", (1080, 1080)), ("image", "pt", "portrait", (1080, 1350)), ("status", "", "status", (1080, 1920)), ("comp", "", "comparison", (1080, 1350))):
+        await t.act("shTab", tab)
+        if size:
+            await t.act("shSize", size)
+        await t.until("!document.querySelector('[data-a=shDown]').disabled")
+        async with p.expect_download() as d:
+            await t.act("shDown")
+        f = await d.value; eq(f.suggested_filename, "paksh-%d-%s.jpg" % (FULL, name))
+        from PIL import Image
+        eq(Image.open(await f.path()).size, wh)
+    await t.act("shNative", "img"); await t.until("__s.length"); s = (await t.ev("__s"))[0]; eq(s["f"][0][0], "paksh-%d-comparison.jpg" % FULL); assert s["f"][0][1] > 9000 and s["f"][0][2] == "image/jpeg"
+
+
+@check
+async def sharing_slow_data(t):
+    """The story's data arrives after the share window opened: the window is drawn again and the keyboard keeps its place."""
+    slow = "const f0=fetch;window.fetch=(u,o)=>String(u).includes('/data/events/')?new Promise(r=>setTimeout(r,2500)).then(()=>f0(u,o)):f0(u,o);"
+    await t.open("/story/%d" % FULL, init=NOSHARE + slow); await t.act("sheet", "share"); at = "document.activeElement.textContent"
+    eq(await t.ev(at), "Share", "the focus starts on the heading"); await t.until("document.querySelectorAll('.sheet [data-a=shTab]').length===4")
+    eq(await t.ev(at), "Share", "and is still there when the data has come")
+
+
+@check
+async def sharing_failure(t):
+    p = await t.open("/story/%d" % FULL, init=NOSHARE); n = {"n": 0}
+    async def answer(r):
+        n["n"] += 1
+        await (r.abort() if n["n"] <= 2 else r.continue_())
+    await p.route("**/dl/*-pt-*.jpg", answer)
+    await t.act("sheet", "share"); await t.act("shTab", "image"); await p.locator('[data-a="shAgain"]').wait_for()
+    assert await p.locator('[data-a="shDown"]').is_disabled()
+    await p.unroute("**/dl/*-pt-*.jpg"); await t.act("shAgain"); await t.until("!document.querySelector('[data-a=shDown]').disabled&&!document.querySelector('.ld')")
+
+
+@check
+async def sharing_choices(t):
+    p = await t.open("/story/%d" % FULL, w=1280, h=900, init=NOSHARE)
+    await p.locator('[data-a="sheet"][data-x="share"]:visible').first.focus(); await p.keyboard.press("Enter"); await p.locator(".sheet").wait_for()
+    await p.locator('.shg [aria-checked="true"]').focus(); await p.keyboard.press("ArrowRight"); await t.until("document.activeElement.dataset.x==='image'&&document.activeElement.getAttribute('aria-checked')==='true'")
+    b = await p.locator(".sheet").bounding_box(); eq((round(b["width"]), round(b["y"])), (432, 88)); assert abs(b["x"] + 432 + 44 - 1280) < 20, b
+    eq(await t.ev("getComputedStyle(document.querySelector('.ov')).backgroundColor"), "rgba(0, 0, 0, 0)", "the page is not dimmed on a computer")
+    eq(await p.locator('[data-a="shNative"]').count(), 0)
+    # Hindi: own files, own names
+    await t.go("/story/%d?lang=hi" % FULL); await t.act("sheet", "share"); await t.act("shTab", "comp"); await t.until("!document.querySelector('[data-a=shDown]').disabled")
+    assert "%dh-cmp" % FULL in await p.locator(".pv img").get_attribute("src")
+
+
+@check
+async def sharing_small_and_large(t):
+    for w, z, lang in ((320, "", "en"), (320, "", "hi"), (390, "200", "en"), (390, "200", "hi")):
+        p = await t.open("/story/%d" % FULL, w=w, h=700, init=SHARES, store={"lang": lang})
+        if z:
+            await p.add_style_tag(content=":root{--us:1.55!important}")
+        await t.act("sheet", "share")
+        for tab in ("link", "image", "status", "comp"):
+            await t.act("shTab", tab); await p.wait_for_timeout(80)
+            bad = await t.ev("(()=>{const s=document.querySelector('.sheet'),r=s.getBoundingClientRect();if(document.documentElement.scrollWidth>innerWidth+1||[...s.querySelectorAll('.shb')].some(n=>n.scrollWidth>n.clientWidth+1))return 'scrolls sideways';for(const n of s.querySelectorAll('button,.shc a')){const b=n.getBoundingClientRect();if(b.width&&(b.right>r.right+1||b.left<r.left-1||n.scrollWidth>n.clientWidth+1||b.height<43.5))return n.textContent+' '+b.width+'x'+b.height}return ''})()")
+            eq(bad, "", (w, z, lang, tab))
+        await t.c.close()
+    await t.open("/")
+
+
+@check
+async def sharing_other_pages(t):
+    p = await t.open("/about", init=NOSHARE)
+    if await p.locator('[data-a="sheet"][data-x="share"]').count():
+        await t.act("sheet", "share"); eq(await p.locator('[data-a="shTab"]').count(), 0)
+    kinds = {}
+    for r in HOME["rows"] + HOME["gaps"]:
+        s = json.loads(get("/data/events/%d.json" % r["i"])[1]).get("share") or {}
+        for lang, fs in (s.get("dl") or {}).items():
+            for k, u in fs.items():
+                kinds[k] = kinds.get(k, 0) + 1; eq(get_status(u), 200, u)
+    assert kinds.get("sq") and kinds.get("cmp"), kinds
+
+
+def get_status(u):
+    with urllib.request.urlopen(B + u) as f:
+        return f.status
 
 
 @check

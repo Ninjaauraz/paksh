@@ -53,13 +53,14 @@ class Visuals:
     NEED = ("wide", "kind", "caption", "caption_hi", "by", "licence", "licence_url")
 
     def __init__(self, root):
-        self.photos, self.stories, self.numbers = {}, {}, {}
+        self.photos, self.stories, self.numbers, self.raw = {}, {}, {}, {}
         try:
             d = json.loads((root / "story_visuals.json").read_text(encoding="utf-8"))
         except (OSError, ValueError) as e:
             print("  visuals: none (%s)" % e)
             return
-        for k, p in (d.get("photos") or {}).items():
+        self.raw = d.get("photos") or {}      # the whole record, for share_build.py
+        for k, p in self.raw.items():
             ok = (all(isinstance(p.get(f), str) and p[f].strip() for f in self.NEED) and p["kind"] in ("file", "representative", "event")
                   and p["licence_url"].startswith("https://") and p.get("source", "https://").startswith("https://")
                   and all(re.fullmatch(r"[a-z0-9-]+\.webp", p[f]) and (root / "static" / "photos" / p[f]).is_file() for f in ("wide", "tall") if p.get(f)))
@@ -90,21 +91,24 @@ class Visuals:
 
 
 class Reader:
-    def __init__(self, root, out, qualifies, listed=()):
+    def __init__(self, root, out, qualifies, listed=(), old_share=False):
         self.root, self.out, self.qualifies = Path(root), Path(out), qualifies
         self.listed, self.pubs, self.shots = set(listed), {}, {}
         self.ui, self.visuals, self.node = self.root / "static" / "ui", Visuals(self.root), None
-        self._assets()
+        self._assets(old_share)
 
     # ---- files the browser loads ----
-    def _assets(self):
+    def _assets(self, old_share=False):
         dst = self.out / "static" / "ui"
         babel = self.root / "vendor" / "babel.min.js"
         if not babel.exists():
             raise SystemExit("[reader_ui] missing vendor/babel.min.js")
         dst.mkdir(parents=True, exist_ok=True)
         tmp = dst / "_app.src.js"
-        tmp.write_text("(function(){\n" + "".join((self.ui / n).read_text(encoding="utf-8") for n in _JS) + "\n})();", encoding="utf-8")
+        src = "".join((self.ui / n).read_text(encoding="utf-8") for n in _JS)
+        if old_share:
+            src = src.replace("const NEWSHARE=1;", "const NEWSHARE=0;", 1)
+        tmp.write_text("(function(){\n" + src + "\n})();", encoding="utf-8")
         src = (self.root / "static" / "app.jsx").read_text(encoding="utf-8")
         u, k = re.search(r'url: "(https://[a-z]+\.supabase\.co)"', src), re.search(r'anonKey: "([\w.-]+)"', src)
         if not (u and k):

@@ -1,0 +1,14 @@
+@font-face{font-family:'Bricolage Grotesque';font-weight:200 800;font-stretch:75% 100%;src:url(fonts/bricolage.woff2) format('woff2')}
+@font-face{font-family:'Anek Devanagari';font-weight:100 800;font-stretch:75% 125%;src:url(fonts/anekd.woff2) format('woff2');unicode-range:U+0900-097F,U+1CD0-1CFF,U+200C-200D,U+20B9,U+25CC,U+A8E0-A8FF}
+.k{--ink:#171433;--sky:#B6D9F2;--ver:#D03619;--sun:#FFC629;--leaf:#0B5D43;--ind:#3A36B8;--mist:#EDEBF4;--txt:#14121F;position:relative;overflow:hidden;box-sizing:border-box;font-family:'Bricolage Grotesque','Anek Devanagari',sans-serif;font-weight:600;background:#fff;color:var(--txt);text-align:left}
+.k *{box-sizing:border-box}.k div,.k img{position:absolute;margin:0}.k span{display:inline}
+.k .hd{font-weight:800;font-stretch:75%;letter-spacing:-.022em;line-height:1;text-wrap:balance}.k.hi .hd{font-weight:700;letter-spacing:0;line-height:1.24}
+.k .im{overflow:hidden;background:var(--mist)}.k .im img{width:100%;height:100%;object-fit:cover;inset:0}
+.k .tab{background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;z-index:3}
+.k .wm{font-weight:800;font-stretch:75%;letter-spacing:-.055em;line-height:1;white-space:nowrap}.k.hi .wm,.k .wm.dv{letter-spacing:-.02em;font-stretch:100%;line-height:1}
+.k .m{white-space:nowrap;line-height:1.2;letter-spacing:-.005em}.k .w{white-space:normal;line-height:1.36;letter-spacing:0}.k.hi .w{line-height:1.5}
+.k .c-ink{background:var(--ink);color:#fff}.k .c-sky{background:var(--sky);color:#0E2233}.k .c-ver{background:var(--ver);color:#fff}.k .c-sun{background:var(--sun);color:#1D1605}.k .c-leaf{background:var(--leaf);color:#fff}.k .c-ind{background:var(--ind);color:#fff}.k .c-mist{background:var(--mist);color:var(--txt)}.k .c-white{background:#fff;color:var(--txt)}
+.k .b{border-radius:0}.k .hol{border:5px solid currentColor;background:none}
+
+/* Left on dark ground: same hue as indigo, lifted so bricks reach 3:1 */
+.k .c-indl{background:#7F7BF2;color:#fff}

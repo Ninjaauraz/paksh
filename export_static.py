@@ -37,6 +37,7 @@ import editorial
 import hindi_text
 import paksh_paths
 import reader_ui
+import share_build
 import static_pages as pages
 from database import (
     init_db, get_all_events, get_blindspot_events, get_topics, get_events_by_ids,
@@ -187,12 +188,66 @@ def og_root_card_url():
     """The versioned root/brand card's public URL - the story-page global fallback (see
     _story_html) and static/index.html's og:image both point here instead of the old static
     og.png, so neither can go on serving the stale pre-redesign image."""
-    try:
-        import og_images
-        return "%s/static/og/%s/root.png" % (SITE_URL, og_images.OG_VERSION)
-    except Exception:
-        return "%s/static/og.png" % SITE_URL  # last-resort: the old asset still exists on disk
+    if share_build.DESIGN == "v2":
+        try:
+            import og_images
+            return "%s/static/og/%s/root.png" % (SITE_URL, og_images.OG_VERSION)
+        except Exception:
+            return "%s/static/og.png" % SITE_URL  # last-resort: the old asset still exists on disk
+    c = _SHARE.get("home") if _SHARE is not None else None
+    return "%s/static/og/%s/%s" % (SITE_URL, share_build.DESIGN, c["f"]) if c else SITE_URL + "/static/og-home.jpg"
 
+
+_SHARE = None     # share_build.Build of this export; None in tests and in the old design
+
+
+def _share_card(stem):
+    """(address, card) of a finished share card, or the homepage card."""
+    c = _SHARE.get(stem) if _SHARE is not None else None
+    return ("%s/static/og/%s/%s" % (SITE_URL, share_build.DESIGN, c["f"]), c["t"]) if c else (og_root_card_url(), None)
+
+
+def _share_tags(shell, title, desc, img, alt):
+    """The words and the picture a shared link shows. Every line must be in the shell exactly once, or the build stops."""
+    esc = lambda x: _html.escape(str(x or ""), quote=True)
+    old = "Paksh maps how India's media covers every story — coverage, gaps, and how it develops, in English and Hindi."
+    home = "https://paksh.news/static/og-home.jpg"
+    for a, b in (
+            ('<meta property="og:title" content="Paksh: News with context."/>', '<meta property="og:title" content="%s"/>' % esc(title)),
+            ('<meta name="twitter:title" content="Paksh: News with context."/>', '<meta name="twitter:title" content="%s"/>' % esc(title)),
+            ('<meta property="og:description" content="%s"/>\n' % old, '<meta property="og:description" content="%s"/>\n' % esc(desc) if desc else ""),
+            ('<meta name="twitter:description" content="%s"/>\n' % old, '<meta name="twitter:description" content="%s"/>\n' % esc(desc) if desc else ""),
+            ('<meta property="og:image" content="%s"/>' % home, '<meta property="og:image" content="%s"/>' % esc(img)),
+            ('<meta name="twitter:image" content="%s"/>' % home, '<meta name="twitter:image" content="%s"/>' % esc(img)),
+            ('<meta property="og:image:type" content="image/jpeg"/>', '<meta property="og:image:type" content="image/%s"/>' % ("png" if img.endswith(".png") else "jpeg")),
+            ('<meta property="og:image:alt" content="%s"/>' % share_build.HOME[2], '<meta property="og:image:alt" content="%s"/>' % esc(alt))):
+        if shell.count(a) != 1:
+            raise SystemExit("[export] _share_tags marker not found in the page shell (static/index.html drifted): %r" % a)
+        shell = shell.replace(a, b, 1)
+    return shell
+
+
+def _share_begin(old, out, published, photos=()):
+    """Take over the finished cards of the site being replaced. Never fatal."""
+    global _SHARE
+    _SHARE = None
+    if share_build.DESIGN == "v2":
+        return
+    try:
+        _SHARE = share_build.Build(old, out, published, photos)
+    except Exception as e:
+        print("  [share] cards skipped (%s); every page shows the homepage card" % type(e).__name__)
+
+
+def _share_draw(add):
+    """`add(build)` lists what is wanted; then it is drawn. Never fatal: without cards the site is complete, only links look plainer."""
+    if _SHARE is None:
+        return
+    try:
+        add(_SHARE)
+        _SHARE.draw()
+    except Exception as e:
+        print("  [share] cards incomplete (%s)" % type(e).__name__)
 
 def _build_og_cards(rows, limit):
     """Render Concept A share cards into _site/static/og/<OG_VERSION>/<id>.png for the first
@@ -498,7 +553,13 @@ def _story_html(shell, ev, og_ids=None, reader=None):
         summ = " ".join(str(x) for x in summ)
     summ = (summ or "").strip()
     desc = _truncate_desc(summ, 300) or "How India's outlets across the spectrum covered this story."
-    img = _story_og_image(ev, og_ids, reader)
+    if share_build.DESIGN == "v2":
+        img, alt, og_desc = _story_og_image(ev, og_ids, reader), headline, desc
+    else:
+        r = share_build.record(ev, "en", reader.visuals if reader else share_build.NO_PHOTOS, _gap_qualifies)
+        img, card = _share_card(str(sid))
+        alt = share_build.alt(r, card) if card else share_build.HOME[2]
+        og_desc = share_build.description(r)
     esc = lambda x: _html.escape(str(x or ""), quote=True)
 
     rep = [
@@ -510,25 +571,13 @@ def _story_html(shell, ev, og_ids=None, reader=None):
          '<link rel="canonical" href="%s"/>' % url),
         ('<meta property="og:type" content="website"/>',
          '<meta property="og:type" content="article"/>'),
-        ('<meta property="og:title" content="Paksh: News with context."/>',
-         '<meta property="og:title" content="%s"/>' % esc(headline)),
-        ('<meta property="og:description" content="Paksh maps how India\'s media covers every story — coverage, gaps, and how it develops, in English and Hindi."/>',
-         '<meta property="og:description" content="%s"/>' % esc(desc)),
         ('<meta property="og:url" content="%s/"/>' % SITE_URL,
          '<meta property="og:url" content="%s"/>' % url),
-        ('<meta property="og:image" content="%s"/>' % esc(og_root_card_url()),
-         '<meta property="og:image" content="%s"/>' % esc(img)),
         # Explicitly set on every story page rather than relying on inheritance from the shared
         # shell (it happens to already be this value there too - this makes it a deliberate
         # per-story guarantee, not an accident of the shell's own current content).
         ('<meta name="twitter:card" content="summary_large_image"/>',
          '<meta name="twitter:card" content="summary_large_image"/>'),
-        ('<meta name="twitter:title" content="Paksh: News with context."/>',
-         '<meta name="twitter:title" content="%s"/>' % esc(headline)),
-        ('<meta name="twitter:description" content="Paksh maps how India\'s media covers every story — coverage, gaps, and how it develops, in English and Hindi."/>',
-         '<meta name="twitter:description" content="%s"/>' % esc(desc)),
-        ('<meta name="twitter:image" content="%s"/>' % esc(og_root_card_url()),
-         '<meta name="twitter:image" content="%s"/>' % esc(img)),
     ]
     for a, b in rep:
         # FAIL LOUD: if static/index.html's literal text drifts from these markers, a
@@ -538,6 +587,7 @@ def _story_html(shell, ev, og_ids=None, reader=None):
             raise SystemExit("[export] _story_html marker not found in static/index.html "
                              "(shell drifted) - update the marker in export_static.py: %r" % a)
         shell = shell.replace(a, b, 1)
+    shell = _share_tags(shell, headline, og_desc, img, alt)
 
     cov = ev.get("coverage", {}) or {}
     ld = {"@context": "https://schema.org", "@type": "NewsArticle",
@@ -587,7 +637,7 @@ def _story_html(shell, ev, og_ids=None, reader=None):
     return reader.page(shell, "story", ev, "/data/events/%s.json" % sid)
 
 
-def _page_meta_html(shell, title, description, canonical_url, noindex=False):
+def _page_meta_html(shell, title, description, canonical_url, noindex=False, share=None):
     """Phase 40B: the metadata-only sibling of _story_html(), for routes that need their
     OWN <title>/description/canonical/OG so they stop inheriting the homepage's (the
     verified Phase 40A canonical-conflict). Unlike _story_html() this does NOT touch
@@ -604,16 +654,8 @@ def _page_meta_html(shell, title, description, canonical_url, noindex=False):
          '<meta name="description" content="%s"/>' % esc(description)),
         ('<link rel="canonical" href="%s/"/>' % SITE_URL,
          ('<link rel="canonical" href="%s"/>' % canonical_url) if canonical_url else ""),
-        ('<meta property="og:title" content="Paksh: News with context."/>',
-         '<meta property="og:title" content="%s"/>' % esc(title)),
-        ('<meta property="og:description" content="Paksh maps how India\'s media covers every story — coverage, gaps, and how it develops, in English and Hindi."/>',
-         '<meta property="og:description" content="%s"/>' % esc(description)),
         ('<meta property="og:url" content="%s/"/>' % SITE_URL,
          ('<meta property="og:url" content="%s"/>' % canonical_url) if canonical_url else ""),
-        ('<meta name="twitter:title" content="Paksh: News with context."/>',
-         '<meta name="twitter:title" content="%s"/>' % esc(title)),
-        ('<meta name="twitter:description" content="Paksh maps how India\'s media covers every story — coverage, gaps, and how it develops, in English and Hindi."/>',
-         '<meta name="twitter:description" content="%s"/>' % esc(description)),
     ]
     if noindex:
         rep.append(('<meta name="robots" content="index, follow"/>',
@@ -624,12 +666,96 @@ def _page_meta_html(shell, title, description, canonical_url, noindex=False):
             raise SystemExit("[export] _page_meta_html marker not found in static/index.html "
                              "(shell drifted) - update the marker in export_static.py: %r" % a)
         shell = shell.replace(a, b, 1)
-    return shell
+    return _share_tags(shell, *(share or (title, description, og_root_card_url(), share_build.HOME[2])))
+
+
+def _page_share(view, title="", key=""):
+    """What a link to a page that is not a story shows (share_build.page_card)."""
+    if share_build.DESIGN == "v2":
+        return None
+    card, t, d, alt = share_build.page_card(view, title, key)
+    if view != "home" and "home" in card:      # a page without a card of its own: the homepage card under the page's own name
+        return title, "", og_root_card_url(), alt
+    img, got = _share_card(share_build.page_key(view, key))
+    return t, d, img, alt if got else share_build.HOME[2]
 
 
 # Pages at one fixed address each, in the sitemap. (The private ones are PRIVATE_PAGES.)
 HUB_PAGES = ("national", "international", "topics", "all-topics", "blindspot", "storylines", "sources", "about", "method",
              "corrections", "contact", "advertise", "privacy", "support")
+
+
+def _share_all(old, reader, events, full_by_id, recent_rows, story_map):
+    """Link cards for the newest stories and for every other page. Only stories in `events`, the ones on the site, are ever considered."""
+    ids = {e["id"] for e in events}
+    _share_begin(old, OUT, ids, [k for k, p in reader.visuals.raw.items() if k in reader.visuals.photos and not (p.get("card") or {}).get("block")])
+    if _SHARE is None:
+        return
+    hi = {e["id"]: e.get("title_hi") for e in events}
+
+    def add(b):
+        import section_rank
+        b.want("home", share_build.page_jobs((), (), ())["home"])
+        for e in recent_rows[:OG_CARD_N]:
+            full = full_by_id.get(e["id"])
+            if full:
+                r = share_build.record(dict(_clean_text(full), title_hi=hi[e["id"]]), "en", reader.visuals, _gap_qualifies, bool(story_map.get(e["id"])))
+                if r:
+                    b.want(str(e["id"]), {"story": share_build.for_preview(r)})
+        for k, job in share_build.page_jobs([(k.replace("_", "-"), v["label"]) for k, v in section_rank.SECTIONS.items()],
+                                            [(n, n) for n in sorted({e.get("topic") for e in events if e.get("topic")})], [(s["name"], s["name"]) for s in SOURCES]).items():
+            if k != "home":
+                b.want(k, job)
+    _share_draw(add)
+    blocked = pages.photo_list(ROOT, "photos_blocked.txt")
+    n = share_build.carry_v2(old, OUT, ids, {e["id"] for e in events if e.get("image_url") in blocked})
+    print("  [share] %d cards of the earlier design stay at their addresses" % n)
+
+
+def _share_end(published=False):
+    """Earlier cards and the count, then (once the new site is in place) the record for the next export. Never fatal."""
+    try:
+        if _SHARE is not None:
+            _SHARE.save() if published else _SHARE.finish()
+    except Exception as e:
+        print("  [share] the record of cards was not kept (%s); they are drawn again next time" % type(e).__name__)
+
+
+def _share_name(p):
+    """The name and the key of a page's card."""
+    m, short = p["model"], p["title"].rsplit(" | ", 1)[0]
+    if p["view"] == "pub":
+        return m["pub"]["name"], m["pub"]["name"]
+    if p["view"] == "line":
+        return m["t"], ""
+    return short, m.get("sec") or m.get("topic") if p["view"] in ("sec", "topic") else ""
+
+
+def _share_downloads(reader, home):
+    """Ready-made pictures for the stories on the homepage, in both languages, and the list of them in each story's own data file."""
+    if _SHARE is None:
+        return
+    ids = [r["i"] for r in home["rows"] + home["gaps"]]
+    files = {i: OUT / "data" / "events" / ("%s.json" % i) for i in ids}
+    full = {i: json.loads(f.read_text(encoding="utf-8")) for i, f in files.items() if f.is_file()}
+
+    def add(b):
+        for i, ev in full.items():
+            for lang, h in (("en", ""), ("hi", "h")):
+                r = share_build.record(ev, lang, reader.visuals, _gap_qualifies, bool(ev.get("storyline")))
+                for k, job in (share_build.download_jobs(r) if r else {}).items():
+                    b.want("dl/%s%s-%s" % (i, h, k), job)
+    _share_draw(add)
+    for i, ev in full.items():
+        dl = {}
+        for lang, h in (("en", ""), ("hi", "h")):
+            got = {k: _SHARE.get("dl/%s%s-%s" % (i, h, k)) for k in ("sq", "pt", "st", "cmp", "og")}
+            got = {k: "/static/og/%s/%s" % (share_build.DESIGN, c["f"]) for k, c in got.items() if c}
+            if got:
+                dl[lang] = got
+        if dl:
+            ev.setdefault("share", {})["dl"] = dl
+            write_json(files[i], ev)
 
 
 def _write_reader_pages(reader, shell, account_shell, d):
@@ -644,17 +770,21 @@ def _write_reader_pages(reader, shell, account_shell, d):
         return out
     d = dict(d, details=details)
     made = reader_ui.write_models(reader, d)
+    _share_downloads(reader, made["home"])
+    write_json(OUT / "data" / "ui" / "share.json", {"home": og_root_card_url()[len(SITE_URL):], "alt": share_build.HOME[2]})
     n = 0
     for p in reader_ui.site_pages(reader, d, made, lambda *c: pages.breadcrumb(SITE_URL, *c)):
-        html = _page_meta_html(shell, title=p["title"], description=p["desc"], canonical_url=(SITE_URL + p["path"]) if p["path"] else None, noindex=not p["path"])
+        html = _page_meta_html(shell, title=p["title"], description=p["desc"], canonical_url=(SITE_URL + p["path"]) if p["path"] else None, noindex=not p["path"],
+                               share=_page_share(p["view"], *_share_name(p)))
         if p["view"] == "search":
             html = html.replace("</head>", reader_ui.SEARCH_PRELOAD + "</head>", 1)
         f = OUT / p["file"]
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(reader.page(html, p["view"], p["model"], p["api"], p.get("code"), p.get("ld")), encoding="utf-8")
         n += 1
-    (OUT / "index.html").write_text(reader.page(shell, "home", made["home"], "/data/ui/home.json"), encoding="utf-8")
-    acc = _page_meta_html(account_shell, title="Paksh", description="Paksh", canonical_url=None, noindex=True)
+    _hs = _page_share("home") or ("Paksh: News with context.", "Paksh maps how India's media covers every story — coverage, gaps, and how it develops, in English and Hindi.", og_root_card_url(), "Paksh")
+    (OUT / "index.html").write_text(reader.page(_share_tags(shell, *_hs), "home", made["home"], "/data/ui/home.json"), encoding="utf-8")
+    acc = _page_meta_html(account_shell, title="Paksh", description="Paksh", canonical_url=None, noindex=True, share=_page_share("account"))
     (OUT / "account.html").write_text(acc, encoding="utf-8")
     print("  reader pages: home and %d others" % n)
     import section_rank
@@ -900,11 +1030,6 @@ def _rss_xml(title, channel_link, self_url, rows, limit):
     written once at build time, no server."""
     from email.utils import format_datetime
     from datetime import timezone
-    try:
-        import og_images
-        og_version = og_images.OG_VERSION
-    except Exception:
-        og_version = None
     esc = lambda x: _html.escape(str(x or ""), quote=True)
     items = []
     for r in rows[:limit]:
@@ -917,10 +1042,12 @@ def _rss_xml(title, channel_link, self_url, rows, limit):
             summ = " ".join(str(x) for x in summ)
         desc = ("%s Coverage: Left %d · Centre %d · Right %d."
                 % (summ.strip(), L, C, R)).strip()
-        # These rows are always a subset of the same recent_rows[:OG_CARD_N] batch
-        # _build_og_cards() just rendered a card for (image-based or no-image design either
-        # way), so the versioned per-story path is always valid here.
-        enclosure = ("%s/static/og/%s/%s.png" % (SITE_URL, og_version, sid)) if og_version else og_root_card_url()
+        if share_build.DESIGN == "v2":
+            import og_images
+            enclosure = "%s/static/og/%s/%s.png" % (SITE_URL, og_images.OG_VERSION, sid)
+        else:
+            enclosure = _share_card(str(sid))[0]
+        f = OUT / enclosure[len(SITE_URL) + 1:]
         items.append(
             "<item>"
             "<title>%s</title>"
@@ -929,10 +1056,11 @@ def _rss_xml(title, channel_link, self_url, rows, limit):
             "<pubDate>%s</pubDate>"
             "<category>%s</category>"
             "<description><![CDATA[%s]]></description>"
-            "<enclosure url=\"%s\" type=\"image/png\" length=\"0\"/>"
+            "<enclosure url=\"%s\" type=\"image/%s\" length=\"%d\"/>"
             "</item>"
             % (esc(r.get("title")), su, su, _rfc822(r.get("published_at") or r.get("created_at")),
-               esc(r.get("topic") or "News"), desc.replace("]]>", "]]&gt;"), esc(enclosure)))
+               esc(r.get("topic") or "News"), desc.replace("]]>", "]]&gt;"), esc(enclosure),
+               "png" if enclosure.endswith(".png") else "jpeg", f.stat().st_size if f.is_file() else 0))
     now = format_datetime(datetime.now(timezone.utc))
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -1293,7 +1421,7 @@ def _export():
         shell = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         shell = shell.replace("https://paksh.vercel.app", SITE_URL).replace("paksh.vercel.app", host)
         account_shell = (ROOT / "static" / "account.html").read_text(encoding="utf-8")
-        reader = reader_ui.Reader(ROOT, OUT, _gap_qualifies, [s["name"] for s in SOURCES])
+        reader = reader_ui.Reader(ROOT, OUT, _gap_qualifies, [s["name"] for s in SOURCES], share_build.DESIGN == "v2")
         shell = reader.shell(shell)
 
         # 2) the data the SPA reads (mirrors the API exactly)
@@ -1446,7 +1574,8 @@ def _export():
         # per-story social share cards (bias bar). og_ids = the stories that got one, so
         # _story_html can point og:image at the card and everything else falls back cleanly.
         timings.mark("share_images")
-        og_ids = _build_og_cards(recent_rows, OG_CARD_N)
+        # (The approved design of 1 January 2027 needs the complete stories, so it is drawn a little further down.)
+        og_ids = _build_og_cards(recent_rows, OG_CARD_N) if share_build.DESIGN == "v2" else set()
         timings.mark("lists_data")
 
         # Coverage Gaps (symmetric blindspots): the SAME formula surfaces both directions.
@@ -1526,6 +1655,9 @@ def _export():
         # larger real-world cost of the two.
         timings.mark("db_read")
         full_by_id = get_events_by_ids([e["id"] for e in events])
+        timings.mark("share_images")
+        _share_all(final_dir, reader, events, full_by_id, recent_rows, story_map)
+        timings.mark("db_read")
 
         # Phase 21G: verified Story Memory context (a SEPARATE mechanism from Storyline
         # above - Storyline is broad similarity-based grouping; this is a Stage-2-VERIFIED
@@ -1581,6 +1713,10 @@ def _export():
                 except Exception:
                     pass  # non-fatal - see comment above
             reader.mark(full)
+            if _SHARE is not None and _SHARE.get(str(e["id"])):
+                full["share"] = {"og": "/static/og/%s/%s" % (share_build.DESIGN, _SHARE.get(str(e["id"]))["f"])}
+                if share_build.sens(full.get("title"), full.get("title_hi"), full.get("topic")):
+                    full["share"]["s"] = 1
             write_json(OUT / "data" / "events" / f"{e['id']}.json", full)
             sp = OUT / "story" / f"{e['id']}.html"
             sp.parent.mkdir(parents=True, exist_ok=True)
@@ -1625,6 +1761,7 @@ def _export():
             "names": {e["id"]: n for e, n in _index_rows},
         })
         reader.close()
+        _share_end()
 
         # 4) Vercel routing. IMPORTANT: we use the legacy `routes` array, NOT cleanUrls+rewrites.
         #    The modern `{cleanUrls:true, rewrites:[/(.*)->/index.html]}` combo SILENTLY FAILS on
@@ -1829,6 +1966,7 @@ def _export():
     OUT = final_dir
     timings.mark("directory_publish")
     _publish_build(build_dir, OUT)
+    _share_end(True)
     timings.mark(None)
     timings.count("export.stories", lambda: len(events))
 
