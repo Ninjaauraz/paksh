@@ -50,8 +50,22 @@ _GAME = re.compile(r"^(?:Sports|Entertainment)$")
 _GAME_QUIET = re.compile(r"\b(?:dies|died|death|dead|killed|murder\w*|passes away|passed away|funeral|assault\w*|abuse\w*|harass\w*|stampede|shooting|terror\w*)\b|निधन|मौत|हत्या|उत्पीड़न", re.I)
 
 
-def sens(title, title_hi="", topic=""):
+def _corrections():
+    """quiet_stories.txt: a person's word on one story, "33210 quiet" or "33210 normal". It wins over the word lists."""
+    try:
+        rows = (ROOT / "quiet_stories.txt").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {}
+    return {int(a): b == "quiet" for a, b in (r.split("#")[0].split() for r in rows if len(r.split("#")[0].split()) == 2) if a.isdigit() and b in ("quiet", "normal")}
+
+
+_SAID = _corrections()
+
+
+def sens(title, title_hi="", topic="", sid=None):
     """1 = the quiet card. 2 (no headline at all) is only ever set by a person, and nobody has that task yet."""
+    if sid is not None and str(sid).isdigit() and int(sid) in _SAID:
+        return int(_SAID[int(sid)])
     if reader_ui.sensitive(title, title_hi):
         return 1
     t = "%s | %s" % (title or "", title_hi or "")
@@ -107,7 +121,7 @@ def record(full, lang, visuals, qualifies, developing=False):
     lc, cov, topic = full.get("lean_counts") or {}, full.get("coverage") or {}, full.get("topic") or ""
     l = [int(lc.get(s, 0) or 0) for s, _ in SIDES]
     o = {"id": full["id"], "lang": lang, "t": t.strip(), "n": int(full.get("total_sources") or sum(l)), "l": l,
-         "sec": TOPIC_HI.get(topic, topic) if hi else topic, "topic": topic, "sens": sens(full.get("title"), full.get("title_hi"), topic), "state": "live",
+         "sec": TOPIC_HI.get(topic, topic) if hi else topic, "topic": topic, "sens": sens(full.get("title"), full.get("title_hi"), topic, full.get("id")), "state": "live",
          "ph": photo(visuals, full["id"]), "sum": first_sentence(full.get("summary_hi") if hi else full.get("summary"))}
     if developing:
         o["dev"] = 1
