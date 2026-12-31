@@ -175,7 +175,7 @@
 .pk .sq input{flex:1;min-width:0;height:64px;border:0;background:none;outline:none!important;box-shadow:none!important;font-size:calc(31px*var(--hs)*var(--k,1));font-weight:700;letter-spacing:-.02em;padding:0}
 .pk input::placeholder{color:var(--mu);opacity:1}
 .pk input::-webkit-search-cancel-button{display:none}
-.pk .srv{min-height:70vh}
+.pk .srv{min-height:100vh;min-height:100svh}
 .pk .srv section{padding-bottom:26px}
 .pk .srv .hx h2{font-size:calc(17px*var(--us));font-weight:650}
 .pk .srv .hx{padding-bottom:6px}
