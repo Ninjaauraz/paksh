@@ -535,7 +535,9 @@ async def sharing(t):
 @check
 async def sharing_link(t):
     p = await t.open("/story/%d" % FULL, init=SHARES + CLIP % "Promise.resolve()")
-    await t.act("sheet", "share"); await t.act("shCopy"); await t.until("document.querySelector('[data-sh=nt]').textContent==='Link copied'"); eq(await t.ev("__c"), ["https://paksh.news/story/%d" % FULL])
+    await t.act("sheet", "share")
+    await p.locator('[data-a="shCopy"]').focus(); await p.keyboard.press("Enter")      # by keyboard: Safari never focuses a button that is clicked
+    await t.until("document.querySelector('[data-sh=nt]').textContent==='Link copied'"); eq(await t.ev("__c"), ["https://paksh.news/story/%d" % FULL])
     assert await t.ev("document.activeElement.dataset.a==='shCopy'"), "the focus stays on the button"
     await t.act("shNative"); await t.until("document.querySelector('[data-sh=nt]').textContent.startsWith('Passed')"); eq((await t.ev("__s"))[0]["k"], ["title", "url"])
     await t.ev("window.__no='AbortError',0"); await t.act("shNative"); await p.wait_for_timeout(150); eq(await say(t), "", "closing the phone's own list is not an error")
@@ -558,6 +560,15 @@ async def sharing_files(t):
         from PIL import Image
         eq(Image.open(await f.path()).size, wh)
     await t.act("shNative", "img"); await t.until("__s.length"); s = (await t.ev("__s"))[0]; eq(s["f"][0][0], "paksh-%d-comparison.jpg" % FULL); assert s["f"][0][1] > 9000 and s["f"][0][2] == "image/jpeg"
+
+
+@check
+async def sharing_slow_data(t):
+    """The story's data arrives after the share window opened: the window is drawn again and the keyboard keeps its place."""
+    slow = "const f0=fetch;window.fetch=(u,o)=>String(u).includes('/data/events/')?new Promise(r=>setTimeout(r,2500)).then(()=>f0(u,o)):f0(u,o);"
+    await t.open("/story/%d" % FULL, init=NOSHARE + slow); await t.act("sheet", "share"); at = "document.activeElement.textContent"
+    eq(await t.ev(at), "Share", "the focus starts on the heading"); await t.until("document.querySelectorAll('.sheet [data-a=shTab]').length===4")
+    eq(await t.ev(at), "Share", "and is still there when the data has come")
 
 
 @check
