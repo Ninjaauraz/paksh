@@ -384,12 +384,12 @@
 .D.hi .er0 .hd{font-size:calc(110px*var(--hs)*var(--k,1))}
 .D .stz,.D .two{gap:8px;padding:0 8px!important}
 .D .mj{margin:8px 8px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
-}@media (min-width:1200px){.D .g1 .logo{font-size:calc(240px*var(--k,1))}
+}@media (min-width:1200px){.D .g1 .logo{font-size:calc(min(240px,18.3vw - 10px)*var(--k,1))}
 }@media (min-width:1700px){.D .g1{grid-auto-rows:78px}
-.D .g1 .logo{font-size:calc(310px*var(--k,1))}
+.D .g1 .logo{font-size:calc(min(310px,18.3vw - 10px)*var(--k,1))}
 .D .s0 .hd{font-size:calc(96px*var(--hs)*var(--k,1))}
 .D .g2 .uc{height:560px}
-}@media (min-width:900px) and (max-width:1199px){.D .g1 .logo{font-size:calc(170px*var(--k,1))}
+}@media (min-width:900px) and (max-width:1199px){.D .g1 .logo{font-size:calc(min(170px,18.3vw - 10px)*var(--k,1))}
 .D .nu{font-size:calc(84px*var(--hs)*var(--k,1))}
 .D .s2 .nu,.D .s1 .nu{font-size:calc(120px*var(--hs)*var(--k,1))}
 .D .s4 .nu,.D .s5 .nu,.D .s6 .nu,.D .s7 .nu,.D .s10 .nu,.D .s11 .nu{font-size:calc(60px*var(--hs)*var(--k,1))}
