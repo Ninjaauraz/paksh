@@ -206,7 +206,7 @@ export class Tour {
     if (!this.on) return;                                                                                                     // a tip found no room
     if (this.step && this.step.header) { this.o.showHeader(this.r); setTimeout(() => this.moved(), 230); }
     this.inert(this.spot);
-    if (had && !this.kept && !this.n.contains(document.activeElement)) this.$('[data-a=next]').focus({ preventScroll: true });     // the first step has no Back: the focus goes to Next, never out of the note
+    if (had || this.spot) this.hold();
     if (!this.on.hint && !this.memo.did[this.step.id]) { this.memo.did[this.step.id] = 1; this.save(); } if (this.spot && this.step.id === 'view') this.did_view = true;
     this.say.textContent = ''; setTimeout(() => { if (this.on) this.say.textContent = [this.on.hint ? '' : this.w('tour') + '.', this.$('.qt-h').textContent, this.$('.qt-b').textContent].filter(Boolean).join(' '); }, 80);
   }
@@ -250,7 +250,7 @@ export class Tour {
       if (C.c < 1e9) { x = C.x; y = C.y; side = C.s; } else { x = m.w - W - 16; y = m.b - H - 16; side = lap({ l: x, t: y, r: x + W, b: y + H }, R) ? 'none' : 'far'; }
     }
     if (!seen) { if (n.contains(document.activeElement)) this.kept = document.activeElement; this.n.classList.remove('on'); this.n.style.visibility = 'hidden'; this.arw.classList.remove('on'); return; }
-    n.style.visibility = ''; if (this.kept) { if (this.kept.isConnected) this.kept.focus({ preventScroll: true }); this.kept = null; }   // hidden while the header slid in: the keyboard keeps its place
+    n.style.visibility = ''; if (this.kept || this.spot) { const k = this.kept; this.kept = null; if (k && k.isConnected) k.focus({ preventScroll: true }); this.hold(); }   // hidden while the header slid in: the keyboard keeps its place
     const first = !n.classList.contains('on'), mv = first && !this.quick && !this.el.classList.contains('still') ? (side === 'b' ? -8 : 8) : 0;
     if (first && !this.quick) { n.style.transition = 'none'; n.style.transform = `translate(${x}px,${y + (side === 'b' ? -8 : 8)}px)`; void n.offsetWidth; n.style.transition = ''; }
     n.style.transform = `translate(${x}px,${y}px)`; n.classList.add('on');
@@ -342,6 +342,8 @@ export class Tour {
   }
 
   /* ---------- keyboard, focus ---------- */
+  /* the first step has no Back, and Safari does not focus a button that is clicked: the keyboard goes to Next, never out of the note */
+  hold() { const a = document.activeElement; if (this.on && !this.kept && this.n.style.visibility !== 'hidden' && !(this.n.contains(a) && a.getClientRects().length)) this.$('[data-a=next]').focus({ preventScroll: true }); }
   focus() { setTimeout(() => { if (this.on) this.$('.qt-h').focus({ preventScroll: true }); }, 30); }
   key(e) {
     if (this.o.keys === false || !this.on || this.on.wait || this.paused || this.o.blocked(this.r)) return;
