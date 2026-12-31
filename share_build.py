@@ -21,8 +21,10 @@ import time
 from pathlib import Path
 
 import reader_ui
+from sources import owner_by_source
 
 ROOT = Path(__file__).resolve().parent
+OWNERS = owner_by_source()
 HERE = ROOT / "share_cards"
 DESIGN = "v3"                # the one setting to go back: "v2" brings the old cards and the old share list with the next export
 CACHE = ".share_cards.json"  # beside _site, never inside it
@@ -112,7 +114,8 @@ def record(full, lang, visuals, qualifies, developing=False):
     fr = (full.get("framing_hi") if hi else full.get("framing")) or {}
     v = {k: "|".join(str(p).replace("|", "/").strip() for p in fr.get(s) or [] if str(p).strip()) for s, k in SIDES}
     o["v"] = {k: x for k, x in v.items() if x}
-    o["p"] = {k: ((cov.get(s) or {}).get("sources") or []) for s, k in SIDES}
+    # one name for one vote: papers of one owner count once, so the names on a card always add up to its number
+    o["p"] = {k: list({OWNERS.get(n, n): n for n in reversed((cov.get(s) or {}).get("sources") or [])}.values())[::-1] for s, k in SIDES}
     g = reader_ui.gap_sides(lc, qualifies)[0]
     if g is not None:
         o["gap"] = "LCR"[g]

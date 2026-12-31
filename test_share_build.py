@@ -42,6 +42,8 @@ ok("no Hindi headline, no Hindi card", S.record(dict(STORY, title_hi=""), "hi", 
 ok("a new note does not change the link card", S.for_preview(r) == S.for_preview(S.record(dict(STORY, framing={"left": ["new"]}), "en", S.NO_PHOTOS, q)))
 ok("a publication's own picture is never used", S.record(dict(STORY, image_url="https://example.com/a.jpg"), "en", S.NO_PHOTOS, q)["ph"] is None and "example.com" not in json.dumps(S.download_jobs(S.record(dict(STORY, image_url="https://example.com/a.jpg"), "en", S.NO_PHOTOS, q))))
 ok("a comparison needs notes from every side that has publications", S.comparable(r) and not S.comparable(S.record(dict(STORY, framing={"left": ["x"]}), "en", S.NO_PHOTOS, q)))
+hours = dict(STORY, lean_counts={"center": 2}, coverage={"center": {"sources": ["Business Today", "The Financial Express", "The Indian Express"]}})
+ok("two papers of one owner are one vote and one name", S.record(hours, "en", S.NO_PHOTOS, q)["p"]["C"] == ["Business Today", "The Financial Express"], S.record(hours, "en", S.NO_PHOTOS, q)["p"])
 one = dict(STORY, lean_counts={"left": 3}, framing={"left": ["x"]})
 ok("one side needs two notes", not S.comparable(S.record(one, "en", S.NO_PHOTOS, q)) and S.comparable(S.record(dict(one, framing={"left": ["x", "y"]}), "en", S.NO_PHOTOS, q)))
 ok("limited evidence, no comparison", not S.comparable(S.record(dict(STORY, evidence_status="LIMITED"), "en", S.NO_PHOTOS, q)))
