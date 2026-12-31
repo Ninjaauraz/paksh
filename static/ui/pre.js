@@ -22,7 +22,7 @@ var s=load(),v=r.getAttribute('data-v')||'home',j=r.getAttribute('data-j'),q=r.g
 w.__pk={s:s,apply:apply,out:out,mot:mot,D:D,K:K};
 apply(s,v,s.lang==='hi'?'wt':'');
 var f=s.lang==='hi'?(s.x==='D'?'hindi':'hindi-normal'):s.x==='D'?'wall':'focus';if(s.p.font==='def')d.write('<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/pk-'+f+'-1.woff2">');
-var i=(r.getAttribute('data-i')||'').split('|');/* the lead photograph: Focus takes the upright one on a phone */if(/^\/static\/photos\/[a-z0-9-]+\.webp$/.test(i[0])&&/^\/static\/photos\/[a-z0-9-]+\.webp$/.test(i[1]))d.write('<link rel="preload" as="image" fetchpriority="high" href="'+i[s.x==='A'&&!mq('(min-width:900px)')?1:0]+'">');
+var i=(r.getAttribute('data-i')||'').split('|');/* the lead photograph: Focus takes the upright one on a phone */i=i[s.x==='A'&&!mq('(min-width:900px)')?1:0]||'';if(/^(\/static\/photos\/[a-z0-9-]+\.webp|https:\/\/[\w.-]+\/[\w.\/%~:,;=@?&+()*!-]+)$/.test(i))d.write('<link rel="preload" as="image" fetchpriority="high"'+(i[0]==='h'?' referrerpolicy="no-referrer"':'')+' href="'+i.replace(/&/g,'&amp;')+'">');
 d.write('<link rel="stylesheet" id="vcss" href="/static/ui/'+(s.x==='D'?'wall':'focus')+'.css'+q+'">');
 if(s.lang==='hi'){if(j&&w.fetch)w.__pd=w.fetch(j).then(function(a){return a.ok?a.json():null}).catch(function(){return null});w.__wt=w.setTimeout(function(){r.classList.remove('wt')},2500)}
 })(window,document);

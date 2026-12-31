@@ -30,7 +30,7 @@ async function modelFor(rt,search){const m=await get(rt);if(rt.v==='corr'){const
 
 /* ---- drawing a page ---- */
 const uiFor=()=>{const u=cur.ui;return Object.assign(u,{p:S.p,x:S.x,recent:S.recent,anl:anl(),adv:LSg('paksh-consent-ads')==='granted',auth:signed()?u.auth||(JSON.parse(LSg('paksh-auth')||'{}').user||{}).email||'…':''})};
-function draw(){root.innerHTML=x().page(cur.rt.v,cur.m,cur.ui.n,uiFor());PK.apply(S,cur.rt.v,(sheet?'shut ':'')+(scrollY>70?'sc-on':''));document.title=title(x(),cur.rt,cur.m);dress()}
+function draw(){root.innerHTML=x().page(cur.rt.v,cur.m,cur.ui.n,uiFor());PK.apply(S,cur.rt.v,(sheet?'shut ':'')+(lastY>70?'sc-on':''));document.title=title(x(),cur.rt,cur.m);dress()}
 /* what the shared HTML does not know: this reader's bookmarks, open parts, banners */
 function dress(n){const D=n||root;if(lost.size)$$('img',D).forEach(i=>lost.has(i.src)&&bad(i));$$('[data-a=save]',D).forEach(b=>b.setAttribute('aria-pressed',S.saved.includes(+b.dataset.x)));
  $$('[data-k]',D).forEach(k=>{const o=cur.ui.open[k.dataset.k];if(o!==undefined){k.classList.toggle('op',o);k.classList.toggle('cl',!o)}});expd(D);if(n)return;
@@ -38,7 +38,7 @@ function dress(n){const D=n||root;if(lost.size)$$('img',D).forEach(i=>lost.has(i
  if(cur.ui.dm)demo(true);tabs();banner();enter()}
 const isOpen=k=>k.classList.contains('op')||(!k.classList.contains('cl')&&k.dataset.d===S.x);
 const expd=D=>$$('[data-k]',D).forEach(k=>{const b=$('[data-a=tog]',k);b&&b.setAttribute('aria-expanded',isOpen(k))});
-const tabs=()=>$$('[data-tabs]').forEach(r=>{const a=$('[aria-current=page]',r);if(a)r.scrollLeft=Math.max(0,a.offsetLeft-r.offsetLeft-r.clientWidth/2+a.offsetWidth/2)});
+const tabs=f=>$$('[data-tabs]').forEach(r=>{const a=$('[aria-current=page]',r);if(a&&(f||!r.scrollLeft))/* not when the reader has already moved the row */r.scrollLeft=Math.max(0,a.offsetLeft-r.offsetLeft-r.clientWidth/2+a.offsetWidth/2)});
 
 /* ---- movement ---- */
 let vt=null;const unname=()=>$$('[data-vt]').forEach(n=>{n.style.viewTransitionName='';n.removeAttribute('data-vt')});
@@ -48,7 +48,7 @@ function nameTile(id){const s=$$('[data-s="'+id+'"]').find(z=>{const r=z.getBoun
 /* keep the nearest paragraph or story where it is while the layout around it changes */
 let pin=0;
 function hold(fn,fade){const A=scrollY>40?$$('[data-p],a[data-s]',root).find(z=>{const r=z.getBoundingClientRect();return r.height>0&&r.bottom>110}):null,k=A&&(A.dataset.p?'[data-p="'+A.dataset.p+'"]':'a[data-s="'+A.dataset.s+'"]'),t=A?A.getBoundingClientRect().top:0,same=A&&$$(k).indexOf(A);
- const fix=()=>{if(k){const L=$$(k),B=L[same]&&L[same].getBoundingClientRect().height>0?L[same]:L.find(z=>z.getBoundingClientRect().height>0);if(B)scrollBy(0,B.getBoundingClientRect().top-Math.max(-60,t))}tabs()};fn();fix();/* the other stylesheet or a typeface can take effect some frames later: hold the place until 0.8 s after it has, or until the reader moves */
+ const fix=()=>{if(k){const L=$$(k),B=L[same]&&L[same].getBoundingClientRect().height>0?L[same]:L.find(z=>z.getBoundingClientRect().height>0);if(B)scrollBy(0,B.getBoundingClientRect().top-Math.max(-60,t))}tabs(1)};fn();fix();/* the other stylesheet or a typeface can take effect some frames later: hold the place until 0.8 s after it has, or until the reader moves */
  if(k){const g=cur,me=++pin,cap=Date.now()+6000,on=()=>getComputedStyle(R).getPropertyValue('--uf').includes(S.x==='D'?'Bricolage':'Schibsted'),off=()=>{if(me===pin)pin++},E=['wheel','touchstart','keydown','pointerdown'];E.forEach(e=>addEventListener(e,off,{passive:true,once:true}));let end=0;const f=()=>{const n=Date.now();if(!end&&(!fade||on()))end=n+800;if(me!==pin||cur!==g||n>(end||cap)){E.forEach(e=>removeEventListener(e,off));return}fix();requestAnimationFrame(f)};requestAnimationFrame(f)}
  /* a plain fade: WebKit crashes when a stylesheet is swapped inside a View Transition */if(fade&&mot()==='full'&&root.animate)root.animate([{opacity:0},{opacity:1}],200)}
 const snap=()=>{if(!cur)return;const ae=document.activeElement,r={};$$('[data-rail]').forEach(n=>r[n.dataset.rail]=n.scrollLeft);cur.y=scrollY;cur.r=r;cur.f=ae&&root.contains(ae)?ae.getAttribute('href')||'':'';const u=cur.ui;sess.set('paksh:h:'+cur.k,{y:cur.y,r,f:cur.f,ui:{open:u.open,rf:u.rf,n:u.n,reps:u.reps,q:u.q,pq:u.pq,pf:u.pf,sn:u.sn,dm:u.dm}})};
@@ -228,7 +228,7 @@ addEventListener('pagehide',snap);addEventListener('storage',e=>{if(e.key===PK.K
 
 /* ---- start ---- */
 (async()=>{/* a sign-in link from an email lands here with its one-time token: the account page finishes it */if(/access_token=/.test(location.hash)||/[?&]token_hash=/.test(location.search)){location.replace('/login'+location.search+location.hash);return}try{history.scrollRestoration='manual'}catch(e){}const st=history.state,rt=route(location.pathname)||{v:'err'},code=R.getAttribute('data-c'),old=st&&st.k&&sess.get('paksh:h:'+st.k),sp=new URLSearchParams(location.search);
- /* let the finished page appear before this script measures anything; Hindi and a return to an old place are redrawn, so they start at once */if(S.lang!=='hi'&&!old&&!document.hidden)await new Promise(r=>{requestAnimationFrame(()=>setTimeout(r));setTimeout(r,1000)});lastY=scrollY;
+ /* let the finished page appear before this script measures anything; Hindi and a return to an old place are redrawn, so they start at once */if(S.lang!=='hi'&&!old&&!document.hidden){await new Promise(r=>{requestAnimationFrame(()=>setTimeout(r));setTimeout(r,1000)});lastY=scrollY}
  cur={k:st&&st.k||newKey(),rt:code?{v:'err'}:rt,m:code?{code}:{html:1},ui:Object.assign(blank(),old&&old.ui),y:0};if(!st||!st.k)history.replaceState({k:cur.k,i:0},'');if(rt.v==='search')cur.ui.q=sp.get('q')||'';
  if(sp.get('sent')==='1'&&FK[rt.v]){cur.ui.f={st:'ok'};try{sessionStorage.removeItem('paksh:form')}catch(e){}history.replaceState(history.state,'',location.pathname)}else{const f=sess.get('paksh:form');if(f&&f.v===rt.v&&FK[rt.v]){f.u.st='';cur.ui.f=f.u}}
  const hi=S.lang==='hi',full=hi||['settings','saved','search','privacy','corr','contact','ads'].includes(rt.v)&&!code||old&&(old.ui||{}).n>24||old&&(old.ui||{}).pq||old&&(old.ui||{}).pf;

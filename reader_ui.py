@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 import subprocess
+from html import escape as html_escape
 from pathlib import Path
 
 import seriousness
@@ -154,10 +155,11 @@ class Reader:
 
     def page(self, html, view, model=None, api="", code=None, extra_ld=None, n=0):
         """`html` is the shell with this page's own title and description already in it."""
-        v = (model or {}).get("visual") if view == "story" else None
+        m = model or {}         # the lead photograph, so that the browser can ask for it before it has laid the page out
+        v = (m.get("visual") or m.get("photo")) if view == "story" else (m.get("rows") or [{}])[0].get("v") if view == "home" else None
         inst = " v-inst" if view in ("about", "how", "privacy", "support") else ""
         attrs = '<html lang="en" class="pk A v2 en v-%s th-def m-full ft-def ln0 wd1%s nojs" data-v="%s"%s%s%s data-q="%s">' % (
-            view, inst, view, ' data-j="%s"' % api if api else "", ' data-c="%s"' % code if code else "", ' data-i="%s"' % (v["u"] + "|" + v.get("up", v["u"])) if v else "", self.q)
+            view, inst, view, ' data-j="%s"' % api if api else "", ' data-c="%s"' % code if code else "", ' data-i="%s"' % html_escape(v["u"] + "|" + v.get("up", v["u"])) if v else "", self.q)
         return pages.set_body(html.replace('<html lang="en">', attrs, 1), self.body(view, model, n), extra_ld).replace(
             '<script src="/static/app.js"></script>', '<script src="/static/app.js%s"></script>' % self.q, 1)
 

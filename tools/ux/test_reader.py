@@ -35,6 +35,7 @@ def get(path):
 
 
 HOME, GAPS, NAT = (json.loads(get("/data/ui/%s.json" % n)[1]) for n in ("home", "gaps", "national"))
+PICTURE_FILE = (__import__("pathlib").Path(__file__).resolve().parents[2] / "static" / "photos" / "metro.webp").read_bytes()
 SID = HOME["rows"][0]["i"]
 PHOTO = 33210
 
@@ -52,7 +53,7 @@ class T:
     async def open(s, path="/", store=None, w=390, h=844, first=False, js=True, init="", **k):
         k.setdefault("reduced_motion", "no-preference")
         s.c = await s.b.new_context(viewport={"width": w, "height": h}, java_script_enabled=js, locale="en-IN", **k)
-        await s.c.route(re.compile(r"^https?://(?!127\.0\.0\.1)"), lambda r: r.abort())
+        await s.c.route(re.compile(r"^https?://(?!127\.0\.0\.1)"), s.outside)
         if not first:
             st = {"x": s.v, "a": s.v, "lang": "en", **(store or {})}
             await s.c.add_init_script("if(location.origin==='%s'&&!localStorage.getItem('paksh:v1'))localStorage.setItem('paksh:v1',%s)" % (B, json.dumps(json.dumps(st))))
@@ -70,6 +71,15 @@ class T:
     async def go(s, path):
         await s.p.goto(B + path)
         await s.ready()
+
+    photos = True
+
+    async def outside(s, r):
+        """Nothing leaves the computer: a photograph from a publication is answered with one of our own, everything else is refused."""
+        if s.photos and r.request.resource_type == "image":
+            await r.fulfill(body=PICTURE_FILE, content_type="image/webp")
+        else:
+            await r.abort()
 
     async def ready(s):
         try:
@@ -217,7 +227,8 @@ async def open_story_and_back(t):
     y = await t.ev("(()=>{const n=[...document.querySelectorAll('main a[data-s]')].filter(z=>z.offsetParent)[5];n.scrollIntoView({block:'center'});return 0})()")
     await p.wait_for_timeout(400); y = await t.ev("scrollY")
     i = await t.ev("[...document.querySelectorAll('main a[data-s]')].filter(z=>z.offsetParent)[5].dataset.s")
-    await t.tap("/story/%s" % i)
+    await t.ev("addEventListener('click',()=>{window.__y=scrollY},{capture:true,once:true})")      # where the reader is when they leave
+    await t.tap("/story/%s" % i); y = await t.ev("window.__y")
     ev = json.loads(get("/data/events/%s.json" % i)[1])
     eq(await t.h1(), ev["title"], "headline"); assert ev["title"] in await p.title()
     eq(await t.ev("scrollY"), 0, "starts at the top"); assert await t.ev("document.activeElement.tagName") == "H1"
@@ -305,6 +316,14 @@ async def national_international_sections(t):
     await t.go("/topics"); await p.locator('main a[href="/section/economy"]').first.click(); await t.until("location.pathname==='/section/economy'")
     await t.go("/storylines"); await p.locator("main a[href^='/storyline/']").first.click(); await t.until("location.pathname.startsWith('/storyline/')")
     await t.until("document.querySelectorAll('main a[href^=\\'/story/\\']').length>=2&&!!document.querySelector('.tl0,.lh')")
+
+
+@check
+async def back_when_photos_fail(t):
+    """Every publication's photograph refused: plain tiles, no empty boxes, and Back still returns to the same place."""
+    t.photos = False
+    await open_story_and_back(t)
+    eq(await t.ev("[...document.querySelectorAll('main .hp img')].filter(i=>i.offsetParent&&i.complete&&!i.naturalWidth).length"), 0, "empty boxes")
 
 
 # 16-19 comparison
