@@ -41,7 +41,7 @@ _QUIET = re.compile(
     r"|terror\w*|militants?|encounter|troops|casualt\w*|wounded|injur\w*|victims?|survivors?|stampede|crash\w*|collision|collid\w*|derail\w*|collaps\w*|capsiz\w*|sink(?:s|ing)|trapped"
     r"|avalanches?|landslides?|earthquakes?|quake|tsunami|cyclone|hurricane|wildfires?|bushfires?|inferno|blaze|flood\w*|hit-and-run|suicid\w*|self-harm|overdose|famine|starv\w*)\b"
     r"|\b(?:strikes?|struck|attacks?|attacked|raids?|war)\b"
-    r"|(?<![\u0900-\u097f])(?:हत्या|मौत|मृत|मारे|मरे|निधन|शव|हमल|गोली|गोलीबारी|धमाक|विस्फोट|बम|युद्ध|जंग|हादस|दुर्घटन|घायल|डूब|आग |भूकंप|बाढ़|भूस्खलन|हिमस्खलन|भगदड़|हिंसा|आतंक|उग्रवाद|मुठभेड़|उत्पीड़न|नाबालिग|तस्करी|यातना|अपहरण|छेड़छाड़|आत्मदाह)", re.I)
+    r"|(?<![\u0900-\u097f])(?:हत्या|मौत|मृत|मारे|मरे|निधन|शव|हमल|गोली|गोलीबारी|धमाक|विस्फोट|बम|युद्ध|जंग|हादस|दुर्घटन|घायल|डूब|आग |भूकंप|बाढ़|भूस्खलन|हिमस्खलन|भगदड़|हिंसा|आतंक|उग्रवाद|मुठभेड़|उत्पीड़न|नाबालिग|मानव तस्करी|यातना|अपहरण|छेड़छाड़|आत्मदाह)", re.I)
 _NOT_QUIET = re.compile(r"\bcyber ?-?attacks?\b|\bransomware attacks?\b|\bheart attack risk\b|\bstrikes? (?:a )?(?:deals?|gold|pacts?|agreements?|balance|chords?)\b|\b(?:hunger|bank|doctors'?|workers'?|union|transport|rail|bus) strikes?\b|\bstruck (?:a )?(?:deals?|pacts?)\b"
                         r"|\b(?:trade|price|tariff|bidding|turf|word) wars?\b|\bwar(?: |-)(?:room|chest)\b|\bverbal attacks?\b|\b(?:market|stock|crypto|bitcoin|price)s? crash\w*\b|\bcrash course\b|\bcollaps\w* (?:deal|talks)\b|\bsurvivor (?:contestant|season)\b|साइबर हमल\w*", re.I)
 _GAME = re.compile(r"^(?:Sports|Entertainment)$")
