@@ -108,6 +108,10 @@ Other photographs come from the reports themselves, loaded from the publication 
 pictures (owner, 31 Dec 2026): publications in PHOTO_PUBLICATIONS (static_pages.py) are shown automatically, any
 other publication's picture only when it is in photos_checked.txt, and never when it is in photos_blocked.txt.
 To look at new ones and fill those lists: tools/ux/check_photos.py (it explains itself at the top).
+Quick tour: static/ui/tour-main.js, tour-words.js, tour.css, joined by reader_ui.py into /static/ui/tour.js and fetched only
+for a reader who may still see it. Margin note by itself for first-time readers; Spotlight only from Settings. It never
+appears on deaths, violence or abuse (data-sens): quiet_stories.txt is where a person corrects that, one line a story.
+To take it away: remove tourMay() at the end of client.js and the button in V.settings, then export.
 Account screens only: React 18, SELF-HOSTED (static/vendor/), static/app.jsx, Tailwind built by the
 vendored standalone CLI, static/styles.css.
 Database: SQLite, D:\Paksh_Data\database\paksh.db (about 930,000 reports and 29,000

@@ -125,6 +125,8 @@ const T={
 "tD":["Dark","गहरा"],
 "tS":["Soft","कोमल"],
 "motion":["Motion","गति"],
+"tourH":["Quick tour","छोटा परिचय"],
+"tourS":["Take a quick tour","छोटा परिचय देखें"],
 "mDev":["Follow device","डिवाइस के अनुसार"],
 "mRed":["Reduced","कम"],
 "mNone":["None","बिल्कुल नहीं"],

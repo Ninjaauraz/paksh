@@ -70,7 +70,7 @@ for i in dict.fromkeys(want):
     full = reader.mark(json.loads(src.read_text(encoding="utf-8")))
     c = X._SHARE and X._SHARE.get(str(i))
     if c:
-        full["share"] = {"og": "/static/og/%s/%s" % (X.share_build.DESIGN, c["f"]), **({"s": 1} if X.share_build.sens(full.get("title"), full.get("title_hi"), full.get("topic")) else {})}
+        full["share"] = {"og": "/static/og/%s/%s" % (X.share_build.DESIGN, c["f"]), **({"s": 1} if X.share_build.sens(full.get("title"), full.get("title_hi"), full.get("topic"), full["id"]) else {})}
     names[i] = {x for b in ("left", "center", "right") for x in (((full.get("coverage") or {}).get(b) or {}).get("sources") or [])}
     X.write_json(out / "data" / "events" / ("%s.json" % i), full)
     html = X._story_html(shell, full, og, reader)

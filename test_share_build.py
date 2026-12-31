@@ -54,6 +54,9 @@ for t in ("Three Die in Nightclub Shooting", "Boy Drowns in River", "Man Held fo
 for t in ("India Wins the Test Match", "Sensex Falls 400 Points", "Cyber Attack on Banks", "Bank Strike on Monday", "RBI Holds Rates", "US and India Strike Deal", "Awards Announced", "Trade War Fears Lift Gold"):
     ok(t, S.sens(t) == 0)
 ok("a goal is not an attack", S.sens("England attack struggles in Sydney", topic="Sports") == 0 and S.sens("Former Captain Dies at 80", topic="Sports") == 1)
+S._SAID.update({7: False, 8: True})
+ok("a person's word on one story wins", S.sens("Blast kills 9", sid=7) == 0 and S.sens("Budget passed", sid="8") == 1 and S.sens("Blast kills 9", sid=9) == 1)
+S._SAID.clear()
 ok("Hindi words, whole words only", S.sens("x", "बम धमाके में मौतें") == 1 and S.sens("x", "नवंबर में मुंबई की योजना") == 0)
 ok("nobody is given the sealed card by a machine", "return 2" not in (ROOT / "share_build.py").read_text(encoding="utf-8"))
 

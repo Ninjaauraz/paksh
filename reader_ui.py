@@ -48,6 +48,12 @@ def sensitive(title, title_hi=""):
                 or ((s.EVENT.search(t) or s.EVENT_HI.search(t)) and (s.HARM.search(t) or s.HARM_HI.search(t))))
 
 
+# The quick tour keeps away from more than a share card does: marking one story too many only makes it point at another.
+_TOUR_QUIET = re.compile(r"\b(?:sexual\w*|cruelty|missing|trag(?:edy|ic)|hunger strike|on fire|engulfs?|blaze|clash(?:es)?|cancer|chemotherapy|hostages?|detention|injur\w+|hospitali[sz]\w+|evict\w+|refugees?|"
+                         r"famine|starv\w+|disaster|floods?|flooding|earthquakes?|cyclone|landslides?|militants?|militia|airstrikes?|missiles?|drones?|troops|ceasefire|execut(?:ed|ion|ions)|stalk\w+|dowry|kidnap\w*|abduct\w*|overdose|bereave\w*|funerals?|mourn\w*|girl'?s? complaint)\b"
+                         r"|(?<![\u0900-\u097F])(?:यौन|लापता|त्रासदी|आग|कैंसर|झड़प|झड़पें|बंधक|घायल|हिरासत|बाढ़|भूकंप|चक्रवात|भूस्खलन|आतंकी|आतंकियों|मिसाइल|ड्रोन|दहेज|अपहरण|शोक|अंतिम संस्कार)(?![\u0900-\u097F])", re.I)
+
+
 class Visuals:
     """story_visuals.json: photographs with a complete licence record, and hand-written figures."""
     NEED = ("wide", "kind", "caption", "caption_hi", "by", "licence", "licence_url")
@@ -93,7 +99,7 @@ class Visuals:
 class Reader:
     def __init__(self, root, out, qualifies, listed=(), old_share=False):
         self.root, self.out, self.qualifies = Path(root), Path(out), qualifies
-        self.listed, self.pubs, self.shots = set(listed), {}, {}
+        self.listed, self.pubs, self.shots, self.quiet = set(listed), {}, {}, set()
         self.ui, self.visuals, self.node = self.root / "static" / "ui", Visuals(self.root), None
         self._assets(old_share)
 
@@ -115,7 +121,12 @@ class Reader:
             raise SystemExit("[reader_ui] the public account settings were not found in static/app.jsx")
         acc = dst / "_account.src.js"
         acc.write_text((self.ui / "account.js").read_text(encoding="utf-8").replace("__SUPABASE_URL__", u[1]).replace("__SUPABASE_KEY__", k[1]), encoding="utf-8")
-        pairs = [(tmp, self.out / "static" / "app.js"), (acc, dst / "account.js"), (self.ui / "search.js", dst / "search.js"), (self.ui / "pre.js", dst / "_pre.js")]
+        # the quick tour: its words and its code become one file, loaded only for readers who may see it
+        tour = dst / "_tour.src.js"
+        tour.write_text("var PakshTour=(function(){\n" + re.sub(r"^export ", "", (self.ui / "tour-words.js").read_text(encoding="utf-8"), flags=re.M)
+                        + re.sub(r"^export ", "", re.sub(r"^import .*$", "", (self.ui / "tour-main.js").read_text(encoding="utf-8"), flags=re.M), flags=re.M)
+                        + "\nreturn{mount,Tour,SITE,STR}})();\nwindow.PakshTour=PakshTour;\n", encoding="utf-8")
+        pairs = [(tour, dst / "tour.js"), (tmp, self.out / "static" / "app.js"), (acc, dst / "account.js"), (self.ui / "search.js", dst / "search.js"), (self.ui / "pre.js", dst / "_pre.js")]
         r = subprocess.run(["node", "-e", _BABEL, str(babel)] + [str(x) for p in pairs for x in p], capture_output=True, text=True, encoding="utf-8")
         if r.returncode:
             raise SystemExit("[reader_ui] script build failed:\n" + r.stderr)
@@ -125,10 +136,11 @@ class Reader:
         shared = self._css("shared.css")
         for name in ("focus", "wall"):      # one file per view: the first page needs exactly one stylesheet
             (dst / (name + ".css")).write_text(shared + self._css(name + ".css"), encoding="utf-8")
-        for n in ("_app.src.js", "_account.src.js", "_pre.js", "shared.css", "strings.js", "views.js", "client.js", "pre.js"):
+        (dst / "tour.css").write_text(self._css("tour.css"), encoding="utf-8")
+        for n in ("_tour.src.js", "tour-words.js", "tour-main.js", "_app.src.js", "_account.src.js", "_pre.js", "shared.css", "strings.js", "views.js", "client.js", "pre.js"):
             (dst / n).unlink(missing_ok=True)
         h = hashlib.sha256()
-        for f in (self.out / "static" / "app.js", dst / "account.js", dst / "search.js", dst / "focus.css", dst / "wall.css"):
+        for f in (self.out / "static" / "app.js", dst / "account.js", dst / "search.js", dst / "focus.css", dst / "wall.css", dst / "tour.js", dst / "tour.css"):
             h.update(f.read_bytes())
         self.q = "?v=" + h.hexdigest()[:10]
         self.csp_hash = "'sha256-%s'" % base64.b64encode(hashlib.sha256(self.pre.encode("utf-8")).digest()).decode()
@@ -180,6 +192,10 @@ class Reader:
         for k, v in (("gap_side", g), ("lim_side", l), ("visual", self.visuals.photo(full["id"]))):
             if v is not None:
                 full[k] = v
+        import share_build           # it imports this module
+        if share_build.sens(full.get("title"), full.get("title_hi"), full.get("topic"), full["id"]) or full["id"] not in share_build._SAID and _TOUR_QUIET.search("%s | %s" % (full.get("title") or "", full.get("title_hi") or "")) or full["id"] not in share_build._SAID and {"allegations", "casualties"} & set(full.get("notes") or []):
+            full["quiet"] = 1        # deaths, violence, abuse: the quick tour says nothing here
+            self.quiet.add(full["id"])
         if full.get("photo"):
             self.shots[full["id"]] = {"u": full["photo"]["u"], "r": 1}
         # counted publications that have no entry on the publications page: named, but not linked to a page that is not there
@@ -209,6 +225,8 @@ class Reader:
             r["l"] = l
         if sensitive(e.get("title"), e.get("title_hi")):
             r["s"] = 1
+        if e["id"] in self.quiet:
+            r["q"] = 1
         v = self.tile(e["id"])
         if v:
             r["v"] = v

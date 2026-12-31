@@ -50,13 +50,15 @@ class T:
     def __init__(s, browser, view):
         s.b, s.v, s.errs, s.other = browser, view, [], "D" if view == "A" else "A"
 
-    async def open(s, path="/", store=None, w=390, h=844, first=False, js=True, init="", **k):
+    async def open(s, path="/", store=None, w=390, h=844, first=False, js=True, init="", tour=False, **k):
         k.setdefault("reduced_motion", "no-preference")
         s.c = await s.b.new_context(viewport={"width": w, "height": h}, java_script_enabled=js, locale="en-IN", **k)
         await s.c.route(re.compile(r"^https?://(?!127\.0\.0\.1)"), s.outside)
         if not first:
             st = {"x": s.v, "a": "", "c": s.v, "lang": "en", **(store or {})}
             await s.c.add_init_script("if(location.origin==='%s'&&!localStorage.getItem('paksh:v1'))localStorage.setItem('paksh:v1',%s)" % (B, json.dumps(json.dumps(st))))
+        if not tour:         # the quick tour has its own checks; elsewhere the reader has already skipped it
+            await s.c.add_init_script("try{if(location.origin==='%s'&&!localStorage.getItem('paksh:tour'))localStorage.setItem('paksh:tour','{\"v\":1,\"end\":\"skip\"}')}catch(e){}" % B)
         if init:
             await s.c.add_init_script(init)
         s.p = await s.c.new_page()
@@ -520,6 +522,108 @@ SHARES = "window.__s=[];Object.defineProperty(navigator,'share',{configurable:tr
 CLIP = "window.__c=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:s=>{__c.push(s);return %s}}});"
 FULL = next((r["i"] for r in HOME["rows"] if len(((json.loads(get("/data/events/%d.json" % r["i"])[1]).get("share") or {}).get("dl") or {}).get("en", {})) == 4), 0)
 say = lambda t: t.p.locator('[data-sh="nt"]').inner_text()
+
+
+# the quick tour
+QT = "(()=>{const q=document.querySelector('.qt'),n=q&&!q.hidden&&q.querySelector('.qt-n.on');return n?q.querySelector('.qt-h').textContent:''})()"
+OPEN = next((r["i"] for r in HOME["rows"] if not r.get("q") and all(r["n"])), 0)
+SENS = next((r["i"] for r in HOME["rows"] if r.get("q")), 0)
+RECORD = "JSON.parse(localStorage.getItem('paksh:tour')||'{}')"
+
+
+async def note(t, text, ms=6000):
+    await t.p.wait_for_function("t=>%s===t" % QT, arg=text, timeout=ms)
+
+
+async def tour_press(t, a):
+    await t.p.locator('.qt [data-a="%s"]' % a).click()
+
+
+@check
+async def tour_story(t):
+    """A first visit: one note, by itself, over a page that stays usable. The tour's Back goes back a step, not a page."""
+    p = await t.open("/story/%d" % OPEN, tour=True); await note(t, "Read once."); u = p.url
+    assert not await t.ev("document.getElementById('root').inert") and not await t.ev("!!document.activeElement.closest('.qt')")
+    await tour_press(t, "next"); await note(t, "Who covered it?"); await tour_press(t, "back"); await note(t, "Read once."); eq(p.url, u, "still on the story")
+    await tour_press(t, "skip"); await t.until(QT + "===''"); eq(await t.ev(RECORD + ".end"), "skip"); eq(p.url, u)
+    for a in ("/", "/story/%d" % OPEN, "/blindspot"):
+        await p.goto(B + a); await p.wait_for_timeout(1500); eq(await t.ev(QT), "", "never again after Skip"); eq(await t.ev("!!window.PakshTour"), False, "its files are not even fetched")
+
+
+@check
+async def tour_one_a_visit(t):
+    p = await t.open("/story/%d" % OPEN, tour=True); await note(t, "Read once.")
+    await p.goto(B + "/blindspot"); await p.wait_for_timeout(2600); eq(await t.ev(QT), "", "a second page without Next: nothing")
+    await p.goto(B + "/story/%d" % OPEN); await p.wait_for_timeout(2200); eq(await t.ev(QT), "", "the same part again: nothing")
+
+
+@check
+async def tour_quiet_stories(t):
+    """Deaths, violence, abuse; and a page that is not a story, the front page or Coverage Gaps."""
+    if SENS:
+        p = await t.open("/story/%d" % SENS, tour=True); eq(await p.locator("main.art[data-sens]").count(), 1); await p.wait_for_timeout(2600); eq(await t.ev(QT), "", "a quiet story"); await t.c.close()
+    for a in ("/about", "/corrections", "/search?q=court", "/story/999999999"):
+        p = await t.open(a, tour=True); await p.wait_for_timeout(1900); eq(await t.ev(QT), "", a); await t.c.close()
+    p = await t.open("/", tour=True)
+    for _ in range(8):
+        await t.ev("scrollBy(0,500),0"); await p.wait_for_timeout(1250)
+        if await t.ev(QT):
+            break
+    eq(await t.ev(QT), "One story. Many sources.")
+    r = await t.ev("(()=>{const r=document.querySelector('.qt-r').getBoundingClientRect(),e=document.elementsFromPoint(r.x+r.width/2,r.y+r.height/2).map(z=>z.closest('[data-tour=story]')).find(Boolean);return[e.dataset.sens||'',+e.dataset.n]})()")
+    assert r[0] == "" and r[1] >= 3, r
+
+
+@check
+async def tour_spotlight(t):
+    """Settings, then every step to Coverage Gaps by the site's own links. The page behind is off, the focus is inside, and all is given back."""
+    p = await t.open("/settings", tour=True); await p.locator("[data-tour-open]").click()
+    for text, go in (("One story. Many sources.", "next"), ("Make Paksh yours.", "back"), ("One story. Many sources.", "next"), ("Make Paksh yours.", "next"), ("Read once.", "next"), ("Who covered it?", "next"), (None, "next"), ("What\u2019s missing?", "next")):
+        if text:
+            await note(t, text, 9000)
+        else:
+            await p.wait_for_function("a=>%s&&!a.includes(%s)" % (QT, QT), arg=["Who covered it?"])
+        await p.wait_for_timeout(350); assert await t.ev("document.getElementById('root').inert&&!!document.activeElement.closest('.qt')"), "inside at: %s" % text
+        await tour_press(t, go)
+    await t.until(QT + "===''"); assert p.url.endswith("/blindspot"), p.url
+    eq(await t.ev("document.getElementById('root').inert"), False); eq(await t.ev(RECORD + ".end"), "manual"); await p.keyboard.press("Tab")
+
+
+@check
+async def tour_waits(t):
+    """An open sheet comes first: the note hides, the page behind the sheet stays off, and the same step comes back."""
+    p = await t.open("/story/%d" % OPEN, tour=True); await note(t, "Read once."); await t.act("sheet", "share"); await t.until(QT + "===''||document.querySelector('.qt').hidden"); await p.wait_for_timeout(400)
+    eq(await t.ev("document.getElementById('root').inert"), True, "the sheet keeps the page off"); await p.keyboard.press("Escape"); await note(t, "Read once."); eq(await t.ev("document.getElementById('root').inert"), False)
+    await p.keyboard.press("Escape"); await t.until(QT + "===''"); eq(await t.ev(RECORD + ".end"), "close")
+
+
+@check
+async def tour_language_and_view(t):
+    p = await t.open("/story/%d" % OPEN, tour=True); await note(t, "Read once."); await t.act("lang"); await note(t, "\u090f\u0915 \u092c\u093e\u0930 \u092a\u0922\u093c\u0947\u0902\u0964"); eq(await t.ev("document.querySelector('.qt').lang"), "hi")
+    await t.view("A" if t.v == "D" else "D"); assert not await t.ev("scrollX")
+
+
+@check
+async def tour_no_storage(t):
+    no = "for(const k of['localStorage','sessionStorage'])Object.defineProperty(window,k,{get(){throw new Error('no')}});"
+    p = await t.open("/story/%d" % OPEN, first=True, tour=True, init=no); await p.wait_for_timeout(2200); eq(await t.ev(QT), "", "nothing by itself")
+    await p.goto(B + "/settings"); await p.locator("[data-tour-open]").click(); await t.until(QT + "!==''"); await p.wait_for_timeout(300); await tour_press(t, "next"); await p.wait_for_timeout(500); await tour_press(t, "next")
+    await p.wait_for_url("**/story/*"); await t.until(QT + "!==''"); assert "#" not in p.url, p.url
+
+
+@check
+async def tour_small_and_large(t):
+    for w, h, size in ((320, 640, 200), (390, 844, 100), (844, 390, 100), (1280, 860, 130)):
+        p = await t.open("/story/%d" % OPEN, w=w, h=h, tour=True, store={"p": {"size": size, "motion": "none"}})
+        for _ in range(6):          # the summary line may be below the first screen: the note comes when it is in view and the reader has not begun the text
+            await p.wait_for_timeout(1300)
+            if await t.ev(QT):
+                break
+            await t.ev("scrollBy(0,60),0")
+        if await t.ev(QT):
+            b = await t.ev("(()=>{const r=document.querySelector('.qt-n').getBoundingClientRect();return[r.left,r.top,r.right,r.bottom,innerWidth,innerHeight]})()"); assert b[0] >= 0 and b[1] >= 0 and b[2] <= b[4] + 1 and b[3] <= b[5] + 1, (w, b)
+            assert await t.ev("[...document.querySelectorAll('.qt-c button,.qt-x')].filter(b=>b.getClientRects().length).every(b=>b.offsetHeight>=44&&b.offsetWidth>=44)"), "buttons a finger can hit"
+        assert w > 320 or await t.ev("document.documentElement.scrollWidth-innerWidth") <= 1; await t.c.close()
 
 
 @check

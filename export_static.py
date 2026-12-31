@@ -1715,7 +1715,7 @@ def _export():
             reader.mark(full)
             if _SHARE is not None and _SHARE.get(str(e["id"])):
                 full["share"] = {"og": "/static/og/%s/%s" % (share_build.DESIGN, _SHARE.get(str(e["id"]))["f"])}
-                if share_build.sens(full.get("title"), full.get("title_hi"), full.get("topic")):
+                if share_build.sens(full.get("title"), full.get("title_hi"), full.get("topic"), full.get("id")):
                     full["share"]["s"] = 1
             write_json(OUT / "data" / "events" / f"{e['id']}.json", full)
             sp = OUT / "story" / f"{e['id']}.html"

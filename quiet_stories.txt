@@ -1,0 +1,2 @@
+# Stories a person has checked. One a line: the number, then quiet or normal, and nothing about why.
+# quiet: a plain share card, and the quick tour never points at it. normal: the word lists were wrong about it.
