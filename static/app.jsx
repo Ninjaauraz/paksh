@@ -4005,7 +4005,8 @@ const {useState,useEffect,useMemo,useRef}=React;
       useEffect(()=>{ if(route.view==="story"&&route.id&&auth&&detail[route.id]&&detail[route.id]!==STORY_NOT_FOUND){ recordRead(toCard(detail[route.id],lang)); } },[route.view,route.id,auth,detail]);
 
       const t=TOKENS.light;
-      const nav=(path)=>{ const cur=window.location.pathname+window.location.search; if(cur!==path){ window.history.pushState(null,"",path); } setRoute(parsePath()); };
+      // UX-004: this bundle now serves only the account screens (static/account.html). Everything else is an ordinary page.
+      const nav=(path)=>{ if(!/^\/(login|account|lens|my-paksh)(\/|$|\?)/.test(path)){ window.location.assign(path); return; } const cur=window.location.pathname+window.location.search; if(cur!==path){ window.history.pushState(null,"",path); } setRoute(parsePath()); };
       const go=(v)=> nav(v==="home"?"/":"/"+v);
       const open=(id)=>{ track("story_open",{device:deviceClass()}); nav("/story/"+encodeURIComponent(id)); };
       const goTopic=(tp)=> nav("/topic/"+encodeURIComponent(tp));

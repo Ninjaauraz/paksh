@@ -1,0 +1,21 @@
+{
+ "_about": "Photographs and figures chosen by hand for story tiles (UX-004). A photograph needs every field filled: file, caption in both languages, photographer, licence with its address, source page. 'kind' is file or representative and the caption must say so. A story without an entry is shown as type only, which is a finished design, not a gap. 'numbers' are for the Wall view; the build drops one whose digits are not in the story's own text.",
+ "photos": {
+  "dhaka": {"wide": "dhaka.jpg", "tall": "dhakap.jpg", "kind": "file", "caption": "Dhaka skyline, July 2023. File photograph, not of the events described.", "caption_hi": "ढाका का आसमान, जुलाई 2023। फाइल फोटो, वर्णित घटनाओं की नहीं।", "by": "Wasiul Bahar", "licence": "CC BY-SA 4.0", "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/", "source": "https://commons.wikimedia.org/wiki/File:Dhaka_skyline_at_golden_hour_06.jpg", "position": "50% 70%"},
+  "kyiv": {"wide": "kyiv.jpg", "tall": "kyivp.jpg", "kind": "file", "caption": "Podil district, Kyiv, February 2020. File photograph.", "caption_hi": "पोडिल, कीव, फरवरी 2020। फाइल फोटो।", "by": "spoilt.exile", "licence": "CC BY-SA 2.0", "licence_url": "https://creativecommons.org/licenses/by-sa/2.0/", "source": "https://commons.wikimedia.org/wiki/Special:Redirect/page/116418505", "position": "60% 50%"},
+  "snow": {"wide": "snow.jpg", "kind": "file", "light": true, "caption": "The Pahalgam valley in winter, January 2014. File photograph.", "caption_hi": "सर्दियों में पहलगाम घाटी, जनवरी 2014। फाइल फोटो।", "by": "Rhythemvatsa", "licence": "CC BY-SA 4.0", "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/", "source": "https://commons.wikimedia.org/wiki/File:Snowland,_pahalgam.jpg", "position": "30% 60%"},
+  "metro": {"wide": "metro.jpg", "kind": "file", "caption": "M.G. Road station, Bengaluru, October 2024. File photograph.", "caption_hi": "एम.जी. रोड स्टेशन, बेंगलुरु, अक्टूबर 2024। फाइल फोटो।", "by": "Gpkp", "licence": "CC BY-SA 4.0", "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/", "source": "https://commons.wikimedia.org/wiki/Special:Redirect/page/154346553", "position": "40% 60%"},
+  "dish": {"wide": "dish.jpg", "kind": "representative", "caption": "A satellite dish at Pheriche, Nepal, October 2009. Representative photograph.", "caption_hi": "फेरिचे, नेपाल में सैटेलाइट डिश, अक्टूबर 2009। प्रतीकात्मक फोटो।", "by": "Vyacheslav Argenberg", "licence": "CC BY 4.0", "licence_url": "https://creativecommons.org/licenses/by/4.0/", "source": "https://commons.wikimedia.org/wiki/File:Pheriche,_Satellite_dish,_Nepal.jpg", "position": "76% 40%"},
+  "rbi": {"wide": "rbi.jpg", "kind": "file", "caption": "Reserve Bank of India, Mumbai, November 2019. File photograph.", "caption_hi": "भारतीय रिजर्व बैंक, मुंबई, नवंबर 2019। फाइल फोटो।", "by": "Sailko", "licence": "CC BY 3.0", "licence_url": "https://creativecommons.org/licenses/by/3.0/", "source": "https://commons.wikimedia.org/wiki/File:Mumbai,_reserve_bank_of_india_01.jpg", "position": "45% 60%"},
+  "rail": {"wide": "rail.jpg", "kind": "file", "caption": "A Vande Bharat train at Anand Vihar Terminal, Delhi, January 2024. File photograph.", "caption_hi": "आनंद विहार टर्मिनल, दिल्ली पर वंदे भारत ट्रेन, जनवरी 2024। फाइल फोटो।", "by": "Ravi Dwivedi", "licence": "CC BY-SA 4.0", "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/", "source": "https://commons.wikimedia.org/wiki/File:Vande_Bharat_Express_train.jpg", "position": "45% 60%"}
+ },
+ "stories": {"33210": "dhaka", "33397": "kyiv", "33256": "snow", "33263": "metro", "33450": "dish", "33427": "rbi", "33441": "rail"},
+ "numbers": {
+  "32695": ["$162m", "$162m", "value of the servers named in the charges", "आरोपों में शामिल सर्वरों का मूल्य"],
+  "31584": ["₹100", "₹100", "a day for every late refund", "हर दिन, रिफंड में देरी पर"],
+  "32710": ["₹92.54 crore", "₹92.54 करोड़", "the sum in the fraud case", "धोखाधड़ी मामले की रकम"],
+  "33238": ["₹10 lakh", "₹10 लाख", "fine each for Rapido and Ola", "रैपिडो और ओला, प्रत्येक पर जुर्माना"],
+  "33229": ["10%", "10%", "fall in the share price", "शेयर की कीमत में गिरावट"],
+  "33254": ["605", "605", "satellites planned around the Moon", "चंद्रमा के चारों ओर प्रस्तावित उपग्रह"]
+ }
+}

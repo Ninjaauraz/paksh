@@ -36,6 +36,7 @@ import database
 import editorial
 import hindi_text
 import paksh_paths
+import reader_ui
 import static_pages as pages
 from database import (
     init_db, get_all_events, get_blindspot_events, get_topics, get_events_by_ids,
@@ -94,9 +95,8 @@ SRC_FIELDS = ("id", "name", "language", "region", "website", "ownership", "owner
 
 
 # In-app screens with no page of their own: served by app.html (noindex).
-SEARCH_PRELOAD = "".join('<link rel="preload" href="/data/%s.json" as="fetch" crossorigin="anonymous"/>\n' % n
-                         for n in ("search-index", "front", "topics", "sources", "storylines", "sections", "freshness"))
-APP_ONLY_ROUTES = ("search", "login", "settings", "account", "saved", "lens", "my-paksh")
+APP_ONLY_ROUTES = ("login", "account", "lens", "my-paksh")   # the account screens, still the earlier app (static/account.html)
+PRIVATE_PAGES = ("search", "saved", "settings")              # pages of their own, never for search engines
 
 
 @timings.timed("json_write")
@@ -486,11 +486,10 @@ def _story_og_image(ev, og_ids):
 
 
 @timings.timed("story_html")
-def _story_html(shell, ev, og_ids=None):
+def _story_html(shell, ev, og_ids=None, reader=None):
     """The app shell rewritten for ONE story: its own title / description / OG /
-    canonical / NewsArticle JSON-LD, and the loading skeleton in #root replaced by
-    real HTML (headline + summary + bias breakdown) that crawlers see before JS runs.
-    React still boots and replaces it with the full interactive view."""
+    canonical / NewsArticle JSON-LD, and the finished page in #root (headline, summary, counts,
+    comparison, original reports) from reader_ui.py. Without `reader` only the head is made."""
     sid = ev["id"]
     url = "%s/story/%s" % (SITE_URL, sid)
     headline = (ev.get("title") or "Paksh story").strip()
@@ -583,87 +582,9 @@ def _story_html(shell, ev, og_ids=None):
     shell = shell.replace("</head>",
                           '<script type="application/ld+json">%s</script>\n</head>' % _jsonld, 1)
 
-    # crawlable body in place of the skeleton
-    e2 = lambda x: _html.escape(str(x or ""))
-    rows = []
-    for key, label in (("left", "Left"), ("center", "Centre"),
-                       ("right", "Right"), ("international", "International")):
-        block = cov.get(key, {}) or {}
-        c = block.get("count", 0)
-        if not c:
-            continue
-        names = block.get("sources", []) or []
-        # ONE VOTE PER OWNER: group co-owned mastheads so the crawlable HTML shows
-        # both papers but makes clear they count once (matches the app + the bar).
-        # International is not a vote, so it is never grouped.
-        if key == "international":
-            head = "%s (%d)" % (label, c)
-            listing = e2(", ".join(names))
-        else:
-            groups = _group_by_owner(names)
-            parts = []
-            for owner, members in groups.items():
-                if len(members) > 1:
-                    parts.append("%s <em>(%s &mdash; 1 vote)</em>"
-                                 % (e2(" · ".join(members)), e2(owner)))
-                else:
-                    parts.append(e2(members[0]))
-            listing = ", ".join(parts)
-            head = ("%s (%d)" % (label, c) if c == len(names)
-                    else "%s (%d votes, %d outlets)" % (label, c, len(names)))
-        rows.append("<li><strong>%s:</strong> %s</li>" % (head, listing))
-    bias_html = ('<ul style="margin:0;padding-left:1.1em;font-size:14px;line-height:1.7">%s</ul>'
-                 % "".join(rows)) if rows else ""
-    # Links to the original reports, one per publication, for search engines and readers without JavaScript.
-    _seen, _links = set(), []
-    for _s in (ev.get("sources") or []):
-        _u, _n = (_s or {}).get("publisher_url") or (_s or {}).get("url") or "", (_s or {}).get("source") or ""
-        if _u.startswith(("http://", "https://")) and _s.get("headline") and _n not in _seen and len(_links) < 8:
-            _seen.add(_n)
-            _links.append('<li><a href="%s" rel="noopener">%s</a>, %s</li>' % (esc(_u), e2(_s["headline"]), e2(_n)))
-    if _links:
-        bias_html += '<h2 style="font-size:16px;margin:1.6em 0 .4em">Original reports</h2><ul style="padding-left:1.1em;font-size:14px;line-height:1.7">%s</ul>' % "".join(_links)
-
-    # A static, crawlable bias PILL whose segment sizes are the REAL distinct-owner counts
-    # (flex-grow = count; never hardcoded) - same solid-fill, no-hatch, no-percentage language
-    # as the client's BiasPill (static/app.jsx, PILL_COLOR), not the retired textured bar.
-    # React replaces this with the interactive pill on load; crawlers / no-JS readers see this.
-    _pill_color = {"left": "#587A91", "center": "#6F6B61", "right": "#A46149"}
-    _bcounts = {k: (cov.get(k, {}) or {}).get("count", 0) for k in ("left", "center", "right")}
-    _present = [k for k in ("left", "center", "right") if _bcounts[k] > 0]
-    if _present:
-        segs = "".join(
-            '<div style="flex-grow:%d;flex-basis:0;background:%s"></div>' % (_bcounts[k], _pill_color[k])
-            for k in _present
-        )
-        bar_html = (
-            '<div style="display:flex;width:100%%;overflow:hidden;height:8px;border-radius:999px;'
-            'background:#D8D3C6;margin-bottom:6px">%s</div>'
-            '<div style="font:500 10px/1 \'IBM Plex Mono\',monospace;letter-spacing:.04em;'
-            'color:#8A8371;margin:0 0 20px">L %d C %d R %d</div>'
-        ) % (segs, _bcounts["left"], _bcounts["center"], _bcounts["right"])
-    else:
-        bar_html = ""
-
-    body = (
-        '<main style="max-width:44rem;margin:0 auto;padding:88px 1rem 48px;'
-        'font-family:\'Source Serif 4\',Georgia,serif;color:#3A372F">'
-        '<p style="font:500 11px/1.4 \'IBM Plex Mono\',monospace;letter-spacing:.14em;'
-        'text-transform:uppercase;color:#8A8371;margin:0">%s &middot; %s</p>'
-        '<h1 style="font:600 32px/1.16 \'Source Serif 4\',Georgia,serif;letter-spacing:-.014em;'
-        'margin:.35em 0 .55em;color:#15140F">%s</h1>'
-        '<p style="font:400 17px/1.66 \'Source Serif 4\',Georgia,serif;color:#26241E">%s</p>'
-        '<h2 style="font:600 12px/1.3 \'IBM Plex Sans\',system-ui,sans-serif;letter-spacing:.14em;'
-        'text-transform:uppercase;margin:2em 0 .9em;color:#15140F">How outlets across the spectrum covered it</h2>'
-        '%s%s'
-        '<p style="margin-top:1.6em;font:500 13px/1.4 \'IBM Plex Sans\',system-ui,sans-serif">'
-        '<a href="%s/" style="color:#15140F">More balanced coverage on Paksh &rarr;</a></p>'
-        '</main>'
-    ) % (e2(ev.get("topic") or ""), e2(ev.get("region") or "India"),
-         e2(headline), e2(summ), bar_html, bias_html, SITE_URL)
-    head, rest = shell.split('<div id="root">', 1)
-    _, tail = rest.split('<script src="/static/app.js"></script>', 1)
-    return head + '<div id="root">' + body + '</div>\n<script src="/static/app.js"></script>' + tail
+    if reader is None:
+        return shell
+    return reader.page(shell, "story", ev, "/data/events/%s.json" % sid)
 
 
 def _page_meta_html(shell, title, description, canonical_url, noindex=False):
@@ -706,15 +627,49 @@ def _page_meta_html(shell, title, description, canonical_url, noindex=False):
     return shell
 
 
+# Pages at one fixed address each, in the sitemap. (The private ones are PRIVATE_PAGES.)
+HUB_PAGES = ("national", "international", "topics", "all-topics", "blindspot", "storylines", "sources", "about", "method",
+             "corrections", "contact", "advertise", "privacy", "support")
+
+
+def _write_reader_pages(reader, shell, account_shell, d):
+    """Write /data/ui/*.json and every page that is not a story. Also used by tools/ux/build_light.py, which makes a copy
+    of the site from its own data files without the database."""
+    def details(ids):
+        out = {}
+        for i in ids:
+            f = OUT / "data" / "events" / ("%s.json" % i)
+            if f.is_file():
+                out[i] = json.loads(f.read_text(encoding="utf-8"))
+        return out
+    d = dict(d, details=details)
+    made = reader_ui.write_models(reader, d)
+    n = 0
+    for p in reader_ui.site_pages(reader, d, made, lambda *c: pages.breadcrumb(SITE_URL, *c)):
+        html = _page_meta_html(shell, title=p["title"], description=p["desc"], canonical_url=(SITE_URL + p["path"]) if p["path"] else None, noindex=not p["path"])
+        if p["view"] == "search":
+            html = html.replace("</head>", reader_ui.SEARCH_PRELOAD + "</head>", 1)
+        f = OUT / p["file"]
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(reader.page(html, p["view"], p["model"], p["api"], p.get("code"), p.get("ld")), encoding="utf-8")
+        n += 1
+    (OUT / "index.html").write_text(reader.page(shell, "home", made["home"], "/data/ui/home.json"), encoding="utf-8")
+    acc = _page_meta_html(account_shell, title="Paksh", description="Paksh", canonical_url=None, noindex=True)
+    (OUT / "account.html").write_text(acc, encoding="utf-8")
+    print("  reader pages: home and %d others" % n)
+    import section_rank
+    return [(k.replace("_", "-"), v["label"]) for k, v in section_rank.SECTIONS.items()]
+
+
 def _precompile_jsx():
-    """Compile static/app.jsx (JSX) to _site/static/app.js (plain React.createElement JS)
+    """Compile static/app.jsx (JSX) to _site/static/account.js (plain React.createElement JS; the account screens)
     with the vendored Babel UMD, so the browser never downloads or runs Babel. Fails LOUDLY
     if node or the vendored babel is missing, or the transform errors - a broken build must
     never be published."""
     import subprocess
     babel = ROOT / "vendor" / "babel.min.js"
     src = ROOT / "static" / "app.jsx"
-    out = OUT / "static" / "app.js"
+    out = OUT / "static" / "account.js"
     if not babel.exists():
         raise SystemExit("[export] missing vendor/babel.min.js - run:\n"
                          "  curl -sL https://unpkg.com/@babel/standalone@7.24.7/babel.min.js -o vendor/babel.min.js")
@@ -729,14 +684,14 @@ def _precompile_jsx():
                             str(ROOT / "static" / "vendor")],
                            capture_output=True, text=True)
     except FileNotFoundError:
-        raise SystemExit("[export] node not found on PATH - required to precompile app.jsx -> app.js")
+        raise SystemExit("[export] node not found on PATH - required to precompile app.jsx -> account.js")
     if r.returncode != 0:
         raise SystemExit("[export] JSX precompile failed:\n" + (r.stderr or r.stdout))
-    # ship app.js only: drop the JSX source that copytree placed in the output
+    # ship account.js only: drop the JSX source that copytree placed in the output
     jsx_copy = OUT / "static" / "app.jsx"
     if jsx_copy.exists():
         jsx_copy.unlink()
-    print(f"  precompiled app.jsx -> app.js ({out.stat().st_size} bytes)")
+    print(f"  precompiled app.jsx -> account.js ({out.stat().st_size} bytes)")
 
 
 def _build_tailwind():
@@ -1329,14 +1284,17 @@ def _export():
         # URL. The real homepage is written below from a freshly-read, substituted copy, so this
         # one is just dropped (same idiom as the JSX-source cleanup right after it).
         (OUT / "static" / "index.html").unlink()
-        _precompile_jsx()   # static/app.jsx -> _site/static/app.js (no Babel shipped to browser)
+        (OUT / "static" / "account.html").unlink()
+        _precompile_jsx()   # static/app.jsx -> _site/static/account.js (no Babel shipped to browser)
         _build_tailwind()   # -> _site/static/tailwind.css (no cdn.tailwindcss.com at runtime)
         # the served shell: inject the real domain so canonical / OG / sitemap all agree.
         # Flip SITE_URL (above) when you cut over to paksh.news - nothing else to edit.
         host = SITE_URL.split("://", 1)[-1].rstrip("/")
         shell = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         shell = shell.replace("https://paksh.vercel.app", SITE_URL).replace("paksh.vercel.app", host)
-        (OUT / "index.html").write_text(shell, encoding="utf-8")
+        account_shell = (ROOT / "static" / "account.html").read_text(encoding="utf-8")
+        reader = reader_ui.Reader(ROOT, OUT, _gap_qualifies)
+        shell = reader.shell(shell)
 
         # 2) the data the SPA reads (mirrors the API exactly)
         timings.mark("db_read")
@@ -1618,10 +1576,11 @@ def _export():
                         full["story_context"] = sc
                 except Exception:
                     pass  # non-fatal - see comment above
+            reader.mark(full)
             write_json(OUT / "data" / "events" / f"{e['id']}.json", full)
             sp = OUT / "story" / f"{e['id']}.html"
             sp.parent.mkdir(parents=True, exist_ok=True)
-            sp.write_text(_story_html(shell, full, og_ids), encoding="utf-8")
+            sp.write_text(_story_html(shell, full, og_ids, reader), encoding="utf-8")
             story_urls.append((f"{SITE_URL}/story/{e['id']}", full.get("published_at") or full.get("created_at") or ""))
         if sm_conn is not None:
             sm_conn.close()
@@ -1647,161 +1606,21 @@ def _export():
                            {"topic": _name, "counts": _langs, "more": len(_trows) > len(_tfirst), "events": _tfirst})
                 write_json(OUT / "data" / "topics" / f"{pages.topic_file(_name)}-all.json", {"topic": _name, "counts": _langs, "events": _trows})
 
-        _by_id = {e["id"]: e for e in events}
-
-        # 3b) Phase 40B: self-canonical HTML for topic + section hub pages, so they stop
-        # inheriting the homepage's canonical (the verified Phase 40A conflict: these were
-        # in the sitemap AND declaring themselves a duplicate of "/" at the same time).
-        # Content stays client-rendered exactly as before (in scope: metadata/canonical
-        # only, not a content/SSR change) - _page_meta_html() only rewrites <title>/
-        # description/canonical/OG, never #root. File names use the SAME percent-encoding
-        # as the sitemap/router already use for topic URLs (urllib.parse.quote), so the
-        # Vercel route below matches byte-for-byte with no decode/re-encode ambiguity.
+        # 3b) every other page (home, lists, sections, topics, developing stories, publications, information pages, 404),
+        # each with its own title, description and address. See reader_ui.site_pages().
+        timings.mark("reader_pages")
         from urllib.parse import quote as _quote
-        topic_names_sorted = sorted({e.get("topic") for e in events if e.get("topic")})
-        _DESC = "News with context"
-        for name in topic_names_sorted:
-            enc = _quote(name, safe="")
-            _tnew = [feed_row(x, story_map, _now) for x in sorted((x for x in _by_topic[name] if (x.get("lang") or "en") == "en"), key=lambda x: x.get("published_at") or "", reverse=True)[:40]]
-            tp = OUT / "topic" / f"{enc}.html"
-            tp.parent.mkdir(parents=True, exist_ok=True)
-            tp.write_text(pages.set_body(_page_meta_html(
-                shell,
-                title="%s | Paksh" % name,
-                description="How India's media — Left, Centre and Right — covers %s news, in English and Hindi." % name,
-                canonical_url="%s/topic/%s" % (SITE_URL, enc),
-            ), pages.page_body(_html.escape(name), ["The latest %s stories, and how publications rated Left, Centre and Right covered each one." % _html.escape(name)],
-                            pages.lead_story(_tnew[0], 26, 1.1) if _tnew else "", pages.story_list(_tnew[1:40])),
-               pages.breadcrumb(SITE_URL, ("Paksh", "/"), ("Topics", "/all-topics"), (name, "/topic/" + enc))), encoding="utf-8")
-        # Phase 40B: titles match the CLIENT's own title effect for each route exactly
-        # (static/app.jsx's document.title useEffect) - /about's own nav label is
-        # "Method", not "About", so the static and post-hydration titles agree instead
-        # of a crawler and a real visitor seeing two different titles for the same URL.
-        timings.mark("publication_pages")
-        _section_pages = [
-            ("topics", "Sections | Paksh"),
-            # Regression fix: /all-topics restores the raw-topic hub + Follow Topic as a
-            # reachable page now that /topics itself shows the new editorial taxonomy - same
-            # self-canonical treatment as every other fixed hub page here.
-            ("all-topics", "All Topics | Paksh"),
-            ("blindspot", "Coverage Gaps | Paksh"),
-            ("about", "Method | Paksh"),
-            ("sources", "Sources | Paksh"),
-            ("support", "Support | Paksh"),
-            ("storylines", "Developing Stories | Paksh"),
-            ("contact", "Contact | Paksh"),
-            ("privacy", "Privacy | Paksh"),
-        ]
-        # Every hub now carries its own description and readable text. Before this they shared the three-word
-        # description "News with context", and contact/privacy/storylines declared themselves copies of the homepage.
-        _front = pages.front_order(recent_rows)
-        _method = [
-            "Paksh groups reports of the same event from many publications and shows how many rated publications on the Left, Centre and Right covered it.",
-            "The bar is arithmetic: one vote per publisher, never per article. Publications under one owner count once. International publications are listed but do not vote.",
-            "Ratings belong to publications, not to articles. Editors assign them using a published rubric. AI never decides a rating; it is used to group reports, write the neutral summary and describe each side's framing.",
-        ]
-        _gap_note = ("A gap means Paksh did not detect coverage among the publications it monitors. It does not mean a publication "
-                     "ignored the story: reports can be missed, behind a paywall, or published later.")
-        _topic_links = "<ul>%s</ul>" % "".join("<li>%s (%d)</li>" % (pages.link("/topic/" + _quote(n, safe=""), n), len(_by_topic[n])) for n in topic_names_sorted)
-        try:
-            import section_rank as _srk
-            _section_links = "<ul>%s</ul>" % "".join("<li>%s</li>" % pages.link("/section/" + k.replace("_", "-"), v["label"]) for k, v in _srk.SECTIONS.items())
-        except Exception:
-            _section_links = ""
-        _hub = {
-            "topics": ("Browse Indian and world news by section, with coverage compared across Left, Centre and Right publications.",
-                       pages.page_body("Sections", ["Browse coverage by subject."], _section_links, pages.section("Topics", _topic_links))),
-            "all-topics": ("Every topic on Paksh, with the number of stories compared in each.",
-                           pages.page_body("All topics", [], _topic_links)),
-            "blindspot": ("Stories where Paksh detected far more coverage from one side of India's rated publications than the other, with the limits of that measurement.",
-                          pages.page_body("Coverage gaps", [_gap_note],
-                                       pages.section("Mostly detected in Left-rated publications", pages.story_list(left_col[:20])),
-                                       pages.section("Mostly detected in Right-rated publications", pages.story_list(right_col[:20])))),
-            "about": ("How Paksh counts coverage, who rates publications, what AI is and is not used for, and the limits of the method.",
-                      pages.page_body("How Paksh works", _method + [_gap_note])),
-            "sources": ("The %d publications Paksh rates, with each one's rating, owner, language and the reason for the rating." % len(SOURCES),
-                        pages.page_body("Publications and ratings", _method[1:], pages.sources_table(SOURCES))),
-            "support": ("Ways to support Paksh, an independent platform comparing how Indian news is covered.",
-                        pages.page_body("Support Paksh", ["Paksh is published by Redstocks Technology LLP."])),
-            "storylines": ("Developing stories: events that Paksh has followed across several days, in order.",
-                           pages.page_body("Developing stories", ["Related events followed over several days, newest first."],
-                                        "<ul>%s</ul>" % "".join("<li>%s (%d updates)</li>" % (pages.link("/storyline/%s" % x["id"], x["title"]), x["n_updates"]) for x in storylines[:100]))),
-            "contact": ("Contact Paksh, report an error in a story, challenge a rating, or suggest a publication.",
-                        pages.page_body("Contact and corrections", ["Report an error, challenge a rating or suggest a publication using the form on this page."])),
-            "privacy": ("What Paksh stores, what it does not, and the choices you have.",
-                        pages.page_body("Privacy", ["This page explains what Paksh stores and the choices you have."])),
-        }
-        for slug, title in _section_pages:
-            _d, _b = _hub[slug]
-            (OUT / f"{slug}.html").write_text(pages.set_body(_page_meta_html(
-                shell, title=title, description=_d,
-                canonical_url="%s/%s" % (SITE_URL, slug),
-            ), _b), encoding="utf-8")
-        # developing stories: each thread gets a real page with its dated entries
-        timings.mark("storyline_pages")
-        for x in storylines:
-            _f = OUT / "storyline" / f"{x['id']}.html"
-            _f.parent.mkdir(parents=True, exist_ok=True)
-            _f.write_text(pages.set_body(_page_meta_html(
-                shell, title="%s: how it developed | Paksh" % x["title"],
-                description="%s: %d linked events from %s to %s, each with its coverage compared across publications." % (x["title"], x["n_events"], (x["start"] or "")[:10], (x["end"] or "")[:10]),
-                canonical_url="%s/storyline/%s" % (SITE_URL, x["id"])),
-                pages.page_body(_html.escape(x["title"]), ["Events Paksh has linked as one developing story, newest first."],
-                             "<ol>%s</ol>" % "".join("<li>%s: %s</li>" % (_html.escape((v["date"] or "")[:10]), pages.link("/story/%s" % v["id"], v["title"])) for v in reversed(x["events"])))),
-                encoding="utf-8")
-        # The homepage: the same shell and markers, with today's real headlines instead of an empty skeleton.
-        timings.mark("homepage")
-        (OUT / "index.html").write_text(pages.set_body(shell, pages.page_body(
-            "Top Stories", [],
-            pages.lead_story(_front[0]) if _front else "", pages.story_list(_front[1:]), pages.section("Topics", _topic_links),
-            pages.section("About Paksh", "<p>One story. Every <span lang=\"hi\">पक्ष</span>. See how India's news outlets cover the same story, what they emphasise, and what others miss.</p>"))), encoding="utf-8")
-        # Private and utility screens: the app without an indexable copy of the homepage.
-        timings.mark("fixed_pages")
-        _app = _page_meta_html(shell, title="Paksh", description="Paksh", canonical_url=None, noindex=True)
-        (OUT / "app.html").write_text(_app, encoding="utf-8")
-        # The same screen, but the search index starts downloading at once instead of after the app has started.
-        (OUT / "search.html").write_text(_app.replace("</head>", SEARCH_PRELOAD + "</head>", 1), encoding="utf-8")
-
-        # Editorial section hub pages (/section/<slug>) - same self-canonical treatment as the
-        # topic pages just above, for the same Phase 40B reason (an unlisted route otherwise
-        # falls through to the SPA shell and inherits the HOMEPAGE's own canonical/title, which
-        # is exactly the duplicate-canonical bug Phase 40B fixed for topics/section-hub pages;
-        # skipping this here would quietly reintroduce that bug for 13 new URLs). The registry
-        # (section_rank.SECTIONS) is a small, fixed, versioned set - same shape as _section_pages
-        # above - so every slug always gets a file even if that section has no qualifying
-        # stories today (SectionPage/section_rank already handle an empty section gracefully,
-        # same as an empty/typo'd topic does).
-        timings.mark("section_pages")
-        _editorial_section_slugs = []
-        try:
-            import section_rank as _sr
-            for _key, _spec in _sr.SECTIONS.items():
-                _slug = _key.replace("_", "-")
-                _editorial_section_slugs.append((_slug, _spec["label"]))
-                _sp = OUT / "section" / f"{_slug}.html"
-                _sp.parent.mkdir(parents=True, exist_ok=True)
-                _pool = [_by_id[i] for i in _section_top.get(_slug, []) if i in _by_id]
-                _sp.write_text(pages.set_body(_page_meta_html(
-                    shell,
-                    title="%s | Paksh" % _spec["label"],
-                    description="Paksh's %s coverage, ranked and compared across India's media, left, centre and right." % _spec["label"],
-                    canonical_url="%s/section/%s" % (SITE_URL, _slug),
-                ), pages.page_body(_html.escape(_spec["label"]), ["How publications rated Left, Centre and Right covered these stories."], pages.story_list(_pool))), encoding="utf-8")
-        except Exception as _e:
-            print(f"  section pages: skipped ({_e})")
-
-        # 3c) Phase 40B: a real 404 for invalid/deleted story ids (Phase 40A: a nonexistent
-        # or deleted /story/<id> was returning HTTP 200 with the homepage's OWN indexable
-        # title/canonical/robots - a soft-404). This file is only ever reached via the new
-        # vercel.json rule below, which fires exactly when the pre-rendered story file
-        # lookup for that id has already failed - never for a valid story.
-        (OUT / "404.html").write_text(_page_meta_html(
-            shell,
-            title="Page not found | Paksh",
-            description="This page doesn't exist or is no longer available on Paksh.",
-            canonical_url=None,
-            noindex=True,
-        ), encoding="utf-8")
+        topic_names_sorted = sorted(n for n in _by_topic if n)
+        _rows_all = recent_rows + [feed_row(e, story_map, _now) for e in archive]
+        _editorial_section_slugs = _write_reader_pages(reader, shell, account_shell, {
+            "rows": _rows_all, "recent": recent_rows,
+            "homepage": json.loads((OUT / "data" / "homepage.json").read_text(encoding="utf-8")) if homepage_sections else {},
+            "sections": json.loads((OUT / "data" / "sections.json").read_text(encoding="utf-8")) if _section_top else {},
+            "gaps": {"left_heavier": [r for _, r in buckets["left"][:_ALL_CAP]], "right_heavier": [r for _, r in buckets["right"][:_ALL_CAP]]},
+            "storylines": storylines, "sources": [{k: s.get(k) for k in SRC_FIELDS} for s in SOURCES],
+            "names": {e["id"]: n for e, n in _index_rows},
+        })
+        reader.close()
 
         # 4) Vercel routing. IMPORTANT: we use the legacy `routes` array, NOT cleanUrls+rewrites.
         #    The modern `{cleanUrls:true, rewrites:[/(.*)->/index.html]}` combo SILENTLY FAILS on
@@ -1824,7 +1643,7 @@ def _export():
             "Cross-Origin-Opener-Policy": "same-origin",
             "X-Permitted-Cross-Domain-Policies": "none",
             "X-DNS-Prefetch-Control": "off",
-            "Content-Security-Policy": CSP_POLICY,
+            "Content-Security-Policy": CSP_POLICY.replace("script-src 'self'", "script-src 'self' " + reader.csp_hash, 1),
         }
         # Phase 40B: every OTHER host this Vercel project answers on must redirect to the
         # one canonical public origin (SITE_URL) instead of independently serving the same
@@ -1846,7 +1665,7 @@ def _export():
         ]
         _section_routes = [
             {"src": "/%s/?$" % slug, "dest": "/%s.html" % slug, "check": True}
-            for slug, _ in _section_pages
+            for slug in HUB_PAGES
         ]
         _editorial_section_routes = [
             {"src": "/section/%s/?$" % re.escape(slug),
@@ -1899,12 +1718,13 @@ def _export():
                 # 4) keep the (absent) API 404 so the SPA's static-mode probe stays a fast 404
                 {"src": "/api/(.*)", "status": 404},
                 # 5) a publication's own page is now its line on /sources; old addresses still arrive somewhere useful
+                *reader_ui.publication_routes(SOURCES),
                 {"src": "/source/([^/]+)/?$", "status": 308, "headers": {"Location": "/sources"}},
                 {"src": "/storyline/([^/]+)/?$", "dest": "/storyline/$1.html", "check": True},
                 # 5b) screens that exist only inside the app (see parsePath() in static/app.jsx - a new screen
                 #     must be added to both; test_static_pages.py compares the two lists)
-                {"src": "/search/?$", "dest": "/search.html"},
-                {"src": "/(%s)/?$" % "|".join(APP_ONLY_ROUTES), "dest": "/app.html"},
+                {"src": "/(%s)/?$" % "|".join(PRIVATE_PAGES), "dest": "/$1.html"},
+                {"src": "/(%s)/?$" % "|".join(APP_ONLY_ROUTES), "dest": "/account.html"},
                 # 6) anything else does not exist. It used to return the homepage with status 200, so every
                 #    mistyped or old link looked to a search engine like another copy of the homepage.
                 {"src": "/(.*)", "status": 404, "dest": "/404.html"},
@@ -1939,8 +1759,8 @@ def _export():
         # section + info pages (now that routing serves them; previously they 404'd AND were
         # missing here, so they were invisible to search). Topic pages are strong SEO surfaces
         # ("Politics, every side") -> one entry per distinct topic present.
-        section_paths = ["/topics", "/all-topics", "/blindspot", "/about", "/sources", "/support",
-                         "/storylines", "/contact", "/privacy"]
+        section_paths = ["/" + p for p in HUB_PAGES]
+        section_paths += ["/sources/" + _quote(s["name"], safe=reader_ui.JS_SAFE) for s in SOURCES]
         section_paths += ["/storyline/%s" % x["id"] for x in storylines]
         topic_names = sorted({e.get("topic") for e in events if e.get("topic")})
         from urllib.parse import quote
