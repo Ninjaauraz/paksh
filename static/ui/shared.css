@@ -91,6 +91,7 @@
 .pk .nm{font-size:calc(15px*var(--rs));line-height:1.4;margin-top:16px;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center}
 .pk .nm a,.pk .nm button{min-height:32px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .pk .nm button{font-weight:700;min-width:44px}
+.pk.one [data-a=sheet][data-x=view],.pk.one [data-a=view]{display:none}
 .pk .og{min-height:48px;font-size:calc(16px*var(--us));font-weight:700;margin-top:6px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
 .pk .rpl{display:block;padding:12px 0;min-height:44px}
 .pk .pn{display:block;font-size:calc(15px*var(--us));font-weight:700}

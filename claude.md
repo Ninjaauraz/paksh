@@ -90,6 +90,7 @@ The pages are written once, by the same code, at build time (Node runs static/ui
 browser. So never write a page's HTML in Python, and never use browser-only things in views.js.
 The small script static/ui/pre.js is placed inside every page; its fingerprint is put into the security
 header by export_static.py, so it may only be changed there and followed by a full export.
+If one view ever fails: ONLY at its top shows just the other one to everybody ('A' or 'D').
 
 If you change the structure of static/index.html (move the mount div, rename app.jsx,
 inline the script, add a bundler), you MUST update the split markers in
