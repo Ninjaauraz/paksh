@@ -468,7 +468,7 @@ def _load_recovered_urls(conn, sources):
         return {}
 
 
-def _story_og_image(ev, og_ids):
+def _story_og_image(ev, og_ids, reader=None):
     """Social preview image, best -> fallback: the branded per-story Concept A card (generated
     by og_images.py for the recent feed) -> the story's own raw article photo (unprocessed,
     same as before - re-vetting every archived story's photo would mean re-fetching thousands
@@ -479,7 +479,7 @@ def _story_og_image(ev, og_ids):
     if og_ids and sid in og_ids:
         import og_images
         return "%s/static/og/%s/%s.png" % (SITE_URL, og_images.OG_VERSION, sid)
-    img = ev.get("image_url") or og_root_card_url()
+    img = ((ev.get("photo") or {}).get("u") if reader else ev.get("image_url")) or og_root_card_url()   # the same rule as on the page: no AI-made pictures
     if img.startswith("/"):
         img = SITE_URL + img
     return img
@@ -498,7 +498,7 @@ def _story_html(shell, ev, og_ids=None, reader=None):
         summ = " ".join(str(x) for x in summ)
     summ = (summ or "").strip()
     desc = _truncate_desc(summ, 300) or "How India's outlets across the spectrum covered this story."
-    img = _story_og_image(ev, og_ids)
+    img = _story_og_image(ev, og_ids, reader)
     esc = lambda x: _html.escape(str(x or ""), quote=True)
 
     rep = [
@@ -1309,12 +1309,14 @@ def _export():
         # the database, so fill the gap from them. Stored rows are not modified.
         _conn = get_connection()
         try:
-            _report_dates = pages.load_report_dates(_conn)
+            _shots = {}
+            _report_dates = pages.load_report_dates(_conn, _shots)
             _status = pages.feed_status(_conn, events, [x["name"] for x in SOURCES])   # the same list the Sources page counts
         finally:
             _conn.close()
         _span = {e["id"]: pages.report_span(_report_dates.get(e["id"])) for e in events}
         _logos = pages.generic_images(events)
+        _photos = pages.choose_photos(events, _shots, pages.photo_list(ROOT, "photos_blocked.txt"), pages.photo_list(ROOT, "photos_checked.txt"))       # what the reader pages show; image_url itself is not changed
         _filled = 0
         for e in events:
             e["first_report_at"], _latest_report = _span[e["id"]]
@@ -1554,6 +1556,8 @@ def _export():
             full["published_at"] = e.get("published_at")
             full["title_hi"], full["summary_hi"] = e["title_hi"], e["summary_hi"]
             full["image_url"] = e.get("image_url")
+            if e["id"] in _photos:
+                full["photo"] = _photos[e["id"]]
             full["first_report_at"] = _span[e["id"]][0]
             full["sources"] = pages.drop_repeated_reports(full.get("sources"))
             pages.add_report_dates(full, _report_dates.get(e["id"]))

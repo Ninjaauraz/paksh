@@ -70,7 +70,7 @@ async function restore(st){const me=++gen,was=cur;let c=st&&hist[st.k];const rt=
 function back(){const i=history.state&&history.state.i||0;if(i>0||history.length>1&&document.referrer.startsWith(location.origin+'/'))history.back();else go('/')}
 const jump=id=>{const n=document.getElementById(id);if(!n)return;const k=n.closest('[data-k]');if(k&&!isOpen(k)){k.classList.add('op');cur.ui.open[k.dataset.k]=true;expd(root)}n.scrollIntoView({block:'start'})};
 window.addEventListener('popstate',e=>{if(!e.state&&location.hash)return;snapOnly();restore(e.state)});
-const snapOnly=()=>{if(cur){const y=lastY;snap();cur.y=y;hist[cur.k]=cur}};let lastY=scrollY;
+const snapOnly=()=>{if(cur){const y=lastY;snap();cur.y=y;hist[cur.k]=cur}};let lastY=0;/* read at the start, after the first drawing: asking here would lay the page out too early */
 
 /* ---- lists: 24 more at a time, kept when the reader comes back ---- */
 async function fill(c,n){const m=c.m,L=m.rows;if(!L||!m.src)return;m.at=m.at||0;const have=new Set(L.map(r=>r.i));while(L.length<n&&m.at<m.src.length){const j=await J(m.src[m.at]);m.at++;(j.rows||j).forEach(r=>{if(!have.has(r.i)){have.add(r.i);L.push(r)}})}}
@@ -221,19 +221,20 @@ const still=e=>{const b=e.target.closest('.shb,.mn1');if(!b||b.scrollHeight<=b.c
 /* a sheet follows the finger and closes past 90 px */
 let dy=null;on('pointerdown',e=>{if(e.target.closest&&e.target.closest('[data-grab]')&&!e.target.closest('button')){dy=e.clientY;e.target.setPointerCapture&&e.target.setPointerCapture(e.pointerId)}});on('pointermove',e=>{if(dy===null)return;const s=$('.sheet');if(s&&mot()!=='none')s.style.transform='translateY('+Math.max(0,e.clientY-dy)+'px)'});const up=e=>{if(dy===null)return;const d=e.clientY-dy;dy=null;const s=$('.sheet');if(s)s.style.transform='';if(d>90&&e.type==='pointerup'&&mot()!=='none')closeSheet()};on('pointerup',up);on('pointercancel',up);
 /* a photograph that will not load gives way to the plain tile */
-const bad=t=>{const i=t.closest('.im');i&&i.classList.add('bad')};on('error',e=>{const t=e.target;if(t&&t.tagName==='IMG')bad(t)},true);on('load',e=>{const t=e.target;if(t&&t.tagName==='IMG'){const i=t.closest('.im');i&&i.classList.remove('bad')}},true);
+const poor=i=>i.naturalWidth>0&&i.naturalWidth<100&&!i.src.startsWith(location.origin);/* a tracking dot, not a photograph */const bad=t=>{const i=t.closest('.im');if(!i)return;i.classList.add('bad');const T=t.closest('.hp');if(T&&(i.offsetParent||t.src.startsWith('https:'))){T.classList.remove('hp','light');T.classList.add('nop')}};on('error',e=>{const t=e.target;if(t&&t.tagName==='IMG')bad(t)},true);on('load',e=>{const t=e.target;if(t&&t.tagName==='IMG'){if(poor(t))return bad(t);const i=t.closest('.im');if(i&&i.classList.contains('bad')){i.classList.remove('bad');const T=t.closest('.nop');T&&T.classList.replace('nop','hp')}}},true);
 addEventListener('offline',()=>banner());addEventListener('online',()=>{banner();toast(w('tBack'))});
 ['(prefers-reduced-motion: reduce)','(prefers-color-scheme: dark)','(prefers-contrast: more)'].forEach(m=>{try{matchMedia(m).addEventListener('change',()=>re())}catch(e){}});
 addEventListener('pagehide',snap);addEventListener('storage',e=>{if(e.key===PK.K)try{const o=JSON.parse(e.newValue);if(o&&Array.isArray(o.saved)){S.saved=o.saved;dress(root)}}catch(z){}});
 
 /* ---- start ---- */
 (async()=>{/* a sign-in link from an email lands here with its one-time token: the account page finishes it */if(/access_token=/.test(location.hash)||/[?&]token_hash=/.test(location.search)){location.replace('/login'+location.search+location.hash);return}try{history.scrollRestoration='manual'}catch(e){}const st=history.state,rt=route(location.pathname)||{v:'err'},code=R.getAttribute('data-c'),old=st&&st.k&&sess.get('paksh:h:'+st.k),sp=new URLSearchParams(location.search);
+ /* let the finished page appear before this script measures anything; Hindi and a return to an old place are redrawn, so they start at once */if(S.lang!=='hi'&&!old&&!document.hidden)await new Promise(r=>{requestAnimationFrame(()=>setTimeout(r));setTimeout(r,1000)});lastY=scrollY;
  cur={k:st&&st.k||newKey(),rt:code?{v:'err'}:rt,m:code?{code}:{html:1},ui:Object.assign(blank(),old&&old.ui),y:0};if(!st||!st.k)history.replaceState({k:cur.k,i:0},'');if(rt.v==='search')cur.ui.q=sp.get('q')||'';
  if(sp.get('sent')==='1'&&FK[rt.v]){cur.ui.f={st:'ok'};try{sessionStorage.removeItem('paksh:form')}catch(e){}history.replaceState(history.state,'',location.pathname)}else{const f=sess.get('paksh:form');if(f&&f.v===rt.v&&FK[rt.v]){f.u.st='';cur.ui.f=f.u}}
  const hi=S.lang==='hi',full=hi||['settings','saved','search','privacy','corr','contact','ads'].includes(rt.v)&&!code||old&&(old.ui||{}).n>24||old&&(old.ui||{}).pq||old&&(old.ui||{}).pf;
  let ok=true;if(full){try{const p=window.__pd&&await window.__pd,sub=/^(corr|contact)$/.test(rt.v);cur.m=code?{code,v:'err'}:p&&!sub?model(rt,p):await modelFor(rt,location.search);if(p&&rt.api)mem.set(rt.api,{t:Date.now(),p:Promise.resolve(p)});if(cur.ui.n)await fill(cur,cur.ui.n)}catch(e){ok=false;}}
  clearTimeout(window.__wt);if(full&&ok)draw();else{if(hi&&!ok){S.lang='en';re();toast(X.hi.w('refF'),X.hi.w('retry'),()=>setLang('hi'))}dress()}R.classList.remove('wt','nojs');
- if(old)place(old);else if(location.hash)jump(location.hash.slice(1));$$('img',root).forEach(i=>{if(i.complete&&i.src&&!i.naturalWidth)bad(i)});
+ if(old)place(old);else if(location.hash)jump(location.hash.slice(1));$$('img',root).forEach(i=>{if(i.complete&&i.src&&(!i.naturalWidth&&i.offsetParent||poor(i)))bad(i)});
  if(cur.rt.v==='err'){const k=$('[data-keep]');if(k&&/^(404|410|400|403)$/.test(code||'404'))J('/data/ui/home.json').then(h=>{k.innerHTML=x().V.keep(h.rows.slice(0,6))}).catch(()=>{})}
  if(cur.rt.v==='home')J('/data/freshness.json').then(f=>{cur.bt=f.built_at;const t=Date.parse(f.newest_event_at+'Z');if(Date.now()-t>36*36e5){fresh='old';banner()}}).catch(()=>{});
  start();seen(null)})();

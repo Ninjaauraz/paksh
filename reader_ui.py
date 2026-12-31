@@ -49,7 +49,7 @@ def sensitive(title, title_hi=""):
 
 class Visuals:
     """story_visuals.json: photographs with a complete licence record, and hand-written figures."""
-    NEED = ("wide", "kind", "caption", "caption_hi", "by", "licence", "licence_url", "source")
+    NEED = ("wide", "kind", "caption", "caption_hi", "by", "licence", "licence_url")
 
     def __init__(self, root):
         self.photos, self.stories, self.numbers = {}, {}, {}
@@ -60,11 +60,11 @@ class Visuals:
             return
         for k, p in (d.get("photos") or {}).items():
             ok = (all(isinstance(p.get(f), str) and p[f].strip() for f in self.NEED) and p["kind"] in ("file", "representative", "event")
-                  and p["licence_url"].startswith("https://") and p["source"].startswith("https://")
+                  and p["licence_url"].startswith("https://") and p.get("source", "https://").startswith("https://")
                   and all(re.fullmatch(r"[a-z0-9-]+\.webp", p[f]) and (root / "static" / "photos" / p[f]).is_file() for f in ("wide", "tall") if p.get(f)))
             if ok:
                 self.photos[k] = {"u": "/static/photos/" + p["wide"], "c": p["caption"], "ch": p["caption_hi"], "by": p["by"], "li": p["licence"],
-                                  "lu": p["licence_url"], "src": p["source"], "pos": p.get("position") if re.fullmatch(r"\d+% \d+%", p.get("position") or "") else "50% 50%",
+                                  "lu": p["licence_url"], "src": p.get("source", ""), "pos": p.get("position") if re.fullmatch(r"\d+% \d+%", p.get("position") or "") else "50% 50%",
                                   **({"up": "/static/photos/" + p["tall"]} if p.get("tall") else {}), **({"lt": 1} if p.get("light") else {})}
             else:
                 print("  visuals: photograph %r left out, its record is incomplete" % k)
@@ -91,7 +91,7 @@ class Visuals:
 class Reader:
     def __init__(self, root, out, qualifies, listed=()):
         self.root, self.out, self.qualifies = Path(root), Path(out), qualifies
-        self.listed, self.pubs = set(listed), {}
+        self.listed, self.pubs, self.shots = set(listed), {}, {}
         self.ui, self.visuals, self.node = self.root / "static" / "ui", Visuals(self.root), None
         self._assets()
 
@@ -174,6 +174,8 @@ class Reader:
         for k, v in (("gap_side", g), ("lim_side", l), ("visual", self.visuals.photo(full["id"]))):
             if v is not None:
                 full[k] = v
+        if full.get("photo"):
+            self.shots[full["id"]] = {"u": full["photo"]["u"], "r": 1}
         # counted publications that have no entry on the publications page: named, but not linked to a page that is not there
         self.pubs[full["id"]] = full.get("total_sources") or 0
         no = sorted({n for s in SIDES for n in ((full.get("coverage") or {}).get(s) or {}).get("sources") or []} - self.listed)
@@ -201,7 +203,7 @@ class Reader:
             r["l"] = l
         if sensitive(e.get("title"), e.get("title_hi")):
             r["s"] = 1
-        v = self.visuals.tile(e["id"])
+        v = self.tile(e["id"])
         if v:
             r["v"] = v
         elif e["id"] in self.visuals.numbers:
@@ -209,6 +211,10 @@ class Reader:
             if f:
                 r["f"] = f
         return r
+
+    def tile(self, sid):
+        """The picture for a story: one chosen by hand, else the photograph from one of its reports (r = loaded from the publication)."""
+        return self.visuals.tile(sid) or self.shots.get(sid)
 
     texts = {}
 
@@ -260,7 +266,7 @@ def write_models(R, d):
 
     def lines_row(s):
         ids = [v["id"] for v in s["events"]]
-        ph = next((R.visuals.tile(i) for i in reversed(ids) if R.visuals.tile(i)), None)
+        ph = next((R.tile(i) for i in reversed(ids) if R.tile(i)), None)
         o = {"i": s["id"], "t": s["title"], "h": s.get("title_hi") or "", "n": s.get("n_updates") or s["n_events"], "u": s["updated_at"]}
         return dict(o, v=ph) if ph else o
 
@@ -336,7 +342,7 @@ def write_models(R, d):
     x = d["details"]([demo]).get(demo) if demo else None
     if x:
         x = dict(x, sources=[{k: s.get(k) for k in ("source", "lean", "headline")} for s in (x.get("sources") or [])[:6]])
-        made["demo"] = {k: x[k] for k in ("id", "title", "title_hi", "published_at", "lean_counts", "coverage", "total_sources", "sources", "visual") if x.get(k) is not None}
+        made["demo"] = {k: x[k] for k in ("id", "title", "title_hi", "published_at", "lean_counts", "coverage", "total_sources", "sources", "visual", "photo") if x.get(k) is not None}
     for name, m in made.items():
         _write(ui / (name + ".json"), m)
 

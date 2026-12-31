@@ -104,6 +104,10 @@ Frontend: plain JavaScript and CSS in static/ui/, no framework and no npm. Two v
 Focus (letter A, focus.css) and Wall (letter D, wall.css); shared.css is put before each. New readers get
 one of them at random and can change it. strings.js holds every interface text in English and Hindi.
 Build side: reader_ui.py. Approved photographs with their licence: story_visuals.json and static/photos/.
+Other photographs come from the reports themselves, loaded from the publication and credited to it. No AI-made
+pictures (owner, 31 Dec 2026): publications in PHOTO_PUBLICATIONS (static_pages.py) are shown automatically, any
+other publication's picture only when it is in photos_checked.txt, and never when it is in photos_blocked.txt.
+To look at new ones and fill those lists: tools/ux/check_photos.py (it explains itself at the top).
 Account screens only: React 18, SELF-HOSTED (static/vendor/), static/app.jsx, Tailwind built by the
 vendored standalone CLI, static/styles.css.
 Database: SQLite, D:\Paksh_Data\database\paksh.db (about 930,000 reports and 29,000

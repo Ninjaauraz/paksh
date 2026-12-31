@@ -23,6 +23,7 @@
 .pk .im{display:block;overflow:hidden;position:relative;height:100%;background:var(--ph)}
 .pk .im img{width:100%;height:100%;object-fit:cover;display:block}
 .pk .im.bad img{visibility:hidden}
+.pk .nop .pm,.pk .nop .pd,.pk .nop .xi,.pk .nop .sh{display:none}
 .pk .pd{display:none}
 .pk .ib{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .pk .ib:active,.pk .b1:active,.pk .b2:active,.pk .rw:active{transform:scale(.97)}

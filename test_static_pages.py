@@ -32,13 +32,31 @@ check("a day without a time never becomes the 'latest report' when a real time e
 check("dates for search engines carry a timezone", pages.utc_z("2026-11-20T10:00:00.123") == "2026-11-20T10:00:00+00:00")
 
 c = sqlite3.connect(":memory:")
-c.execute("CREATE TABLE articles (event_id, url, published, fetched_at)")
-c.executemany("INSERT INTO articles VALUES (1,?,?,?)", [("a", "2026-11-20T15:30:00", "2026-11-20T10:00:00"), ("b", "2026-11-19T08:00:00", "2026-11-19T09:00:00"), ("c", "20261125", "2026-11-21T10:00:00")])
-c.execute("INSERT INTO articles VALUES (2,'d',NULL,'2026-11-19T09:00:00')")
+c.execute("CREATE TABLE articles (event_id, url, published, fetched_at, source, image_url)")
+c.executemany("INSERT INTO articles VALUES (1,?,?,?,'A','https://a.in/x.jpg')", [("a", "2026-11-20T15:30:00", "2026-11-20T10:00:00"), ("b", "2026-11-19T08:00:00", "2026-11-19T09:00:00"), ("c", "20261125", "2026-11-21T10:00:00")])
+c.execute("INSERT INTO articles VALUES (2,'d',NULL,'2026-11-19T09:00:00','B',NULL)")
 d = pages.load_report_dates(c)
 check("a report is never dated after Paksh collected it", d[1] == {"a": "2026-11-20T10:00:00", "b": "2026-11-19T08:00:00", "c": "20261121"}, d[1])
 check("the same data gives the same dates every time", pages.report_span(d[1]) == pages.report_span(pages.load_report_dates(c)[1]) == ("2026-11-19T08:00:00", "2026-11-20T10:00:00"), pages.report_span(d[1]))
 check("a story whose reports have no time gets no date, not today's", pages.report_span(d[2]) == (None, None))
+_s = {}
+pages.load_report_dates(c, _s)
+check("photographs are read in the same pass, reports without one are left out", _s == {1: [("A", "https://a.in/x.jpg")] * 3}, _s)
+_ev = [{"id": n, "image_url": u} for n, u in ((1, "https://c.ndtvimg.com/a.jpg"), (2, "https://a.in/own.jpg"), (3, None), (4, "http://a.in/x.jpg"), (20, None), (8, "https://ichef.bbci.co.uk/ace/standard/240/a/b.jpg"))]
+_sh = {1: [("NDTV", "https://c.ndtvimg.com/a.jpg"), ("Mint", "https://m.in/1.jpg")], 2: [("X", "https://x.in/2.jpg"), ("Own", "https://a.in/own.jpg")], 4: [("P", "http://a.in/x.jpg")],
+       8: [("BBC", "https://ichef.bbci.co.uk/ace/standard/240/a/b.jpg")], 3: [("L", "https://l.in/img/logo/a.png")], **{n: [("L", "https://l.in/same.png")] for n in range(20, 27)}}
+_all = {u for r in _sh.values() for _n, u in r} | {pages.good_photo(u) for r in _sh.values() for _n, u in r}
+_p = pages.choose_photos(_ev, _sh, (), _all)
+check("a blocked photograph gives way to another report's; a story keeps its own; logos and insecure addresses are not used; the BBC's is asked for larger",
+      _p == {1: {"u": "https://m.in/1.jpg", "by": "Mint"}, 2: {"u": "https://a.in/own.jpg", "by": "Own"}, 8: {"u": "https://ichef.bbci.co.uk/ace/standard/1024/a/b.jpg", "by": "BBC"}}, _p)
+check("AI-made pictures named as such are refused, ordinary names are not", not any(pages.good_photo("https://a.in/" + x) for x in ("ChatGPT-Image-Dec-30.png", "Gemini_Generated_Image_x1.png", "ai-generated-city.jpg", "img/AI%20image%203.jpg", "dall-e-3.png"))
+      and all(pages.good_photo("https://a.in/" + x) for x in ("mumbai_image.jpg", "dubai-image-2.jpg", "air-india-ai-171.jpg", "ai-summit-delhi.jpg", "shanghai_generated.jpg")))
+_one = lambda by, *a: 2 in pages.choose_photos(_ev, {2: [(by, "https://a.in/own.jpg")]}, *a)
+_u = {"https://a.in/own.jpg"}
+check("a blocked photograph is never used, even from a trusted publication or when also on the checked list", not _one("The Hindu", _u) and not _one("Own", _u, _u))
+check("a photograph from a publication outside the list is held back until someone has looked at it", _one("The Hindu") and not _one("Own") and _one("Own", (), _u))
+check("the two photo lists do not contradict each other", not pages.photo_list(Path(__file__).parent, "photos_blocked.txt") & pages.photo_list(Path(__file__).parent, "photos_checked.txt"))
+check("a shared link never shows a picture the page itself refuses", ex._story_og_image({"id": 1, "image_url": "https://a.in/ai.jpg"}, None, True) == ex.og_root_card_url() and ex._story_og_image({"id": 1, "image_url": "https://a.in/ai.jpg", "photo": {"u": "https://a.in/ok.jpg"}}, None, True) == "https://a.in/ok.jpg")
 import tempfile
 from unittest import mock
 import database
