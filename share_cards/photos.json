@@ -1,0 +1,112 @@
+{
+ "dhaka": {
+  "f": "dhaka",
+  "alt": "Dhaka skyline, July 2023",
+  "type": "file",
+  "by": "Wasiul Bahar",
+  "lic": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Dhaka_skyline_at_golden_hour_06.jpg",
+  "w": 1181,
+  "h": 785,
+  "sha256": "cc75acb0c4efe04bd48fb59cbdec13e27ecb194b6b599c20b1b4e9376ab71992"
+ },
+ "kyiv": {
+  "f": "kyiv",
+  "alt": "Podil, Kyiv, February 2020",
+  "type": "file",
+  "by": "spoilt.exile",
+  "lic": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/Special:Redirect/page/116418505",
+  "w": 1523,
+  "h": 682,
+  "sha256": "ad6184d4306a3643f3523e432cafa70a65e0a83321e942694505fd14df5c7579"
+ },
+ "snow": {
+  "f": "snow",
+  "alt": "Pahalgam valley, January 2014",
+  "type": "file",
+  "by": "Rhythemvatsa",
+  "lic": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Snowland,_pahalgam.jpg",
+  "w": 1050,
+  "h": 785,
+  "sha256": "3460d5a7dd2cc6631e26a3bdc7ea1ec74d2912e2293a27c0d06b45602a97e99b"
+ },
+ "metro": {
+  "f": "metro",
+  "alt": "M.G. Road station, Bengaluru, October 2024",
+  "type": "file",
+  "by": "Gpkp",
+  "lic": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/Special:Redirect/page/154346553",
+  "w": 1046,
+  "h": 785,
+  "sha256": "7ce890510f3ec5b3d1e1b4992e03a323500f129af31972f3f75537d2c8b6c64c"
+ },
+ "dish": {
+  "f": "dish",
+  "alt": "Satellite dish, Pheriche, October 2009",
+  "type": "rep",
+  "by": "Vyacheslav Argenberg",
+  "lic": "CC BY 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Pheriche,_Satellite_dish,_Nepal.jpg",
+  "w": 1181,
+  "h": 785,
+  "sha256": "fbd2d35346e759b09756814c8aa62dc016228bb5bf2a1c1dccde80e913e66417"
+ },
+ "rbi": {
+  "f": "rbi",
+  "alt": "Reserve Bank of India, Mumbai, November 2019",
+  "type": "file",
+  "by": "Sailko",
+  "lic": "CC BY 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Mumbai,_reserve_bank_of_india_01.jpg",
+  "w": 1051,
+  "h": 785,
+  "sha256": "0ade1433a9542b8c308674a1d403ad940bb666aabae77958245bf07d5f549183"
+ },
+ "rail": {
+  "f": "rail",
+  "alt": "Vande Bharat train, January 2024",
+  "type": "file",
+  "by": "Ravi Dwivedi",
+  "lic": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Vande_Bharat_Express_train.jpg",
+  "w": 1049,
+  "h": 785,
+  "sha256": "c51e243fcdda511037783c8dd5a6be0a8bfbe61ee57a86b058005592ef4692e6"
+ },
+ "chess": {
+  "f": "chess",
+  "alt": "Chess clock",
+  "type": "rep",
+  "by": "Thomas Depenbusch",
+  "lic": "CC BY 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Chess_clock.jpg",
+  "w": 958,
+  "h": 612,
+  "sha256": "86d86c408806b65554894f77664e82f7d84240e812478cbdca437d081c0c6dd9"
+ },
+ "island": {
+  "f": "island",
+  "alt": "Resort island and reef seen from a seaplane, Maldives, March 2025",
+  "type": "file",
+  "by": "Tetiana Stepanets",
+  "lic": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Resort_island_and_reef_seen_from_a_seaplane,_Maldives_-_March_2025.jpg",
+  "w": 949,
+  "h": 965,
+  "sha256": "702125461bd26e62342df49da47ae7da5ccdf2b3c47421fb0f85e6131660c191"
+ },
+ "fog": {
+  "f": "fog",
+  "alt": "Humayun's Tomb in fog",
+  "type": "file",
+  "by": "Sudipta Maulik",
+  "lic": "CC BY-SA 4.0",
+  "page": "",
+  "w": 1179,
+  "h": 786,
+  "sha256": "1317e3ab2c915941c3c91d73becadeee5c070c24d139f7baa5b79d7bf87f66d4"
+ }
+}

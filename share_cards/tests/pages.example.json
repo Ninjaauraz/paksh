@@ -1,0 +1,165 @@
+[
+ {
+  "k": "National",
+  "t": "National news",
+  "c": "ver",
+  "s": "India's news, compared across publications",
+  "lang": "en",
+  "ph": {
+   "f": "fog",
+   "type": "file",
+   "by": "Sudipta Maulik",
+   "lic": "CC BY-SA 4.0",
+   "fx": 60,
+   "fy": 30,
+   "wide": 1,
+   "calm": 1,
+   "alt": "Humayun's Tomb in fog",
+   "page": "",
+   "w": 1179
+  },
+  "kind": "photo"
+ },
+ {
+  "k": "International",
+  "t": "World news",
+  "c": "sky",
+  "s": "Compared across publications",
+  "lang": "en",
+  "ph": {
+   "f": "island",
+   "type": "file",
+   "by": "Tetiana Stepanets",
+   "lic": "CC BY-SA 4.0",
+   "fx": 50,
+   "fy": 50,
+   "wide": 1,
+   "calm": 1,
+   "alt": "Resort island and reef seen from a seaplane, Maldives, March 2025",
+   "page": "https://commons.wikimedia.org/wiki/File:Resort_island_and_reef_seen_from_a_seaplane,_Maldives_-_March_2025.jpg",
+   "w": 949
+  },
+  "kind": "photo"
+ },
+ {
+  "k": "Section, Economy",
+  "t": "Economy",
+  "c": "leaf",
+  "s": "Compared across publications",
+  "lang": "en"
+ },
+ {
+  "k": "Section, Sports",
+  "t": "Sports",
+  "c": "sun",
+  "s": "Compared across publications",
+  "lang": "en"
+ },
+ {
+  "k": "Coverage Gaps",
+  "t": "Coverage Gaps",
+  "c": "ink",
+  "s": "What's missing from coverage",
+  "lang": "en",
+  "kind": "gap",
+  "max": 170
+ },
+ {
+  "k": "Developing",
+  "t": "Developing stories",
+  "c": "ver",
+  "s": "Followed day by day, in order",
+  "lang": "en",
+  "kind": "steps",
+  "max": 150
+ },
+ {
+  "k": "Publications",
+  "t": "Publications",
+  "c": "ink",
+  "s": "Who they are and how each is rated",
+  "lang": "en",
+  "kind": "names",
+  "max": 150,
+  "names": [
+   "Amar Ujala",
+   "Deccan Herald",
+   "India Today",
+   "Jansatta",
+   "Mint",
+   "Scroll.in"
+  ]
+ },
+ {
+  "k": "Publication profile",
+  "t": "NDTV",
+  "c": "mist",
+  "s": "How Paksh rates this publication, and why",
+  "lang": "en"
+ },
+ {
+  "k": "About",
+  "t": "One story. Every side.",
+  "c": "sun",
+  "s": "About Paksh",
+  "lang": "en",
+  "max": 300
+ },
+ {
+  "k": "Method",
+  "t": "How Paksh works",
+  "c": "sky",
+  "s": "How coverage is counted, and the limits",
+  "lang": "en"
+ },
+ {
+  "k": "Corrections",
+  "t": "Corrections",
+  "c": "mist",
+  "s": "Report an error",
+  "lang": "en"
+ },
+ {
+  "k": "Contact",
+  "t": "Contact Paksh",
+  "c": "mist",
+  "s": "",
+  "lang": "en"
+ },
+ {
+  "k": "National, Hindi",
+  "t": "देश की ख़बरें",
+  "c": "ver",
+  "s": "अलग-अलग प्रकाशनों की तुलना के साथ",
+  "lang": "hi",
+  "ph": {
+   "f": "fog",
+   "type": "file",
+   "by": "Sudipta Maulik",
+   "lic": "CC BY-SA 4.0",
+   "fx": 60,
+   "fy": 30,
+   "wide": 1,
+   "calm": 1,
+   "alt": "Humayun's Tomb in fog",
+   "page": "",
+   "w": 1179
+  },
+  "kind": "photo"
+ },
+ {
+  "k": "Section, Hindi",
+  "t": "अर्थव्यवस्था",
+  "c": "leaf",
+  "s": "अलग-अलग प्रकाशनों की तुलना के साथ",
+  "lang": "hi"
+ },
+ {
+  "k": "Coverage Gaps, Hindi",
+  "t": "कवरेज का अंतर",
+  "c": "ink",
+  "s": "कवरेज में क्या छूटा",
+  "lang": "hi",
+  "kind": "gap"
+ }
+]
