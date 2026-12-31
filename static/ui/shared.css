@@ -439,3 +439,47 @@
 .pk.big .lnk,.pk.big .wh{flex-wrap:wrap}
 .pk.big .room,.pk.big .di,.pk.big .di>*,.pk.big .stz li>*{min-width:0;overflow-wrap:anywhere}
 @media (max-width:480px){.pk.huge .g7,.pk.huge .stz li{grid-template-columns:minmax(0,1fr)}.pk.huge .stz p{grid-column:1}.pk.huge .lead,.pk.huge .ins p{overflow-wrap:anywhere;hyphens:auto}}
+/* ---- the share sheet (approved 1 January 2027): a sheet from the bottom on a phone, a panel under the header from 900 px ---- */
+.pk .sheet.shr{max-height:92vh;max-height:92dvh}
+.pk .shr .shh{padding:6px 6px 0 18px;min-height:60px}
+.pk .shr .shh h2{font-size:calc(26px*var(--us))}
+.pk.D .shr .shh h2{font-size:calc(32px*var(--us))}
+.pk .shr .shh h2:focus{outline:none}
+.pk .shr .sx{width:48px;height:48px}
+.pk .shr .shb{padding:0 18px 22px}
+.pk .shr button,.pk .shr .shc a{font-family:inherit;color:inherit;cursor:pointer}
+.pk .shr .pv{height:228px;display:grid;place-items:center;background:var(--sf);overflow:hidden;position:relative}
+.pk .shr .pv img{display:block;max-width:100%;max-height:204px;width:auto;height:auto;object-fit:contain}
+.pk .shr .pv.og{height:auto;aspect-ratio:1200/630;background:none}
+.pk .shr .pv.og img{width:100%;max-height:none}
+.pk .shr .ld{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:12px;background:var(--sf);font-weight:600;font-size:calc(16px*var(--us));text-align:center}
+.pk .shr .ld .bar{display:block;width:120px;height:4px;background:var(--ls);overflow:hidden}
+.pk .shr .ld i{display:block;width:40%;height:100%;background:var(--fg);animation:shp 1s linear infinite alternate}
+.pk .shr .ld button{min-height:48px;padding:0 20px;border:2px solid var(--ln);font-weight:700}
+.pk .shg{display:flex;flex-wrap:wrap;border-bottom:2px solid var(--ls);margin-top:10px}
+.pk .shg button{flex:1 0 auto;min-height:48px;padding:0 6px;text-align:center;font-weight:650;font-size:calc(15.5px*var(--us));border-bottom:4px solid transparent;margin-bottom:-2px;color:var(--mu)}
+.pk .shg button[aria-checked=true]{color:var(--fg);border-bottom-color:var(--fg);font-weight:750}
+.pk .shz{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pk .shz button{min-height:44px;flex:1 0 auto;padding:0 8px;text-align:center;border:2px solid var(--ls);font-weight:650;font-size:calc(15px*var(--us))}
+.pk .shz button[aria-checked=true]{border-color:var(--fg)}
+.pk .shc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(140px*var(--us))),1fr));gap:8px;margin-top:14px}
+.pk .shc>*{min-height:52px;display:flex;align-items:center;justify-content:center;padding:6px 10px;text-align:center;font-weight:700;font-size:calc(16px*var(--us));line-height:1.25;border:2px solid var(--ln)}
+.pk .shc .p1{grid-column:1/-1;background:var(--ac);color:var(--af)!important;border-color:var(--ac)}
+.pk .shc .sw{grid-column:1/-1}
+.pk .shc :disabled{opacity:.45;cursor:default}
+.pk .snt{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-weight:600;font-size:calc(15.5px*var(--us));line-height:1.35}
+.pk .snt.er{color:var(--er)}
+.pk .snt button{min-height:44px;padding:0 6px;font-weight:750;text-decoration:underline;text-underline-offset:4px;color:var(--fg);flex:none}
+.pk .slk{display:block;margin-top:2px;padding:10px 12px;background:var(--sf);font-size:calc(15px*var(--us));user-select:all;overflow-wrap:anywhere}
+.pk.A.th-def:not(.hc) .shr{--ln:#7C8F99}
+.pk.hc .shz button{border-color:var(--ln)}
+@keyframes shp{to{transform:translateX(250%)}}
+.m-red .shr .ld i,.m-none .shr .ld i{animation:none!important;width:100%;opacity:.5}
+@media (min-width:900px){.pk .sheet.shr.k-share{top:88px;right:44px;bottom:auto;width:432px;max-height:min(690px,calc(100vh - 100px));border:2px solid var(--fg);box-shadow:none;animation:fin .16s ease-out}
+.pk.A .sheet.shr.k-share{border-color:var(--ln)}
+.pk .shr .shb{padding:0 20px 20px}
+.pk .shr .shh{padding:8px 8px 0 20px}
+.pk .shc>*{min-height:46px}
+.pk .ov.ovs{background:none;animation:none}
+}
+@media (forced-colors:active){.pk .shg button[aria-checked=true],.pk .shz button[aria-checked=true]{outline:2px solid Highlight}}
