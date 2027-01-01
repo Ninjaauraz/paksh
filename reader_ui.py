@@ -11,9 +11,11 @@ import hashlib
 import json
 import re
 import subprocess
+from datetime import datetime, timezone
 from html import escape as html_escape
 from pathlib import Path
 
+import reader_feed
 import seriousness
 import static_pages as pages
 
@@ -21,13 +23,22 @@ SIDES = ("left", "center", "right")
 FIRST, HOME_N, CHUNK = 24, 12, 200
 WORDS_SENSITIVE = re.compile(r"\b(?:rap(?:e|es|ed|ist)|gang-?rape|molest\w*|sexual(?:ly)? (?:assault|abuse|harass)\w*|abus(?:e|ed)|suicide|lynch\w*|riots?|genocide|massacre|hostages?|abduct\w*|acid attack|dowry)\b"
                              r"|दुष्कर्म|बलात्कार|आत्महत्या|यौन (?:शोषण|उत्पीड़न)|दंग[ाे]|लिंचिंग|अपहरण", re.I)
-_JS = ("strings.js", "views.js", "client.js")
+_JS = ("strings.js", "views.js", "feed.js", "kit.js", "client.js")
 _NODE = r"""
-const fs=require('fs'),V=new Function(fs.readFileSync(process.argv[1],'utf8')+fs.readFileSync(process.argv[2],'utf8')+';return views')();
-const X={en:V('en'),hi:V('hi')};let b='';process.stdin.setEncoding('utf8');
-process.stdin.on('data',d=>{b+=d;let i;while((i=b.indexOf('\n'))>=0){const q=JSON.parse(b.slice(0,i));b=b.slice(i+1);let o;try{o=X[q.l||'en'].page(q.v,q.m,q.n||0,q.u)}catch(e){o={error:String(e&&e.stack||e)}}process.stdout.write(JSON.stringify(o)+'\n')}});
+const fs=require('fs'),Z=s=>{const V=new Function(s+';return views')();return{en:V('en'),hi:V('hi')}};
+let X=null,b='';process.stdin.setEncoding('utf8');
+process.stdin.on('data',d=>{b+=d;let i;while((i=b.indexOf('\n'))>=0){const q=JSON.parse(b.slice(0,i));b=b.slice(i+1);if(!X){X=Z(q);continue}let o;try{o=X[q.l||'en'].page(q.v,q.m,q.n||0,q.u)}catch(e){o={error:String(e&&e.stack||e)}}process.stdout.write(JSON.stringify(o)+'\n')}});
 """
 _BABEL = "const B=require(process.argv[1]),fs=require('fs');for(let i=2;i<process.argv.length;i+=2)fs.writeFileSync(process.argv[i+1],B.transform(fs.readFileSync(process.argv[i],'utf8'),{compact:true,comments:false,sourceType:'script'}).code)"
+
+
+def cut(text, fx):
+    """Code and words that belong to something switched off are left out of what readers download:
+    /*ACC[*/ ... /*]ACC*/ reader accounts, /*NOACC[*/ their absence, /*ANA[*/ and /*NOANA[*/ the counting of visits."""
+    on = {"ACC": not fx["accounts_retired"], "NOACC": fx["accounts_retired"], "ANA": fx["analytics"], "NOANA": not fx["analytics"]}
+    for k, keep in on.items():
+        text = re.sub(r"/\*%s\[\*/(.*?)/\*\]%s\*/" % (k, k), (lambda m: m[1]) if keep else "", text, flags=re.S)
+    return text.replace("/*FX*/{}/*FX*/", json.dumps(fx, separators=(",", ":")))
 
 
 def gap_sides(lean_counts, qualifies):
@@ -100,6 +111,8 @@ class Reader:
     def __init__(self, root, out, qualifies, listed=(), old_share=False):
         self.root, self.out, self.qualifies = Path(root), Path(out), qualifies
         self.listed, self.pubs, self.shots, self.quiet = set(listed), {}, {}, set()
+        self.fx = reader_feed.features()
+        self.held, self.pins, self.allowed = set(), {"pins": [], "boosts": []}, None
         self.ui, self.visuals, self.node = self.root / "static" / "ui", Visuals(self.root), None
         self._assets(old_share)
 
@@ -111,22 +124,27 @@ class Reader:
             raise SystemExit("[reader_ui] missing vendor/babel.min.js")
         dst.mkdir(parents=True, exist_ok=True)
         tmp = dst / "_app.src.js"
-        src = "".join((self.ui / n).read_text(encoding="utf-8") for n in _JS)
+        part = {n: cut((self.ui / n).read_text(encoding="utf-8"), self.fx) for n in _JS + ("engine.js",)}
+        part["client.js"] = part["client.js"].replace("/*ENGINE*/", part.pop("engine.js"), 1)
+        self.tpl = part["strings.js"] + part["views.js"]        # the page templates exactly as the browser gets them
+        src = "".join(part[n] for n in _JS)
         if old_share:
             src = src.replace("const NEWSHARE=1;", "const NEWSHARE=0;", 1)
         tmp.write_text("(function(){\n" + src + "\n})();", encoding="utf-8")
+        retired = self.fx["accounts_retired"]
         src = (self.root / "static" / "app.jsx").read_text(encoding="utf-8")
         u, k = re.search(r'url: "(https://[a-z]+\.supabase\.co)"', src), re.search(r'anonKey: "([\w.-]+)"', src)
-        if not (u and k):
+        if not retired and not (u and k):
             raise SystemExit("[reader_ui] the public account settings were not found in static/app.jsx")
         acc = dst / "_account.src.js"
-        acc.write_text((self.ui / "account.js").read_text(encoding="utf-8").replace("__SUPABASE_URL__", u[1]).replace("__SUPABASE_KEY__", k[1]), encoding="utf-8")
+        if not retired:
+            acc.write_text((self.ui / "account.js").read_text(encoding="utf-8").replace("__SUPABASE_URL__", u[1]).replace("__SUPABASE_KEY__", k[1]), encoding="utf-8")
         # the quick tour: its words and its code become one file, loaded only for readers who may see it
         tour = dst / "_tour.src.js"
         tour.write_text("var PakshTour=(function(){\n" + re.sub(r"^export ", "", (self.ui / "tour-words.js").read_text(encoding="utf-8"), flags=re.M)
                         + re.sub(r"^export ", "", re.sub(r"^import .*$", "", (self.ui / "tour-main.js").read_text(encoding="utf-8"), flags=re.M), flags=re.M)
                         + "\nreturn{mount,Tour,SITE,STR}})();\nwindow.PakshTour=PakshTour;\n", encoding="utf-8")
-        pairs = [(tour, dst / "tour.js"), (tmp, self.out / "static" / "app.js"), (acc, dst / "account.js"), (self.ui / "search.js", dst / "search.js"), (self.ui / "pre.js", dst / "_pre.js")]
+        pairs = [(tour, dst / "tour.js"), (tmp, self.out / "static" / "app.js"), *([] if retired else [(acc, dst / "account.js")]), (self.ui / "search.js", dst / "search.js"), *([(self.ui / "count.js", dst / "count.js")] if self.fx["analytics"] else []), (self.ui / "pre.js", dst / "_pre.js")]
         r = subprocess.run(["node", "-e", _BABEL, str(babel)] + [str(x) for p in pairs for x in p], capture_output=True, text=True, encoding="utf-8")
         if r.returncode:
             raise SystemExit("[reader_ui] script build failed:\n" + r.stderr)
@@ -135,13 +153,13 @@ class Reader:
             raise SystemExit("[reader_ui] pre.js may not contain '</'")
         shared = self._css("shared.css")
         for name in ("focus", "wall"):      # one file per view: the first page needs exactly one stylesheet
-            (dst / (name + ".css")).write_text(shared + self._css(name + ".css"), encoding="utf-8")
+            (dst / (name + ".css")).write_text(shared + self._css(name + ".css") + self._css("next.css"), encoding="utf-8")
         (dst / "tour.css").write_text(self._css("tour.css"), encoding="utf-8")
-        for n in ("_tour.src.js", "tour-words.js", "tour-main.js", "_app.src.js", "_account.src.js", "_pre.js", "shared.css", "strings.js", "views.js", "client.js", "pre.js"):
+        for n in ("_tour.src.js", "tour-words.js", "tour-main.js", "_app.src.js", "_account.src.js", "_pre.js", "shared.css", "strings.js", "views.js", "client.js", "pre.js", "feed.js", "kit.js", "engine.js", "next.css", *(() if self.fx["analytics"] else ("count.js",)), *(("account.js",) if retired else ())):
             (dst / n).unlink(missing_ok=True)
         h = hashlib.sha256()
         for f in (self.out / "static" / "app.js", dst / "account.js", dst / "search.js", dst / "focus.css", dst / "wall.css", dst / "tour.js", dst / "tour.css"):
-            h.update(f.read_bytes())
+            h.update(f.read_bytes() if f.exists() else b"")
         self.q = "?v=" + h.hexdigest()[:10]
         self.csp_hash = "'sha256-%s'" % base64.b64encode(hashlib.sha256(self.pre.encode("utf-8")).digest()).decode()
 
@@ -159,8 +177,9 @@ class Reader:
     # ---- rendering ----
     def body(self, view, model=None, n=0, ui=None, lang="en"):
         if self.node is None:
-            self.node = subprocess.Popen(["node", "-e", _NODE, str(self.ui / "strings.js"), str(self.ui / "views.js")],
+            self.node = subprocess.Popen(["node", "-e", _NODE],
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+            self.node.stdin.write(json.dumps(self.tpl, ensure_ascii=False) + "\n")
         self.node.stdin.write(json.dumps({"v": view, "m": model or {}, "n": n, "u": ui, "l": lang}, ensure_ascii=False) + "\n")
         self.node.stdin.flush()
         line = self.node.stdout.readline()
@@ -175,7 +194,7 @@ class Reader:
         v = (m.get("visual") or m.get("photo")) if view == "story" else (m.get("rows") or [{}])[0].get("v") if view == "home" else None
         inst = " v-inst" if view in ("about", "how", "privacy", "support") else ""
         attrs = '<html lang="en" class="pk D v2 en v-%s th-def m-full ft-def ln0 wd1%s nojs" data-v="%s"%s%s%s data-q="%s">' % (
-            view, inst, view, ' data-j="%s"' % api if api else "", ' data-c="%s"' % code if code else "", ' data-i="%s"' % html_escape(v["u"] + "|" + v.get("up", v["u"])) if v else "", self.q)
+            view, inst, view, ' data-j="%s"' % api if api else "", ' data-c="%s"' % code if code else "", (' data-i="%s"' % html_escape(v["u"] + "|" + v.get("up", v["u"])) if v else "") + (' data-f="1"' if view == "home" and self.fx["rotation"] else ""), self.q)
         return pages.set_body(html.replace('<html lang="en">', attrs, 1), self.body(view, model, n), extra_ld).replace(
             '<script src="/static/app.js"></script>', '<script src="/static/app.js%s"></script>' % self.q, 1)
 
@@ -227,6 +246,8 @@ class Reader:
             r["s"] = 1
         if e["id"] in self.quiet:
             r["q"] = 1
+        if e.get("rev"):
+            r["rv"], r["rt"] = e["rev"], (e.get("rev_at") or "")[:16]
         v = self.tile(e["id"])
         if v:
             r["v"] = v
@@ -303,7 +324,8 @@ def write_models(R, d):
     _write(ui / "gaps-all.json", {"left": _photo_first(L), "right": _photo_first(G), "lim": M})
 
     # homepage
-    order, again = one_per_line(home_order(d.get("homepage"), by_id))
+    allowed = R.allowed if R.allowed is not None else {e["id"] for e in rows}
+    order, again = one_per_line(reader_feed.pinned_order([e for e in home_order(d.get("homepage"), by_id) if e["id"] in allowed and e["id"] not in R.held], R.pins, allowed, R.held))
     top = order[:HOME_N]
     ids = {e["id"] for e in top}
     lines = sorted(d["storylines"], key=lambda s: s["updated_at"] or "", reverse=True)
@@ -318,6 +340,10 @@ def write_models(R, d):
     home["more"] = 1 if more else 0
     made["home"] = home
     _write(ui / "home-more.json", {"rows": [R.row(e) for e in more]})
+    feed = _feed(R, d, home, order, again, by_id, left, right, lines, lines_row, allowed)
+    _write(ui / "feed.json", feed)
+    if R.fx["instagram"]:
+        made["instagram"] = {"v": "ig", "posts": instagram_posts(R.root, allowed - set(R.held), by_id)}
 
     # National, International, the 13 sections: the existing ranking first, then the rest of the recent stories, newest first
     def ranked(rs):
@@ -383,6 +409,49 @@ def write_models(R, d):
     return made
 
 
+def _feed(R, d, home, order, again, by_id, left, right, lines, lines_row, allowed):
+    """/data/ui/feed.json, and the stamp of this edition on the homepage itself."""
+    now = d.get("now") or datetime.now(timezone.utc)
+    sec = (d.get("homepage") or {}).get("sections") or {}
+    score = {x["id"]: x["score"] for k in ("world", "india", "hero") for x in sec.get(k) or []}
+    gap = [e for e in left[:12] + right[:12] if e["id"] not in score]
+    cand = order + again + gap
+    f = reader_feed.feed_model([(e, R.row(e)) for e in cand], score, allowed, R.held, now, R.pins)
+    f["t"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    f["ld"] = home["rows"][0]["i"] if home.get("lead") else 0
+    if home.get("lead"):
+        f["lead"] = home["lead"]
+    f["lines"] = [lines_row(s) for s in lines if (s.get("n_events") or 0) >= 3][:8]
+    got = [reader_feed.when(e.get(k)) for e in cand for k in ("live_at", "created_at") if e.get(k)][:1] and [max(filter(None, (reader_feed.when(e.get("rev_at") or ""), reader_feed.when(e.get("live_at") or e.get("created_at"))))) for e in cand if reader_feed.when(e.get("live_at") or e.get("created_at"))]
+    f["s"] = max(got).strftime("%Y-%m-%dT%H:%M:%SZ") if got else ""      # the newest story or real update: what "Edition of" means
+    f["c"] = max([r["z"]["c"] * 60000 for r in f["rows"]] or [0])
+    f["b"] = hashlib.sha256(json.dumps([[r["i"], r["t"], r.get("rv"), r["p"], r["n"]] for r in f["rows"]] + [f["t"]], ensure_ascii=False).encode("utf-8")).hexdigest()[:12]
+    home.update(b=f["b"], s=f["s"], c=f["c"])
+    R.edition = {"b": f["b"], "t": f["t"], "s": f["s"], "c": d.get("collected") or "", "v": R.q}
+    return f
+
+
+def instagram_posts(root, allowed, by_id):
+    """instagram_posts.json holds only posts somebody has confirmed are on Instagram. A post whose story is not on the site now has no link."""
+    try:
+        posts = json.loads((root / "instagram_posts.json").read_text(encoding="utf-8")).get("posts") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+    out = []
+    for p in posts:
+        if not isinstance(p, dict) or not isinstance(p.get("story"), int) or p.get("confirmed") is not True or not re.fullmatch(r"\d{4}-\d\d-\d\d", str(p.get("posted_on"))):
+            continue
+        e = by_id.get(p["story"]) if p["story"] in allowed else None
+        o = {"i": p["story"], "on": p["posted_on"] + "T06:30", "state": "live" if e else "gone"}
+        if e:
+            o.update(t=e.get("title") or "", h=e.get("title_hi") or "")
+            for k in ("card", "card_hi"):
+                if re.fullmatch(r"/static/[\w./-]+\.(?:jpg|png|webp)", str(p.get(k) or "")) and (root / p[k].lstrip("/")).is_file():
+                    o[k] = p[k]
+        out.append(o)
+    return sorted(out, key=lambda o: o["on"], reverse=True)
+
+
 def _zip(a, b):
     for i in range(max(len(a), len(b))):
         yield (a[i] if i < len(a) else None, b[i] if i < len(b) else None)
@@ -422,6 +491,8 @@ def site_pages(R, d, made, crumb):
         P("settings.html", "Settings | Paksh", "Reading and accessibility settings.", None, "settings"),
         P("saved.html", "Saved | Paksh", "Stories saved in this browser.", None, "saved", {"wait": True}),
         P("search.html", "Search | Paksh", "Search every story on Paksh.", None, "search"),
+        *([P("instagram.html", "From Instagram | Paksh", "Find the story behind a Paksh post on Instagram by the number on the card.", "/instagram" if made["instagram"]["posts"] else "", "ig", made["instagram"], j("instagram"))] if R.fx["instagram"] else []),
+        *([P("retired.html", "Paksh has no reader accounts | Paksh", "Every story on Paksh is open to everyone, without an account.", None, "err", {"code": "retired"}, code="retired")] if R.fx["accounts_retired"] else []),
         P("404.html", "Page not found | Paksh", "This page doesn't exist or is no longer available on Paksh.", None, "err", {"code": "404"}, code="404"),
     ]
     for key, spec in section_rank.SECTIONS.items():

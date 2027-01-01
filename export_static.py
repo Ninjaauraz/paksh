@@ -28,7 +28,7 @@ import os
 import re
 import shutil
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import cycle_timings as timings
@@ -36,6 +36,7 @@ import database
 import editorial
 import hindi_text
 import paksh_paths
+import reader_feed
 import reader_ui
 import share_build
 import static_pages as pages
@@ -96,7 +97,16 @@ SRC_FIELDS = ("id", "name", "language", "region", "website", "ownership", "owner
 
 
 # In-app screens with no page of their own: served by app.html (noindex).
-APP_ONLY_ROUTES = ("login", "account", "lens", "my-paksh")   # the account screens, still the earlier app (static/account.html)
+FEATURES = reader_feed.features()                            # features.json: what is switched on
+# Reader accounts ended on 1 January 2027 (owner). Their old addresses answer 410 with one short page; while the switch is off
+# (accounts_retired: false) the four screens are served by the earlier app (static/account.html) as before.
+RETIRED_ROUTES = ("login", "account", "signin", "sign-in", "signup", "register", "reset-password", "forgot-password", "profile",
+                  "reading-lens", "lens", "my-paksh") if FEATURES["accounts_retired"] else ()
+APP_ONLY_ROUTES = () if FEATURES["accounts_retired"] else ("login", "account", "lens", "my-paksh")
+if FEATURES["accounts_retired"]:          # no page talks to the account service any more
+    CSP_POLICY = CSP_POLICY.replace("https://zzjsjqqcpyyodatlmcux.supabase.co ", "")
+if FEATURES["analytics"] and FEATURES["count_url"].startswith("https://"):
+    CSP_POLICY = CSP_POLICY.replace("connect-src 'self' ", "connect-src 'self' " + FEATURES["count_url"].rsplit("/functions/", 1)[0] + " ")
 PRIVATE_PAGES = ("search", "saved", "settings")              # pages of their own, never for search engines
 
 
@@ -682,7 +692,7 @@ def _page_share(view, title="", key=""):
 
 # Pages at one fixed address each, in the sitemap. (The private ones are PRIVATE_PAGES.)
 HUB_PAGES = ("national", "international", "topics", "all-topics", "blindspot", "storylines", "sources", "about", "method",
-             "corrections", "contact", "advertise", "privacy", "support")
+             "corrections", "contact", "advertise", "privacy", "support") + (("instagram",) if FEATURES["instagram"] and reader_ui.instagram_posts(ROOT, set(), {}) else ())
 
 
 def _share_all(old, reader, events, full_by_id, recent_rows, story_map):
@@ -781,6 +791,12 @@ def _home_shell(shell, share):
     return _page_meta_html(shell, HOME_TITLE, HOME_DESC, SITE_URL + "/", share=share)
 
 
+def _iso_z(t):
+    """Paksh's own times are UTC without saying so; a browser has to be told."""
+    d = reader_feed.when(t or "")
+    return d.strftime("%Y-%m-%dT%H:%M:%SZ") if d else ""
+
+
 def _install_files():
     """What browsers ask for at the top of the site: the small icon, and the file that lets a reader install Paksh as an app."""
     shutil.copyfile(ROOT / "static" / "favicon.ico", OUT / "favicon.ico")
@@ -792,7 +808,20 @@ def _install_files():
         "icons": [pic(px, kind) for px in (192, 512) for kind in ("any", "maskable")]})
 
 
-def _write_reader_pages(reader, shell, account_shell, d):
+def _account_assets(fast=False):
+    """The account screens: built only while accounts exist. Afterwards nothing of them is published."""
+    st = OUT / "static"
+    (st / "account.html").unlink()
+    if FEATURES["accounts_retired"]:
+        for n in ("app.jsx", "app.js", "styles.css", "fonts.css", "tailwind.css", "theme-init.js"):
+            (st / n).unlink(missing_ok=True)
+        shutil.rmtree(st / "vendor", ignore_errors=True)
+    elif not fast:
+        _precompile_jsx()   # static/app.jsx -> _site/static/account.js (no Babel shipped to browser)
+        _build_tailwind()   # -> _site/static/tailwind.css (no cdn.tailwindcss.com at runtime)
+
+
+def _write_reader_pages(reader, shell, d):
     """Write /data/ui/*.json and every page that is not a story. Also used by tools/ux/build_light.py, which makes a copy
     of the site from its own data files without the database."""
     def details(ids):
@@ -819,9 +848,17 @@ def _write_reader_pages(reader, shell, account_shell, d):
     _hs = _page_share("home") or ("Paksh: News with context.", "Paksh maps how India's media covers every story — coverage, gaps, and how it develops, in English and Hindi.", og_root_card_url(), "Paksh")
     (OUT / "index.html").write_text(reader.page(_home_shell(shell, _hs), "home", made["home"], "/data/ui/home.json"), encoding="utf-8")
     _install_files()
-    acc = _page_meta_html(account_shell, title="Paksh", description="Paksh", canonical_url=None, noindex=True, share=_page_share("account"))
+    write_json(OUT / "data" / "edition.json", reader.edition)        # the small file an open page asks for, to know whether there is anything newer
+    if FEATURES["accounts_retired"]:
+        print("  reader pages: home and %d others" % n)
+        return _section_list()
+    acc = _page_meta_html((ROOT / "static" / "account.html").read_text(encoding="utf-8"), title="Paksh", description="Paksh", canonical_url=None, noindex=True, share=_page_share("account"))
     (OUT / "account.html").write_text(acc, encoding="utf-8")
     print("  reader pages: home and %d others" % n)
+    return _section_list()
+
+
+def _section_list():
     import section_rank
     return [(k.replace("_", "-"), v["label"]) for k, v in section_rank.SECTIONS.items()]
 
@@ -1447,15 +1484,12 @@ def _export():
         # URL. The real homepage is written below from a freshly-read, substituted copy, so this
         # one is just dropped (same idiom as the JSX-source cleanup right after it).
         (OUT / "static" / "index.html").unlink()
-        (OUT / "static" / "account.html").unlink()
-        _precompile_jsx()   # static/app.jsx -> _site/static/account.js (no Babel shipped to browser)
-        _build_tailwind()   # -> _site/static/tailwind.css (no cdn.tailwindcss.com at runtime)
+        _account_assets()
         # the served shell: inject the real domain so canonical / OG / sitemap all agree.
         # Flip SITE_URL (above) when you cut over to paksh.news - nothing else to edit.
         host = SITE_URL.split("://", 1)[-1].rstrip("/")
         shell = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         shell = shell.replace("https://paksh.vercel.app", SITE_URL).replace("paksh.vercel.app", host)
-        account_shell = (ROOT / "static" / "account.html").read_text(encoding="utf-8")
         reader = reader_ui.Reader(ROOT, OUT, _gap_qualifies, [s["name"] for s in SOURCES], share_build.DESIGN == "v2")
         shell = reader.shell(shell)
 
@@ -1489,6 +1523,22 @@ def _export():
             if e.get("image_url") in _logos:
                 e["image_url"] = None
         print(f"  dates: {_filled} stories got their real report time; {len(_logos)} logo pictures ignored")
+
+        # When each story first went live and when it last really changed, carried on from the edition being replaced (reader_feed.py)
+        try:
+            _old_rows = [r for f in ("events.json", "events-archive.json") for r in json.loads((final_dir / "data" / f).read_text(encoding="utf-8"))["events"]]
+        except (OSError, ValueError, KeyError):
+            _old_rows = []
+        _utc = datetime.now(timezone.utc)
+        reader_feed.carry(events, _old_rows, _utc, reader_feed.corrections(ROOT / "corrections_public.json"))
+        _holds = editorial.load()
+        reader.held = {h["id"] for h in _holds["holds"]}
+        reader.allowed = {e["id"] for e in events}
+        try:
+            import homepage_pins
+            reader.pins = reader_feed.load_pins(homepage_pins.pins_file(), _utc)
+        except Exception as _e:
+            print(f"  homepage: no pins read ({type(_e).__name__})")
 
         # Storylines: stitch separate events into sagas tracked across days (derived only; never
         # touches a bias count). story_map: event_id -> storyline_id; story_by_id: the full thread.
@@ -1714,7 +1764,7 @@ def _export():
             sm_conn = None
             _warn_recovery_unavailable(f"database connection failed: {_e}")
         story_urls = []
-        _index_rows = []
+        _index_rows, _hid = [], 0
         for e in events:
             full = full_by_id.get(e["id"])
             if full is None:
@@ -1728,6 +1778,10 @@ def _export():
             full["first_report_at"] = _span[e["id"]][0]
             full["sources"] = pages.drop_repeated_reports(full.get("sources"))
             pages.add_report_dates(full, _report_dates.get(e["id"]))
+            _hid += reader_feed.clean_story(full)
+            for _k in ("live_at", "rev", "rev_at", "correction"):
+                if e.get(_k):
+                    full[_k] = e[_k]
             _notes = editorial.reader_notes(editorial.flags(full.get("title"), full.get("summary"), [s.get("headline") for s in full.get("sources") or []]),
                                             "%s. %s" % (full.get("title"), full.get("summary")))
             if _notes:
@@ -1787,7 +1841,8 @@ def _export():
         from urllib.parse import quote as _quote
         topic_names_sorted = sorted(n for n in _by_topic if n)
         _rows_all = recent_rows + [feed_row(e, story_map, _now) for e in archive]
-        _editorial_section_slugs = _write_reader_pages(reader, shell, account_shell, {
+        _editorial_section_slugs = _write_reader_pages(reader, shell, {
+            "now": _utc, "collected": _iso_z(_status.get("last_checked_at")),
             "rows": _rows_all, "recent": recent_rows,
             "homepage": json.loads((OUT / "data" / "homepage.json").read_text(encoding="utf-8")) if homepage_sections else {},
             "sections": json.loads((OUT / "data" / "sections.json").read_text(encoding="utf-8")) if _section_top else {},
@@ -1900,7 +1955,9 @@ def _export():
                 # 5b) screens that exist only inside the app (see parsePath() in static/app.jsx - a new screen
                 #     must be added to both; test_static_pages.py compares the two lists)
                 {"src": "/(%s)/?$" % "|".join(PRIVATE_PAGES), "dest": "/$1.html"},
-                {"src": "/(%s)/?$" % "|".join(APP_ONLY_ROUTES), "dest": "/account.html"},
+                *([{"src": "/(%s)/?$" % "|".join(APP_ONLY_ROUTES), "dest": "/account.html"}] if APP_ONLY_ROUTES else []),
+                # 5c) reader accounts are gone for good: 410, with a page that says so
+                *([{"src": "/(%s)/?$" % "|".join(RETIRED_ROUTES), "status": 410, "dest": "/retired.html"}] if RETIRED_ROUTES else []),
                 # 6) anything else does not exist. It used to return the homepage with status 200, so every
                 #    mistyped or old link looked to a search engine like another copy of the homepage.
                 {"src": "/(.*)", "status": 404, "dest": "/404.html"},
@@ -1915,7 +1972,7 @@ def _export():
         # links a search-results view contains; a private/account page has no such content
         # worth crawling into, so blocking the crawl entirely is the stronger, correct tool.
         timings.mark("sitemap")
-        _DISALLOW = ["/login", "/account", "/saved", "/lens", "/settings", "/my-paksh"]
+        _DISALLOW = ["/saved", "/settings"] + ([] if RETIRED_ROUTES else ["/login", "/account", "/lens", "/my-paksh"])      # a retired address must be reachable, or nobody learns it is gone
         _news = pages.news_sitemap(SITE_URL, events, datetime.utcnow())
         if _news:
             (OUT / "news-sitemap.xml").write_text(_news, encoding="utf-8")

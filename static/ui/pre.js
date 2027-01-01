@@ -20,9 +20,12 @@ if(/^(about|how|privacy|support)$/.test(v))c.push('v-inst');if(p.hc||mq('(prefer
 r.className=c.join(' ')+(x?' '+x:'');r.lang=s.lang;var y=r.style;y.setProperty('--rs',z);y.setProperty('--hs',(1+(z-1)*(z>1?.3:.6)).toFixed(3));y.setProperty('--us',(1+(z-1)*(z>1?.55:.5)).toFixed(3))}
 var s=load(),v=r.getAttribute('data-v')||'home',j=r.getAttribute('data-j'),q=r.getAttribute('data-q')||'';
 w.__pk={s:s,apply:apply,out:out,mot:mot,D:D,K:K};
-apply(s,v,s.lang==='hi'?'wt':'');
+/* a returning reader's homepage is put in order before it is shown (client.js). Only when this browser remembers an earlier visit; never for longer than 1.2 s */
+var fd=0;if(v==='home'&&!r.getAttribute('data-c')&&r.getAttribute('data-f'))try{var m=JSON.parse(get('paksh:feed'));fd=m&&m.v===1&&m.on!==false&&m.f&&m.f.ids?1:0}catch(e){}if(get('paksh:group')==='stable')fd=0;
+apply(s,v,s.lang==='hi'||fd?'wt':'');
 var f=s.lang==='hi'?(s.x==='D'?'hindi':'hindi-normal'):s.x==='D'?'wall':'focus';if(s.p.font==='def')d.write('<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/pk-'+f+'-1.woff2">');
 var i=(r.getAttribute('data-i')||'').split('|');/* the lead photograph: Focus takes the upright one on a phone */i=i[s.x==='A'&&!mq('(min-width:900px)')?1:0]||'';if(/^(\/static\/photos\/[a-z0-9-]+\.webp|https:\/\/[\w.-]+\/[\w.\/%~:,;=@?&+()*!-]+)$/.test(i))d.write('<link rel="preload" as="image" fetchpriority="high"'+(i[0]==='h'?' referrerpolicy="no-referrer"':'')+' href="'+i.replace(/&/g,'&amp;')+'">');
 d.write('<link rel="stylesheet" id="vcss" href="/static/ui/'+(s.x==='D'?'wall':'focus')+'.css'+q+'">');
 if(s.lang==='hi'){if(j&&w.fetch)w.__pd=w.fetch(j).then(function(a){return a.ok?a.json():null}).catch(function(){return null});w.__wt=w.setTimeout(function(){r.classList.remove('wt')},2500)}
+if(fd&&w.fetch){w.__pf=w.fetch('/data/ui/feed.json').then(function(a){return a.ok?a.json():null}).catch(function(){return null});if(s.lang!=='hi')w.__wt=w.setTimeout(function(){r.classList.remove('wt')},1200)}
 })(window,document);
