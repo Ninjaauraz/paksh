@@ -159,7 +159,9 @@ if (site / "data" / "search-index.json").exists():
         h = f.read_text(encoding="utf-8")
         t[f.relative_to(site).as_posix()] = (re.search(r"<title>(.*?)</title>", h).group(1), (re.search(r'name="description" content="(.*?)"', h) or [0, ""])[1],
                                              (re.search(r'rel="canonical" href="(.*?)"', h) or [0, ""])[1], h.count("<h1"))
-    idxd = {k: v for k, v in t.items() if k not in ("404.html", "account.html", "search.html", "saved.html", "settings.html")}
+    private = ("404.html", "account.html", "search.html", "saved.html", "settings.html", "instagram.html", "retired.html")
+    check("pages that are not for search engines say so", all('content="noindex' in (site / k).read_text(encoding="utf-8") for k in private if k in t))
+    idxd = {k: v for k, v in t.items() if k not in private}
     canon = [v[2] for v in idxd.values()]
     check("each page names itself as canonical, no two the same", len(set(canon)) == len(canon) and all(canon), len(canon) - len(set(canon)))
     check("each page has its own description", len({v[1] for v in idxd.values()}) == len(idxd), len(idxd) - len({v[1] for v in idxd.values()}))
