@@ -390,7 +390,7 @@ def install(b):
             p.g.clock.run_for(1000)
             p.js("dispatchEvent(new Event('wheel'))")
         p.g.clock.run_for(5000)
-        if ENG == "firefox" and w > 700:      # Firefox on a computer cannot install a site: nothing may be offered
+        if ENG == "firefox":      # the browser says it is a computer at every width, and Firefox there cannot install a site: nothing may be offered
             check("Firefox is not offered what it cannot do (%s)" % v, p.js("!document.querySelector('.inb')"))
             continue
         ok = p.js("!!document.querySelector('.inb')&&document.querySelector('.inb').getBoundingClientRect().top>=innerHeight")

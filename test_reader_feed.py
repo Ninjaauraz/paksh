@@ -89,6 +89,16 @@ F.carry(e, [o], NOW, {})
 check("a story analysed again keeps the time it first went live", e[0]["live_at"] == Z(-20), e[0])
 check("a story that comes back after days is not called new; a fresh one is", e[1]["live_at"] == Z(-90) and e[2]["live_at"] == Z(0), e[1:])
 
+print("one very large story does not empty the homepage")
+_big = [30.0] + [9 - i * .12 for i in range(60)]
+_f = F.scale(_big)
+check("the order stays exactly production's", [_f(x) for x in _big] == sorted((_f(x) for x in _big), reverse=True) and len({round(_f(x), 6) for x in _big}) == len(_big))
+check("the largest keeps .92 and at least 20 stories stay above the lowest mark", round(_f(30.0), 3) == .92 and sum(_f(x) >= .34 for x in _big) >= 20)
+_usual = [10 - i * .2 for i in range(40)]
+check("on a usual day nothing changes", all(abs(F.scale(_usual)(x) - .92 * x / 10) < 1e-9 for x in _usual))
+check("few stories, no stories and a missing score", F.scale([5, 1])(1) == .92 / 5 and F.scale([])(None) == 0 and F.scale([0, None])(0) == 0)
+import export_static as _X
+check("the Instagram page has a web address, with and without confirmed posts", ("instagram" in _X.HUB_PAGES + _X.PRIVATE_PAGES) == _X.FEATURES["instagram"])
 print("switches")
 with tempfile.TemporaryDirectory() as t:
     def sw(d):

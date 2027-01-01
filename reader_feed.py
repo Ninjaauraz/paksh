@@ -280,6 +280,19 @@ KEEP_H, LIMIT = 96, 60
 _min = lambda t: int(t.timestamp() // 60)
 
 
+def scale(scores):
+    """Production's score as a number from 0 to .92. The order never changes.
+
+    Usually it is simply the share of the strongest story's score. When one very large story stands far above everything else, that
+    share would push nearly every other story below the homepage's lowest mark (.34 in feed.js) and nothing could take turns any more.
+    So the 20th story never gets less than .42; what lies above and below it is spread evenly."""
+    s = sorted((x for x in scores if x and x > 0), reverse=True)
+    top, mid = (s[0], s[19]) if len(s) >= 20 else (s[0] if s else 1, 0)
+    if not mid or mid >= top or .92 * mid / top >= .42:
+        return lambda x: .92 * max(0, x or 0) / top
+    return lambda x: .42 * max(0, x or 0) / mid if (x or 0) <= mid else .42 + .5 * (x - mid) / (top - mid)
+
+
 def feed_model(rows, scores, allowed, held, now, pins=None, skip_lines=(), gap_ids=(), made="", limit=LIMIT):
     """rows: [(event, row as drawn)] in the site's own order. scores: {id: production's homepage score}.
 
@@ -288,7 +301,8 @@ def feed_model(rows, scores, allowed, held, now, pins=None, skip_lines=(), gap_i
     pins = pins or {"pins": [], "boosts": []}
     boost = {p["id"]: min(BOOST, max(0, float(p.get("v") or 0))) for p in pins["boosts"]}
     pin = {p["id"]: (i + 1, p) for i, p in enumerate(pins["pins"])}
-    top = max([s for s in scores.values() if s] or [1])
+    young = {e.get("id") for e, _ in rows if when(e.get("published_at")) and now - when(e["published_at"]) <= timedelta(hours=48)}
+    share = scale([s for i, s in scores.items() if i in young and i in allowed and i not in held])
     out, seen = [], set()
     for e, r in rows:
         i = e.get("id")
@@ -300,7 +314,7 @@ def feed_model(rows, scores, allowed, held, now, pins=None, skip_lines=(), gap_i
         if now - a > timedelta(hours=KEEP_H):
             continue
         # production's own score, as a share of the strongest story's. Nothing about the reader, and no second ranking
-        im = min(1, round(.92 * max(0, scores.get(i) or 0) / top + boost.get(i, 0), 3))
+        im = min(1, round(min(.92, share(scores.get(i))) + boost.get(i, 0), 3))
         z = {"st": "live", "im": im, "a": _min(min(a, now)), "c": _min(c)}
         if e.get("region") == "World":
             z["wd"] = 1

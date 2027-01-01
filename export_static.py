@@ -693,6 +693,8 @@ def _page_share(view, title="", key=""):
 # Pages at one fixed address each, in the sitemap. (The private ones are PRIVATE_PAGES.)
 HUB_PAGES = ("national", "international", "topics", "all-topics", "blindspot", "storylines", "sources", "about", "method",
              "corrections", "contact", "advertise", "privacy", "support") + (("instagram",) if FEATURES["instagram"] and reader_ui.instagram_posts(ROOT, set(), {}) else ())
+if FEATURES["instagram"] and "instagram" not in HUB_PAGES:      # no confirmed post yet: the page exists and works, but search engines are not sent to it
+    PRIVATE_PAGES += ("instagram",)
 
 
 def _share_all(old, reader, events, full_by_id, recent_rows, story_map):
