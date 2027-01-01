@@ -31,6 +31,7 @@ from pathlib import Path
 
 import cycle_timings as timings
 import paksh_paths
+import publish_guard
 import runlocked
 
 PY = sys.executable
@@ -65,6 +66,7 @@ def _stamp():
     return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+_BARE_KEY_RE = re.compile(r"(?i:bearer\s+)[\w\-.~+/]{12,}=*|\b(?:AIza|gsk_|csk-|sk-|gh[pousr]_|github_pat_|sb_secret_)[\w\-]{12,}|://[^/\s:@]+:[^/\s@]+@")
 _SECRET_RE = re.compile(r"(key|token|secret|password|apikey)[\"'=:\s]+[\w\-\.]{12,}", re.IGNORECASE)
 
 
@@ -72,6 +74,7 @@ def _redact(text: str) -> str:
     """Best-effort scrub before anything reaches the log file - a crash
     message that happens to embed a key/token (e.g. an HTTP client's error
     including the request URL) must never be written verbatim."""
+    text = _BARE_KEY_RE.sub("<redacted>", text)
     return _SECRET_RE.sub(lambda m: m.group(0).split(m.group(1))[0] + m.group(1) + "=<redacted>", text)
 
 
@@ -171,6 +174,31 @@ def _git_lock_present():
     return os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".git", "index.lock"))
 
 
+def _here():
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def _staged(git):
+    rc, out, err = _git(git, ["diff", "--cached", "--name-only", "-z"])
+    if rc != 0:
+        raise RuntimeError("cannot list the staged files: " + err.strip()[:120])
+    return out.split("\0")
+
+
+def _guard(when, look):
+    """publish_guard.py decides; a check that cannot run counts as a refusal. Returns "" or why nothing is published."""
+    try:
+        bad = look()
+    except Exception as e:                       # noqa: BLE001 - never publish on a check that did not finish
+        bad = [f"the check itself failed ({type(e).__name__}: {e})"]
+    if not bad:
+        return ""
+    _log(f"  ! NOT PUBLISHED - stopped by publish_guard.py {when}; the website stays as it was:")
+    for b in bad[:20]:
+        _log("    | " + b)
+    return f"publish guard: {len(bad)} problem(s)"
+
+
 def _deploy():
     """Commit and push the BUILT SITE so Vercel redeploys. Returns a dict describing
     exactly how far it got - states are reported separately and 'deployed' is only
@@ -222,6 +250,12 @@ def _deploy():
         res["detail"] = "git add failed"
         _log(f"  ! deploy stopped - git add failed: {err.strip()[:200]}")
         return res
+    stop = _guard("before the commit", lambda: publish_guard.site_problems(
+        _here(), [p for p in _staged(git) if p]))
+    if stop:
+        _git(git, ["reset", "-q", "--", "_site"])
+        res["detail"] = stop
+        return res
     timings.mark("git_commit")
     rc, out, err = _git(git, ["commit", "-m", msg, "--", "_site"])
     combined = out + err
@@ -255,6 +289,11 @@ def _deploy():
         _log("  nothing new to deploy this cycle.")
         res["remote_ok"] = True
         res["detail"] = "nothing new"
+        return res
+
+    stop = _guard("before the push", lambda: publish_guard.commit_problems(_here(), f"origin/{branch}"))
+    if stop:
+        res["detail"] = stop
         return res
 
     timings.mark("git_push")

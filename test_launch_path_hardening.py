@@ -114,6 +114,10 @@ class FakeGit:
         return self.resp.get(sub, (0, "", ""))
 
 
+live.publish_guard.site_problems = lambda root, staged: []        # the guard has its own test: test_publish_guard.py
+live.publish_guard.commit_problems = lambda root, remote: []
+
+
 def run_deploy(**resp):
     g = FakeGit(**resp)
     live._git = g
