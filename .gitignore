@@ -83,3 +83,6 @@ cycle_timings*.jsonl
 # which share card belongs to which story (share_build.py); rebuilt when missing
 .share_cards.json
 .share_cards.part
+
+# the private desk: passphrase hash, local totals, address of the online totals
+founder/private/
