@@ -30,10 +30,10 @@ import urllib.request
 import feedparser
 
 import cycle_timings as timings
-import net_guard
 from database import init_db, insert_article, count_articles, ArticleWriter
 from sources import SOURCES, get_source
 from feeds import FEEDS, VERIFIED
+import net_guard
 
 USER_AGENT = "Mozilla/5.0 (compatible; PakshBot/0.3; +news transparency research)"
 REQUEST_HEADERS = {"Accept": "application/rss+xml, application/xml;q=0.9, */*;q=0.8"}
