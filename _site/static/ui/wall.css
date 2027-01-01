@@ -479,6 +479,8 @@
 .pk .ov.ovs{background:none;animation:none}
 }
 @media (forced-colors:active){.pk .shg button[aria-checked=true],.pk .shz button[aria-checked=true]{outline:2px solid Highlight}}
+.pk .insN{padding-top:12px}.pk .insN:empty{display:none}
+@media (display-mode:standalone){.pk .insS{display:none}}
 .D .g2 .rh{display:none}
 .D{--uf:'Bricolage Grotesque','Anek UI','Noto Sans Devanagari UI','Kohinoor Devanagari','Nirmala UI',system-ui,sans-serif;--g:6px;--ph:#CFCBDD;--fo:#14121F;--fi:#fff}
 .D>*{--gx:14px}
