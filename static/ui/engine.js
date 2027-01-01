@@ -34,7 +34,7 @@ function watchHome(){if(eye)eye.disconnect();eyeT.forEach(clearTimeout);eyeT.cle
 /* ---- how far a story was read, and where the reader stopped ---- */
 let prog=0,progT=0;const parasN=()=>$$('.art [data-p]',root);
 function keepPlace(){if(cur.rt.v!=='story')return;clearTimeout(progT);progT=0;const id=cur.rt.id,P=parasN();if(!P.length)return;if(FX.rotation&&F.store)F.progress(id,prog);let n=0;P.forEach((p,i)=>{if(p.getBoundingClientRect().top<innerHeight*.45)n=i});places.set(id,prog>=.9||scrollY<80?0:n,P.length+1,Date.now())}
-function readOn(){if(cur.rt.v!=='story')return;const t=$('[data-art]',root);if(!t)return;prog=Math.max(prog,Math.min(1,Math.max(0,scrollY/Math.max(1,t.offsetTop+t.offsetHeight-innerHeight))));if(!progT)progT=setTimeout(keepPlace,900)}
+function readOn(){if(!cur)return;if(cur.rt.v!=='story')return;const t=$('[data-art]',root);if(!t)return;prog=Math.max(prog,Math.min(1,Math.max(0,scrollY/Math.max(1,t.offsetTop+t.offsetHeight-innerHeight))));if(!progT)progT=setTimeout(keepPlace,900)}
 function openStory(was){const id=cur.rt.id,a=$('.art',root);prog=0;if(!a)return;know(id,+a.dataset.rv||0);const s=F.by.get(id);if(a.dataset.rv)s.rev=+a.dataset.rv;F.opened(id);const c=cur,t=$('[data-art]',root);if(t&&t.offsetTop+t.offsetHeight<=innerHeight+80)setTimeout(()=>{if(cur===c&&!document.hidden){prog=1;keepPlace()}},6000)}
 function resume(){if(cur.rt.v!=='story'||location.hash||scrollY>40)return;const P=parasN(),n=places.get(cur.rt.id,P.length+1);if(n>0&&P[n]&&P[n].getBoundingClientRect().top>innerHeight)note('rsm',{t:w('rsT'),f:()=>{P[n].isConnected&&P[n].scrollIntoView({block:'center',behavior:mot()==='full'?'smooth':'auto'})}})}
 
@@ -53,7 +53,7 @@ const WAIT={tick:3e5,back:6e4,online:0,open:0};let checked=Date.now(),newSite=fa
 const edNow=()=>ED?ED.b:ED0;
 const idle=()=>scrollY<40&&!sheet&&!busy()&&Date.now()-touched>3000;
 const busy=()=>{const a=document.activeElement;return!!(tour&&tour.on)||!!(a&&a.matches&&a.matches('input,textarea,select'))};
-function checkE(why){if(!FX.freshness||document.hidden||!navigator.onLine||checking||Date.now()-checked<Math.min(WAIT[why],tries?6e4*tries:1e9))return checking||Promise.resolve();checked=Date.now();
+function checkE(why){if(!cur||!FX.freshness||document.hidden||!navigator.onLine||checking||Date.now()-checked<Math.min(WAIT[why],tries?6e4*tries:1e9))return checking||Promise.resolve();checked=Date.now();
  return checking=look().then(()=>{tries=0;hit('ask',1)},()=>{hit('ask',0);tries=Math.min(5,tries+1);/* quiet: nothing on the page is wrong, and it is tried again */}).finally(()=>{checking=null})}
 async function look(){const e=await J('/data/edition.json',{fresh:1,peek:1});if(!e||!e.b)throw new Error('edition');const had=edNow()||(Date.now()-(cur.at||bootAt)>3e4?'?':e.b);/* a page that was opened a while ago and does not know its edition is checked */ED=e;if(e.v&&q&&e.v!==q)newSite=true;edT();banner();if(e.b!==had){mem.clear();if(window.PakshSearch&&PakshSearch.reset)PakshSearch.reset();hit('edition')}if((cur.ed||had)!==e.b)await renew();cur.ed=e.b}
 const edT=()=>{const n=$('[data-edt]',root),s=ms((cur.m&&cur.m.s)||($('.hm',root)||{dataset:{}}).dataset.e);if(n)n.textContent=s?w('edn').replace('{t}',clock(s)):''};
@@ -82,7 +82,7 @@ async function ask(quiet){if(asking)return{kind:'busy'};asking=1;const c=cur;let
   const miss=[...onPage(),...gapsOn()].filter(i=>!FD.rows.some(r=>r.i===i));if(miss.length){const G=await goneOf(miss);miss.forEach(i=>{if(!G.includes(i))know(i,0)})}if(cur!==c)return{kind:'none'};
   const r=F.refresh('ok');c.ed=ED&&ED.b;if(r.changed.length||r.kind!=='none'){paintHome(r,true);if(!quiet)focusT()}edT();const say=r.kind==='none'?w('none').replace('{t}',clock(Date.now())):r.kind==='new'?nW(r.n):w(r.kind);if(!quiet)toast(say);hit('ask',r.kind);return{kind:r.kind,n:r.n,say}}finally{asking=0}}
 /* the tab was away and is back */
-async function back2(){if(!FX.freshness&&!FX.rotation)return;const c=cur,f=F.m.f,away=f?(Date.now()-f.left)/6e4:0;await checkE('back');if(cur!==c||c.rt.v!=='home'||!turns()||!f||away<15||sheet||busy())return;
+async function back2(){if(!cur||!FX.freshness&&!FX.rotation)return;const c=cur,f=F.m.f,away=f?(Date.now()-f.left)/6e4:0;await checkE('back');if(cur!==c||c.rt.v!=='home'||!turns()||!f||away<15||sheet||busy())return;
  try{if(!FD)await loadFeed()}catch(e){return}if(cur!==c)return;shownOn();const r=F.arrive('resume',{reading:scrollY>40});if(r.mode!=='same'){if(r.ids.length>=Math.min(HOMEN,onPage().length))paintHome(r,true)}else if(r.offer&&r.offer.kind==='new')note('nab',{t:nW(r.offer.n),f:()=>ask()})}
 /* stories on the page that have left the short list are still good: they keep their places until something better is due */
 const shownOn=()=>{(cur.m.rows||[]).forEach(r=>{if(!rows.has(r.i))rows.set(r.i,r)});[...onPage(),...gapsOn()].forEach(i=>!gone.has(i)&&know(i,0))};

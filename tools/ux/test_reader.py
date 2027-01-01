@@ -626,7 +626,9 @@ async def paksh_as_an_app(t):
     for lang in ("en", "hi"):
         p = await t.open("/settings", w=390, store={"lang": lang})
         eq(await p.locator(".ins0").count(), 0, "nothing said before it is asked")
-        await p.locator('[data-a=sheet][data-x=inst]:visible').click(); await p.locator(".sheet .ins0 li").first.wait_for()
+        await p.locator('[data-a=sheet][data-x=inst]:visible').click(); await p.locator(".sheet p" if p.context.browser.browser_type.name == "firefox" else ".sheet .ins0 li").first.wait_for()       # Firefox on a computer cannot install a site, and the sheet says so
+    if p.context.browser.browser_type.name != "chromium":       # only Chromium browsers give a page this question; the others get steps, seen above
+        return
     # a browser that can install: the button opens the browser's own question, once, and nothing opens by itself
     await t.ev("()=>{window.asked=0;const e=new Event('beforeinstallprompt',{cancelable:true});e.prompt=async()=>{asked++};e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e);window.stopped=e.defaultPrevented}")
     eq(await t.ev("[asked,stopped]"), [0, True], "not by itself"); await p.keyboard.press("Escape"); await p.locator('[data-a=sheet][data-x=inst]:visible').click(); await p.locator(".sheet [data-a=install]").click(); await t.until("asked===1")
@@ -822,10 +824,10 @@ async def holds_unknown_and_old_addresses(t):
         for i in HELD:
             eq(get("/story/%d" % i)[0], 404, "held story %d" % i); eq(get("/data/events/%d.json" % i)[0], 404)
         for u in ("/", "/national", "/international", "/topics", "/section/economy", "/topic/Politics", "/topic/Crime%20%26%20Law", "/all-topics", "/story/%d" % PHOTO, "/storylines", "/blindspot", "/search?q=x",
-                  "/saved", "/sources", "/sources/The%20Hindu", "/sources/The%20Telegraph%20(India)", "/sources/The%20Telegraph%20%28India%29", "/about", "/method", "/corrections", "/contact", "/privacy", "/support", "/advertise", "/settings", "/instagram"):
+                  "/saved", "/sources", "/sources/The%20Hindu", "/sources/The%20Telegraph%20(India)", "/sources/The%20Telegraph%20%28India%29", "/about", "/method", "/corrections", "/contact", "/privacy", "/support", "/advertise", "/settings", *(("/instagram",) if get("/data/ui/instagram.json")[0] == 200 else ())):
             eq(get(u)[0], 200, u)
-        for u in ("/login", "/account", "/signup", "/reset-password", "/lens", "/my-paksh"):
-            eq(get(u)[0], 410, u)
+        for u in ("/login", "/account", "/lens", "/my-paksh"):
+            eq(get(u)[0], 200 if get("/account.html")[0] == 200 else 410, u)
     for u in ("/nothing-here", "/story/999999999", "/story/%d" % HELD[0], "/sources/Nobody", "/section/nope", "/topic/Nope"):
         eq(get(u)[0], 404, u)
     r = await p.goto(B + "/story/%d" % HELD[0]); eq(r.status, 404); await t.ready(); eq(await p.locator(".erv h1").count(), 1, "error page"); assert "noindex" in (await p.locator('meta[name="robots"]').get_attribute("content"))

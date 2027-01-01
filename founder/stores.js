@@ -20,8 +20,9 @@ export async function fileStore(path = ':memory:') {
 }
 /* url and key: the server's own key. It stays in the collector's or the desk's environment and is never sent to a browser */
 export function supabaseStore(url, secret, get = fetch) {
-  const call = async (path, o = {}) => { const r = await get(url.replace(/\/$/, '') + '/rest/v1/' + path, { ...o, headers: { apikey: secret, Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json', ...o.headers } }); if (!r.ok) throw new Error('store ' + r.status); return r.status === 204 ? null : r.json(); }, rpc = (f, b) => call('rpc/' + f, { method: 'POST', body: JSON.stringify(b) });
+  const call = async (path, o = {}) => { const r = await get(url.replace(/\/$/, '') + '/rest/v1/' + path, { ...o, headers: { apikey: secret, Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json', ...o.headers } }); if (!r.ok) throw new Error('store ' + r.status); const t = await r.text(); return t ? JSON.parse(t) : null; }, rpc = (f, b) => call('rpc/' + f, { method: 'POST', body: JSON.stringify(b) });
   return { take: (n, s, d, rows, hold) => rpc('desk_take', { p_nonce: n, p_seq: s, p_day: iso(d), p_rows: rows, p_hold: hold }), close: () => rpc('desk_close', {}), prune: () => rpc('desk_prune', {}),
     async read(a, b) { const out = []; for (let i = 0; ; i += 1000) { const l = await call(`desk_counts?select=day,name,bucket,n&day=gte.${iso(a)}&day=lte.${iso(b)}&order=day,name,bucket`, { headers: { Range: `${i}-${i + 999}` } }); out.push(...l); if (l.length < 1000) return out.map(r => ({ ...r, day: Date.parse(r.day) / 864e5 })); } },
-    async money(a, b) { return (await call(`desk_money?select=*&day=gte.${iso(a)}&day=lte.${iso(b)}`)).map(r => ({ ...r, day: Date.parse(r.day) / 864e5 })); } };
+    async money(a, b) { return (await call(`desk_money?select=*&day=gte.${iso(a)}&day=lte.${iso(b)}`)).map(r => ({ ...r, day: Date.parse(r.day) / 864e5 })); },
+    spend: (day, kind, label, rupees, est) => call('desk_money', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ day: iso(day), kind, label, rupees, estimated: !!est }) }) };
 }

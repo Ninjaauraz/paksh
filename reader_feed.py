@@ -109,7 +109,10 @@ _ADDRESS = re.compile(r"^(.*[\u0900-\u097F].*?)\s+[-\u2013|]\s+(?:[a-z0-9]+\s+){
 
 def clean_headline(t):
     m = _ADDRESS.match(t or "")
-    return m[1].strip() if m and len(re.findall(r"[\u0900-\u097F]", m[1])) >= 15 else t
+    if m and len(re.findall(r"[\u0900-\u097F]", m[1])) >= 15:
+        t = m[1].strip()
+    # one feed writes a space before every comma ("Breaks Record , Becomes"). No word changes
+    return re.sub(r"(?<=\S)\s+([,;!?])(?=\s|$)", r"\1", t) if t else t
 
 
 def story_notes(full):

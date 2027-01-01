@@ -1,7 +1,9 @@
 """The account-free, returning and installable Paksh in a real browser (UX-005).
     py tools/ux/test_next.py http://127.0.0.1:PORT [chromium|firefox|webkit] [part of a check's name]
 The address must serve a light copy (build_light.py + serve_routes.py). Changed editions are made by rewriting answers inside the test browser."""
+import glob
 import json
+import os
 import re
 import sys
 import time
@@ -15,6 +17,17 @@ def check(name, ok, info=""):
     done[0] += 1
     print("  [%s] %s%s" % ("PASS" if ok else "FAIL", name, "" if ok else "   -> %s" % str(info)[:400]))
     ok or bad.append(name)
+
+
+def launch(kind):
+    """The engine this Playwright asks for, or another build of it that is already on this computer. Never downloads."""
+    try:
+        return kind.launch()
+    except Exception:
+        exe = {"firefox": "firefox/firefox.exe", "webkit": "Playwright.exe"}.get(kind.name, "")
+        for f in sorted(glob.glob(os.path.expandvars("%LOCALAPPDATA%/ms-playwright/" + kind.name + "-*/" + exe)), reverse=True):
+            return kind.launch(executable_path=f)
+        raise
 
 
 def test(f):
@@ -377,6 +390,9 @@ def install(b):
             p.g.clock.run_for(1000)
             p.js("dispatchEvent(new Event('wheel'))")
         p.g.clock.run_for(5000)
+        if ENG == "firefox" and w > 700:      # Firefox on a computer cannot install a site: nothing may be offered
+            check("Firefox is not offered what it cannot do (%s)" % v, p.js("!document.querySelector('.inb')"))
+            continue
         ok = p.js("!!document.querySelector('.inb')&&document.querySelector('.inb').getBoundingClientRect().top>=innerHeight")
         check("then it is placed below what is on the screen (%s %s)" % (v, l), ok, p.js("document.querySelector('.inb')?document.querySelector('.inb').getBoundingClientRect().top:'none'"))
         check("and nothing on the screen moved", h0 == p.js("[...document.querySelectorAll('.hm .uc')].filter(n=>n.getBoundingClientRect().top<innerHeight).map(n=>n.getBoundingClientRect().top)"))
@@ -521,7 +537,7 @@ def reading_place(b):
 
 
 with sync_playwright() as pw:
-    br = getattr(pw, ENG).launch()
+    br = launch(getattr(pw, ENG))
     for f in tests:
         if ONLY and not any(o in f.__name__ for o in ONLY.split(",")):
             continue

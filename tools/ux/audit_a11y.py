@@ -1,14 +1,21 @@
 """Accessibility rules checked by machine on a served copy: py tools/ux/audit_a11y.py URL [workers]
 Contrast (WCAG 1.4.3 and 1.4.11 for icons), names, labels, headings, landmarks, duplicate ids, target size (2.5.8), language marks,
 in both views, both languages and four appearances. It cannot judge reading order, wording or a real screen reader."""
+import gzip
 import json
 import sys
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from playwright.sync_api import sync_playwright
 
 URL = sys.argv[1]
 N = int(sys.argv[2]) if len(sys.argv) > 2 else 4
-PAGES = ["/", "/national", "/topics", "/section/economy", "/topic/Politics", "/story/33210", "/story/33450", "/storylines", "/blindspot", "/search?q=court",
+try:        # the first and the twentieth story of the copy that is served
+    _r = json.loads(gzip.decompress(urllib.request.urlopen(URL + "/data/ui/feed.json").read()))["rows"]
+    STORIES = ["/story/%d" % _r[0]["i"], "/story/%d" % _r[min(19, len(_r) - 1)]["i"]]
+except OSError:
+    STORIES = ["/story/33210", "/story/33450"]
+PAGES = ["/", "/national", "/topics", "/section/economy", "/topic/Politics", *STORIES, "/instagram", "/login", "/storylines", "/blindspot", "/search?q=court",
          "/saved", "/sources", "/sources/The%20Hindu", "/about", "/method", "/corrections", "/contact", "/privacy", "/support", "/advertise", "/settings", "/nothing-here"]
 JS = r"""()=>{
 const out=[],say=(r,e,x)=>out.push([r,(e.tagName+(e.id?'#'+e.id:'')+(e.className&&e.className.baseVal===undefined?'.'+String(e.className).trim().split(/\s+/).join('.'):'')).slice(0,60),x||'',(e.textContent||'').trim().slice(0,40)]);

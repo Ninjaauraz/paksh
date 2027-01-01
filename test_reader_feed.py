@@ -74,9 +74,10 @@ full = {"lean_counts": {"left": 2, "center": 1}, "framing": {"left": ["The sole 
 h = F.story_notes(full)
 check("a wrong note goes in both languages, the rest stays, the counts stay", h and not full["framing"]["left"] and not full["framing_hi"]["left"] and full["framing"]["center"] == ["A"] and full["lean_counts"] == {"left": 2, "center": 1} and full["notes_held"] == 1, full)
 H = "2026 में गर्मी ने तोड़े सारे रिकॉर्ड , जनवरी में बारिश का अलर्ट"
-check("the words of a web address are taken off a Hindi headline", F.clean_headline(H + " - imd weather report 2026 breaks 125 year heat record") == H)
+check("the words of a web address are taken off a Hindi headline", F.clean_headline(H + " - imd weather report 2026 breaks 125 year heat record") == H.replace(" ,", ","))
+check("and the space before a comma", F.clean_headline("2026 Breaks Record , Becomes India Warmest Year") == "2026 Breaks Record, Becomes India Warmest Year")
 for t in (H, "Trump on Iran - what we know so far about the strikes", H + " - Dainik Jagran", "क - a b c d e f", None, ""):
-    check("left alone: %s" % str(t)[:40], F.clean_headline(t) == t)
+    check("left alone: %s" % str(t)[:40], F.clean_headline(t) == (t and t.replace(" ,", ",")))
 
 print("new and updated")
 o = {"id": 1, "title": "Court hears plea on dams", "summary": "S 10", "lean_counts": {"left": 1, "center": 1, "right": 1}, "total_sources": 4, "live_at": Z(-20), "rev": 0}
