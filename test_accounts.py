@@ -28,6 +28,9 @@ def check(label, cond, got=""):
 
 
 SITE = preview_site.SITE
+if json.loads((Path(__file__).resolve().parent / "features.json").read_text(encoding="utf-8")).get("accounts_retired") is not False:
+    print("SKIPPED: reader accounts are retired (features.json). tools/ux/test_next.py checks that nothing of them is left")
+    raise SystemExit(0)
 if not (SITE / "account.html").exists():
     print("SKIPPED: no finished build in _site")
     raise SystemExit(0)

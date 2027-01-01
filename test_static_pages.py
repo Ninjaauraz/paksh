@@ -124,6 +124,8 @@ print("\n=== addresses: the app and the host agree ===")
 vjs = (ROOT / "static" / "ui" / "views.js").read_text(encoding="utf-8")
 paths = set(re.findall(r"'/([a-z-]*)':\['", vjs[vjs.index("const PATHS="):vjs.index("function route(")]))
 fixed = {""} | set(ex.HUB_PAGES) | set(ex.PRIVATE_PAGES)
+if "'/instagram':['ig','instagram']" in vjs:
+    paths |= {"instagram"} if ex.FEATURES["instagram"] else set()
 check("every screen the browser knows has a page at the same address", paths == fixed, paths ^ fixed)
 jsx = (ROOT / "static" / "app.jsx").read_text(encoding="utf-8")
 parse = jsx[jsx.index("function parsePath()"):jsx.index("const SECTION_ORDER")]
@@ -141,7 +143,7 @@ if (site / "data" / "search-index.json").exists():
     check("the small front-page file gives the same front page as the full feed, in both languages", all(lead(front, x) == lead(full, x) and lead(full, x) for x in ("en", "hi")))
     fr = json.loads((site / "data" / "freshness.json").read_text(encoding="utf-8"))
     check("search covers every published story", len(ids) == len(set(ids)) == fr["event_count"], (len(ids), fr["event_count"]))
-    ok = ["/", "/about", "/sources", "/blindspot", "/contact", "/privacy", "/storylines", "/topics", "/search", "/login", "/saved", "/story/%s" % ids[0], "/topic/Politics", "/section/economy", "/national", "/international", "/method", "/corrections", "/advertise", "/support", "/settings", "/lens", "/my-paksh", "/sources/The%20Hindu", "/sources/The%20Telegraph%20(India)"]
+    ok = ["/", "/about", "/sources", "/blindspot", "/contact", "/privacy", "/storylines", "/topics", "/search", "/saved", "/story/%s" % ids[0], "/topic/Politics", "/section/economy", "/national", "/international", "/method", "/corrections", "/advertise", "/support", "/settings", "/sources/The%20Hindu", "/sources/The%20Telegraph%20(India)"]
     check("real addresses answer 200", all(R(p)[0] == 200 and R(p)[1] for p in ok), [p for p in ok if R(p)[0] != 200 or not R(p)[1]])
     gone = ["/nonsense", "/story/999999999", "/wp-admin", "/storyline/none", "/data/none.json", "/../paksh_paths.py"]
     check("addresses that do not exist answer 404", all(R(p)[0] == 404 for p in gone), [(p, R(p)[0]) for p in gone if R(p)[0] != 404])
@@ -166,7 +168,7 @@ if (site / "data" / "search-index.json").exists():
     locs = re.findall(r"<loc>(.*?)</loc>", sm)
     miss = [u for u in locs if u.startswith(ex.SITE_URL) and R(u[len(ex.SITE_URL):] or "/")[0] != 200]
     check("every address in the sitemap opens (%d checked)" % len(locs), not miss, miss[:5])
-    priv = {n: (site / (n + ".html")).read_text(encoding="utf-8") for n in ("search", "saved", "settings", "account", "404")}
+    priv = {n: (site / (n + ".html")).read_text(encoding="utf-8") for n in ("search", "saved", "settings", "404") + (() if ex.FEATURES["accounts_retired"] else ("account",))}
     check("private screens are not for search engines, and search asks for its index at once", all("noindex" in h for h in priv.values()) and ex.reader_ui.SEARCH_PRELOAD in priv["search"])
     check("the search address opens the search page", R("/search")[1].name == "search.html")
     check("private screens are not in the sitemap", not any(u.endswith("/" + a) for u in locs for a in ex.APP_ONLY_ROUTES + ex.PRIVATE_PAGES))

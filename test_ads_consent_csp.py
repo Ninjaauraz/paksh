@@ -82,9 +82,10 @@ check("17: script-src allows exactly self + the two Google ad script hosts",
 check("18: frame-src lists the ad frames explicitly (no wildcard-all, not 'none')",
       {"https://googleads.g.doubleclick.net", "https://tpc.googlesyndication.com", "https://www.google.com"} <= set(directive("frame-src"))
       and "*" not in directive("frame-src") and "'none'" not in directive("frame-src"))
-check("19: connect-src keeps Supabase / Formspree / Vercel vitals and adds Google's sodar host",
-      {"https://formspree.io", "https://vitals.vercel-insights.com", "https://zzjsjqqcpyyodatlmcux.supabase.co",
-       "https://*.adtrafficquality.google"} <= set(directive("connect-src")))
+check("19: connect-src keeps Formspree / Vercel vitals, adds Google's sodar host, and has Supabase only while something of ours talks to it",
+      {"https://formspree.io", "https://vitals.vercel-insights.com", "https://*.adtrafficquality.google"} <= set(directive("connect-src"))
+      and ("https://zzjsjqqcpyyodatlmcux.supabase.co" in directive("connect-src"))
+      == (not export_static.FEATURES["accounts_retired"] or export_static.FEATURES.get("count_url", "").startswith("https://")))
 check("20: structural protections intact (frame-ancestors none, object-src none, base-uri self, form-action)",
       directive("frame-ancestors") == ["'none'"] and directive("object-src") == ["'none'"]
       and directive("base-uri") == ["'self'"] and "https://formspree.io" in directive("form-action"))
