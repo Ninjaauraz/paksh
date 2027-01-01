@@ -41,3 +41,16 @@ Public freshness marker: `https://paksh.news/data/freshness.json` -> `built_at` 
   serving the last build (it does not break); `site_watch.py` will report it as stale.
 - **No error reporting from readers' browsers.** Client-side JS errors are not collected. Vercel Web
   Analytics (consent-gated, cookieless) is the only browser-side signal.
+
+## Safety checks (SEC-001, January 2027)
+
+| Command | What it does |
+|---|---|
+| `.\paksh.bat security --online` | routine check: space, copies, holds, keys, waiting code, headers, certificate, domain. Reads only |
+| `.\paksh.bat essentials E:` | encrypted copy of program, unpublished branches, records and decisions to a stick |
+| `.\paksh.bat approve-release` | the owner lets code commits waiting on `main` go public with the next update |
+
+`live.py` asks `publish_guard.py` before every commit and every push. If it refuses, `live_log.txt` says `NOT PUBLISHED` and why; the website
+stays as it was. The usual reasons: code was committed on `main` without approval (`approve-release`, or take the commit back), or a held
+story is in the build (never work round this one). A commit pushed by hand is not checked by the loop.
+Findings, recovery and incident guides: `C:\paksh_project\paksh-coordination\evidence\SEC-001`.
