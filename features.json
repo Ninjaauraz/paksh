@@ -1,0 +1,12 @@
+{
+  "_about": "On/off switches for UX-005. Read when the site is built, so a change needs an export and a publication. true = on. analytics also needs count_url (the collector's address) and experiment also needs analytics and experiment_ends (its last day, like 2027-03-01); without them they stay off. The founder's private desk is not part of the site: see founder/README.md.",
+  "accounts_retired": true,
+  "install_invitation": true,
+  "freshness": true,
+  "rotation": true,
+  "instagram": true,
+  "analytics": false,
+  "count_url": "",
+  "experiment": false,
+  "experiment_ends": ""
+}
