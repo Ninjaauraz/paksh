@@ -21,16 +21,18 @@ ROOT = Path(__file__).resolve().parent
 SITE = ROOT / "_site"
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".json": "application/json; charset=utf-8", ".xml": "application/xml; charset=utf-8", ".txt": "text/plain; charset=utf-8",
-         ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ico": "image/x-icon"}
+         ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ico": "image/x-icon",
+         ".jpg": "image/jpeg", ".webp": "image/webp", ".webmanifest": "application/manifest+json; charset=utf-8"}
 
 
 def rebuild_assets():
     import export_static as ex
     ex.OUT = SITE
-    for f in ("styles.css", "fonts.css"):
-        shutil.copy2(ROOT / "static" / f, SITE / "static" / f)
-    ex._precompile_jsx()
-    ex._build_tailwind()
+    if not ex.FEATURES["accounts_retired"]:                 # the account screens, only while there are any
+        for f in ("styles.css", "fonts.css"):
+            shutil.copy2(ROOT / "static" / f, SITE / "static" / f)
+        ex._precompile_jsx()
+        ex._build_tailwind()
     ex.reader_ui.Reader(ROOT, SITE, ex._gap_qualifies)      # the reader pages' script and two stylesheets
 
 
