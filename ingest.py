@@ -30,6 +30,7 @@ import urllib.request
 import feedparser
 
 import cycle_timings as timings
+import net_guard
 from database import init_db, insert_article, count_articles, ArticleWriter
 from sources import SOURCES, get_source
 from feeds import FEEDS, VERIFIED
@@ -200,7 +201,7 @@ def normalize_entry(entry, source: dict):
     """Turn a raw feed entry into the record shape the DB expects, or None."""
     title = tidy_title(clean_text(entry.get("title", "")), source.get("name", ""))
     link = canonical_url(entry.get("link", ""))
-    if not title or not link or is_junk(title):
+    if not title or not net_guard.web_url(link) or is_junk(title):      # only ordinary http(s) addresses are ever stored
         return None
     summary = clean_text(entry.get("summary", "") or entry.get("description", ""))[:SUMMARY_MAX]
     return {
@@ -209,7 +210,7 @@ def normalize_entry(entry, source: dict):
         "title": title,
         "url": link,
         "summary": summary,
-        "image_url": extract_image(entry),
+        "image_url": net_guard.web_url(extract_image(entry)),
         "published": parse_date(entry),
     }
 
@@ -220,7 +221,7 @@ def normalize_entry(entry, source: dict):
 def fetch_feed(feed_url: str):
     """Parse one feed URL. Returns feedparser result or None on hard failure."""
     try:
-        return feedparser.parse(feed_url, agent=USER_AGENT, request_headers=REQUEST_HEADERS)
+        return feedparser.parse(feed_url, agent=USER_AGENT, request_headers=REQUEST_HEADERS, handlers=[net_guard.FeedLimits()])
     except Exception as e:
         print(f"      ! fetch error: {e}")
         timings.feed(error=e)
