@@ -78,7 +78,9 @@ try:
                      # exactly which files are present, not TEST 1's leftover real one
     for i in range(5):
         f = backup_db.BACKUP_DIR / f"paksh_backup_2026010{i+1}_000000.db"
-        f.write_text("x")
+        f.write_bytes(b"SQLite format 3\0" + (4096).to_bytes(2, "big") + bytes(10) + (1).to_bytes(4, "big") + bytes(4064))
+    cut_off = backup_db.BACKUP_DIR / "paksh_backup_20260107_000000.db"
+    cut_off.write_bytes(b"")                     # the real case of 24 Sep 2026: empty, but named like a good copy
     adhoc = backup_db.BACKUP_DIR / "paksh_pre_something_ad_hoc.db"
     adhoc.write_text("do not touch me")
     failed_marker = backup_db.BACKUP_DIR / "paksh_backup_20260106_000000.FAILED.db"
@@ -86,9 +88,10 @@ try:
     backup_db.apply_retention(keep=2)
     remaining = sorted(p.name for p in backup_db.BACKUP_DIR.glob("paksh_backup_*.db"))
     check("4a: exactly 2 of the 5 managed backups remain (the 2 newest by name/timestamp)",
-          len([n for n in remaining if not n.endswith("FAILED.db")]) == 2)
+          len([n for n in remaining if not n.endswith("FAILED.db") and n != cut_off.name]) == 2)
     check("4b: the 2 remaining are the chronologically newest",
           "paksh_backup_20260105_000000.db" in remaining and "paksh_backup_20260104_000000.db" in remaining)
+    check("4e: an empty file does not take the place of a good copy", cut_off.exists() and len(remaining) == 4)
     check("4c: the unmanaged ad-hoc file was never touched", adhoc.exists())
     check("4d: a .FAILED.db backup is a different name pattern and untouched by this glob "
           "(retention only manages successfully-named backups; failed ones are left for "

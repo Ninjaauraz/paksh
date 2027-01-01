@@ -83,8 +83,9 @@ def take_backup() -> Path:
     Raises on failure (caller decides what to do)."""
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)   # parents: <data dir>/backups/daily may not exist yet
     dest = BACKUP_DIR / _backup_name(datetime.datetime.now())
+    part = dest.with_name(dest.name + ".partial")       # a copy that is cut off never carries the name of a good one
     src_conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=30)
-    dst_conn = sqlite3.connect(dest)
+    dst_conn = sqlite3.connect(part)
     try:
         src_conn.backup(dst_conn)
         # The destination inherits WAL mode from the copied page content, which
@@ -99,12 +100,13 @@ def take_backup() -> Path:
         dst_conn.close()
         src_conn.close()
     for sidecar_suffix in ("-wal", "-shm"):
-        sidecar = dest.with_name(dest.name + sidecar_suffix)
+        sidecar = part.with_name(part.name + sidecar_suffix)
         if sidecar.exists():
             try:
                 sidecar.unlink()
             except OSError:
                 pass
+    part.rename(dest)
     return dest
 
 
@@ -131,6 +133,18 @@ def verify_backup(path: Path) -> tuple[bool, str]:
 _GOOD_BACKUP_RE = re.compile(r"^" + re.escape(NAME_PREFIX) + r"\d{8}_\d{6}" + re.escape(NAME_SUFFIX) + r"$")
 
 
+def _looks_usable(p: Path) -> bool:
+    """An empty or cut-off file must not count as one of the copies we keep: a good one would be deleted in its place."""
+    try:
+        with open(p, "rb") as f:
+            head = f.read(100)
+        pages = int.from_bytes(head[28:32], "big")
+        size = int.from_bytes(head[16:18], "big")
+        return head[:16] == b"SQLite format 3\0" and p.stat().st_size >= pages * (65536 if size == 1 else size) > 0
+    except OSError:
+        return False
+
+
 def apply_retention(keep: int):
     """Deletes backups OLDER than the newest `keep`, matching ONLY this
     script's own successful-backup naming convention (exactly
@@ -141,7 +155,7 @@ def apply_retention(keep: int):
     paksh_pre_recount_migrate_...db, or a .FAILED.db marker) is a different,
     unmanaged population and is never touched here."""
     ours = sorted(
-        (p for p in BACKUP_DIR.iterdir() if p.is_file() and _GOOD_BACKUP_RE.match(p.name)),
+        (p for p in BACKUP_DIR.iterdir() if p.is_file() and _GOOD_BACKUP_RE.match(p.name) and _looks_usable(p)),
         key=lambda p: p.name, reverse=True,   # timestamp is in the filename -> lexicographic = chronological
     )
     for old in ours[keep:]:
