@@ -858,6 +858,11 @@ async def measurement(t):
     asked = []
     p = await t.open("/"); p.on("request", lambda r: asked.append(r.url))
     await t.tap("/story/%d" % SID); assert not [u for u in asked if "_vercel" in u] and not await t.ev("!!window.va"), "nothing before consent"
+    if '"analytics":true' not in await t.ev("fetch('/static/app.js').then(r=>r.text())"):      # counting is off: no switch, and an old yes counts for nothing
+        await t.ev("localStorage.setItem('paksh-consent','granted')"); await p.reload(); await t.go("/privacy"); await p.wait_for_timeout(300)
+        assert not await p.locator("[data-a=consent][data-x=a]").count(), "no switch for something that is off"
+        await t.tap("/", "#root"); await p.wait_for_timeout(1000)
+        assert not [u for u in asked if "_vercel" in u] and not await t.ev("!!window.va"), "an old yes counts for nothing"; return
     await t.go("/privacy"); await t.act("consent", "a"); await t.ev("window.__pt=[]"); await p.wait_for_timeout(200)
     assert [u for u in asked if "_vercel/insights" in u], "loads after consent"
     new = HOME["rows"][1]["i"]; await t.tap("/", "#root"); await t.tap("/story/%d" % new); await p.wait_for_timeout(1500)
