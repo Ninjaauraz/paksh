@@ -27,8 +27,7 @@ def main(src):
     (OUT / "icons").mkdir(exist_ok=True)
     icon(192, .94).save(OUT / "favicon.png", optimize=True)
     icon(180, .82).save(OUT / "apple-touch-icon.png", optimize=True)
-    sizes = [16, 32, 48]
-    icon(48, .98).save(OUT / "favicon.ico", sizes=[(s, s) for s in sizes], append_images=[icon(s, 1.0) for s in (16, 32)])
+    # favicon.ico and favicon.svg are the compact P (UX-005): a whole word cannot be read at 16 pixels. Not made here any more
     for px in (192, 512):
         icon(px, .86).save(OUT / "icons" / ("paksh-%d.png" % px), optimize=True)
         icon(px, .72).save(OUT / "icons" / ("paksh-%d-maskable.png" % px), optimize=True)      # inside the safe circle of round icons
