@@ -9,6 +9,9 @@ if /i "%~1"=="help" goto help
 if /i "%~1"=="status" goto status
 if /i "%~1"=="preview" goto preview
 if /i "%~1"=="test" goto test
+if /i "%~1"=="security" goto security
+if /i "%~1"=="essentials" goto essentials
+if /i "%~1"=="approve-release" goto approve
 if not defined PAKSH_DATA_DIR if exist "D:\Paksh_Data\.paksh-production" set "PAKSH_DATA_DIR=D:\Paksh_Data"
 if /i "%~1"=="holds" goto holds
 if /i "%~1"=="hold" goto hold
@@ -39,6 +42,18 @@ goto end
 
 :test
 py run_tests.py %2 %3 %4 %5 %6
+goto end
+
+:security
+py security_check.py %2 %3
+goto end
+
+:essentials
+py essentials_backup.py --to "%~2"
+goto end
+
+:approve
+py publish_guard.py approve
 goto end
 
 :holds
@@ -113,5 +128,8 @@ echo   .\paksh.bat release 123 "note"      put it back from the next build
 echo   .\paksh.bat review                  recent stories an editor should look at first
 echo   .\paksh.bat pause-notice "reason"   record that updates are paused on purpose
 echo   .\paksh.bat resume-notice           remove that record
+echo   .\paksh.bat security --online       routine safety check: space, copies, holds, keys, website
+echo   .\paksh.bat essentials E:           encrypted copy of program, decisions and records to a stick
+echo   .\paksh.bat approve-release         let waiting code commits go public with the next update
 echo.
 exit /b 0
