@@ -138,6 +138,18 @@ leaks.add("7000")
 check("a story on hold that answers is reported", go("--go") == 2 and P.read(P.STATE)["stage"] == "LOOK AT IT")
 leaks.clear()
 check("and that edition is not taken for finished", go("--go") == 0 and len(W) == 1)
+real_get, slow_page = P.get, [2]
+def late_page(path, base=None):
+    if path.startswith("/story/") and real_get(path, base)[0] == 200 and slow_page[0]:
+        slow_page[0] -= 1
+        return 404, b""
+    return real_get(path, base)
+P.get = late_page
+check("a page that answers only after some seconds is no fault", go("--go", "--again") == 0 and slow_page == [0] and 10 in sleeps and P.read(P.STATE)["stage"] == "shown")
+slow_page[0] = 99
+check("a page that stays away is reported, after a minute", go("--go", "--again") == 2 and sleeps[-3:] == [10, 20, 30])
+P.get = real_get
+check("the next attempt puts it right", go("--go") == 0)
 
 new_edition("e", "2027-01-02T05:00:00", 90)
 check("a tenth of the stories gone: stopped", go("--go") == 1 and not W)

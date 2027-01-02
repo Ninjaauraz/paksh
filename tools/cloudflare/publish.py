@@ -176,6 +176,15 @@ def story_ids(folder):
 
 
 def look(folder, mark):
+    """Cloudflare needs some seconds until every page of a new edition is there: a fault counts only when it is still there after a minute."""
+    for wait in (10, 20, 30, 0):
+        wrong = look_once(folder, mark)
+        if not wrong or not wait or "not seen at" in wrong[0]:
+            return wrong
+        time.sleep(wait)
+
+
+def look_once(folder, mark):
     """A few requests: the edition, one page of each kind compared with what was uploaded, and every story on hold."""
     for _ in range(12):
         if shown().get("made") == mark["made"]:
