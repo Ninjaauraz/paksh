@@ -219,9 +219,17 @@ print("\n=== 3. full cycle against a fake S3 that re-verifies signatures ===")
 bdir = tmp / "backups"; bdir.mkdir()
 localdb = bdir / "paksh_backup_20260919_120000.db"
 make_db(localdb)
+ob.BACKUP_DIR = bdir
+try:
+    ob.run_backup(CFG, source=localdb, allow_old=True, log=lambda *_: None); sent = True
+except SystemExit as e:
+    sent = "never checked" not in str(e)
+check("12b: a copy that was never checked is not sent, and not chosen", not sent and ob.newest_local_backup(bdir) is None and not FakeS3.objects)
+ob.backup_db.verify_and_record(localdb)
+check("12c: after the check it is chosen", ob.newest_local_backup(bdir) == localdb)
 os.environ["PAKSH_OFFSITE_TMP"] = str(tmp)
 logs = []
-key1 = ob.run_backup(CFG, source=localdb, keep=2, allow_old=True, log=logs.append)
+key1 = ob.run_backup(CFG, source=localdb, keep=3, allow_old=True, log=logs.append)
 stored = Path(FakeS3.store_dir) / hashlib.md5(key1.encode()).hexdigest()
 raw = stored.read_bytes()
 check("13: backup was uploaded and the server verified our signature and payload hash", key1 in FakeS3.objects)
@@ -244,14 +252,28 @@ check("19: restore refuses to overwrite an existing file", refused)
 keys = [key1]
 for _ in range(3):
     time.sleep(1.1)
-    keys.append(ob.run_backup(CFG, source=localdb, keep=2, allow_old=True, log=logs.append))
+    keys.append(ob.run_backup(CFG, source=localdb, keep=3, allow_old=True, log=logs.append))
 left = sorted(k for k in FakeS3.objects if ob.KEY_RE.search(k))
-check("20: retention keeps exactly the newest 2 and never deletes the one just uploaded", left == sorted(keys)[-2:])
+check("20: nothing off this computer is deleted while retention is off", left == sorted(keys) and len(keys) == 4)
+ob.backup_db.RETENTION_ON = True
+ob.apply_remote_retention(ob.s3_from_config(CFG), "", 3, keys[-1], logs.append)
+check("20b: switched on, copies that were never restored delete nothing", sorted(k for k in FakeS3.objects if ob.KEY_RE.search(k)) == sorted(keys))
+for k in keys:
+    ob.restore_test(CFG, key=k, log=logs.append)
+ob.apply_remote_retention(ob.s3_from_config(CFG), "", 3, keys[-1], logs.append)
+check("20c: with four proved copies only the oldest goes", sorted(k for k in FakeS3.objects if ob.KEY_RE.search(k)) == sorted(keys)[-3:])
+ob.backup_db.RETENTION_ON = False
+for bad_keep in ("0", "-1", "2", "x"):
+    try:
+        ob.run_backup(dict(CFG, KEEP=bad_keep), source=localdb, allow_old=True, log=logs.append); took = True
+    except ob.argparse.ArgumentTypeError:
+        took = False
+    check("20d: KEEP=%s is refused before anything is sent" % bad_keep, not took and len(FakeS3.objects) == 3)
 
 print("\n=== 4. failure modes fail loudly ===")
 bad = dict(CFG, S3_SECRET_ACCESS_KEY="WRONG")
 try:
-    ob.run_backup(bad, source=localdb, keep=2, allow_old=True, log=logs.append); failed = False
+    ob.run_backup(bad, source=localdb, keep=3, allow_old=True, log=logs.append); failed = False
 except ob.S3Error:
     failed = True
 check("21: wrong credentials -> the upload is rejected and reported", failed)
@@ -284,7 +306,7 @@ bat = (Path(__file__).parent / "reframe_scheduled.bat").read_text(encoding="utf-
 check("31: the job runs offsite_backup.py only if the config file exists",
       re.search(r'if exist "%LOCALAPPDATA%\\Paksh\\offsite_backup\.env" py offsite_backup\.py --run', bat) is not None)
 check("32: the off-site step comes after the local backup step",
-      bat.index("backup_db.py --keep 5") < bat.index("offsite_backup.py --run"))
+      bat.index("py backup_db.py >>") < bat.index("offsite_backup.py --run"))
 
 srv.shutdown()
 print(f"\n{'=' * 60}")

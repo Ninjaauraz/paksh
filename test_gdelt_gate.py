@@ -145,7 +145,7 @@ class _FakeHTTPResp:
     def __init__(self, body):
         self._b = body
 
-    def read(self):
+    def read(self, n=-1):
         return self._b
 
     def __enter__(self):

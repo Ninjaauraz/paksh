@@ -72,6 +72,10 @@ def prints(site):
     return out
 
 
+def name(rel):          # names with spaces or signs get a plain one; worker.js knows the way
+    return "_t/%s.html" % re.sub(r"[^a-z0-9]+", "-", unquote(Path(rel).stem).lower()).strip("-") if rel.startswith("topic/") else rel
+
+
 def stop(why):
     raise SystemExit("STOPPED, nothing to upload: " + why)
 
@@ -169,9 +173,6 @@ def main(site, out):
             left[rel] += len(names)
             continue
         plain += [rel + n for n in names if rel + n != "vercel.json"]
-
-    def name(rel):      # names with spaces or signs get a plain one; worker.js knows the way
-        return "_t/%s.html" % re.sub(r"[^a-z0-9]+", "-", unquote(Path(rel).stem).lower()).strip("-") if rel.startswith("topic/") else rel
 
     def put(rel):
         src, dst = site / rel, tmp / name(rel)

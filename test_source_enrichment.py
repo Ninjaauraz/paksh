@@ -47,8 +47,8 @@ class FakeResponse:
 
 def patch_get(monkeypatch_fn):
     """Install a fake requests.get for the duration of a block; caller restores."""
-    original = se.requests.get
-    se.requests.get = monkeypatch_fn
+    original = se.net_guard.get
+    se.net_guard.get = monkeypatch_fn
     return original
 
 
@@ -120,14 +120,14 @@ def fake_get_robots_allow(url, headers=None, timeout=None, **kw):
     return FakeResponse(200, "User-agent: *\nAllow: /\n")
 orig = patch_get(fake_get_robots_allow)
 check("16: robots.txt allowing all permits fetch", se._robots_allows("https://example.com/article/x"))
-se.requests.get = orig
+se.net_guard.get = orig
 
 se._robots_cache.clear()
 def fake_get_robots_deny(url, headers=None, timeout=None, **kw):
     return FakeResponse(200, "User-agent: *\nDisallow: /\n")
 orig = patch_get(fake_get_robots_deny)
 check("17: robots.txt denying all blocks fetch", not se._robots_allows("https://example.com/article/x"))
-se.requests.get = orig
+se.net_guard.get = orig
 se._robots_cache.clear()
 
 # 18: timeout
@@ -137,7 +137,7 @@ orig = patch_get(fake_get_timeout)
 se._robots_cache["https://timeout-test.com"] = types.SimpleNamespace(can_fetch=lambda *a, **k: True)
 r = se._fetch("https://timeout-test.com/article", "t")
 check("18: timeout -> failure status, not an exception", r.status == "failure" and r.failure_reason == "timeout")
-se.requests.get = orig
+se.net_guard.get = orig
 
 # 19: HTTP 403
 def fake_get_403(url, headers=None, timeout=None, **kw):
@@ -146,7 +146,7 @@ orig = patch_get(fake_get_403)
 se._robots_cache["https://forbidden-test.com"] = types.SimpleNamespace(can_fetch=lambda *a, **k: True)
 r = se._fetch("https://forbidden-test.com/article", "t")
 check("19: HTTP 403 -> failure status with reason", r.status == "failure" and r.failure_reason == "http_403")
-se.requests.get = orig
+se.net_guard.get = orig
 
 # 20: HTTP 404
 def fake_get_404(url, headers=None, timeout=None, **kw):
@@ -155,7 +155,7 @@ orig = patch_get(fake_get_404)
 se._robots_cache["https://notfound-test.com"] = types.SimpleNamespace(can_fetch=lambda *a, **k: True)
 r = se._fetch("https://notfound-test.com/article", "t")
 check("20: HTTP 404 -> failure status", r.status == "failure" and r.failure_reason == "http_404")
-se.requests.get = orig
+se.net_guard.get = orig
 
 # 21: redirect (within limit) still succeeds
 def fake_get_redirect(url, headers=None, timeout=None, **kw):
@@ -164,7 +164,7 @@ orig = patch_get(fake_get_redirect)
 se._robots_cache["https://redirect-test.com"] = types.SimpleNamespace(can_fetch=lambda *a, **k: True)
 r = se._fetch("https://redirect-test.com/article", "t")
 check("21: single redirect within limit still succeeds", r.status == "accepted")
-se.requests.get = orig
+se.net_guard.get = orig
 
 # 22: oversized response rejected
 def fake_get_huge(url, headers=None, timeout=None, **kw):
@@ -173,7 +173,7 @@ orig = patch_get(fake_get_huge)
 se._robots_cache["https://huge-test.com"] = types.SimpleNamespace(can_fetch=lambda *a, **k: True)
 r = se._fetch("https://huge-test.com/article", "t")
 check("22: oversized response rejected before full parse", r.status == "failure" and r.failure_reason == "response_too_large")
-se.requests.get = orig
+se.net_guard.get = orig
 
 # ==========================================================================
 # CACHE (23-27)

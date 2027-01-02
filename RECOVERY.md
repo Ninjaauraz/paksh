@@ -26,17 +26,10 @@ the docstring at the top of `backup_db.py`.
 ## Where is the latest valid backup?
 
 ```
-py -c "
-import pathlib
-p = sorted(pathlib.Path('backups').glob('paksh_backup_*.db'), reverse=True)
-print(p[0] if p else 'no managed backups found')
-"
+py backup_db.py --status
 ```
-This lists only backups `backup_db.py` itself created and verified (name
-prefix `paksh_backup_`). A file ending in `.FAILED.db` failed its own
-integrity check when it was taken — never restore from one of those; look at
-the next-newest good one instead. `backup_log.txt` has the full history,
-including which runs succeeded/failed and why.
+Take the newest one called `restored` or `verified`. `plausible` only means that it looks complete: check it first with
+`py backup_db.py --verify FILE`. Never restore from `failed`, `unusable`, `.FAILED.db` or `.partial`.
 
 Older, unmanaged ad-hoc backups (files like `paksh.db.pre_phase24b_backup`
 in the repo root, or `backups/paksh_pre_recount_migrate_*.db`) still exist
@@ -121,17 +114,9 @@ on that window's older articles by cluster.py/analyze.py is truly lost").
 
 ## Backup schedule and retention (current state)
 
-`backup_db.py` is implemented, tested, and produces verified backups into
-`backups/paksh_backup_<UTC timestamp>.db`, retaining the most recent 14 of
-its own backups by default (`--keep N` to override) and never touching any
-pre-existing ad-hoc backup file.
-
-**It is not yet wired into Windows Task Scheduler.** Phase 25B intentionally
-stopped short of registering a new scheduled task autonomously (see the
-Phase 25B final report's note on this). To schedule it, add one line to an
-existing scheduled job or register a new one manually, e.g. via the same
-mechanism already used for `Paksh  refresh` / `Paksh nightly refresh` /
-`Paksh reframe`:
+`backup_db.py` makes a copy, reads it completely and writes down the result beside it. It deletes nothing (retention is switched
+off, see `docs/BACKUP_AND_RESTORE.md`). No Windows task starts it at present: a person does, before every release and at least weekly.
+A daily task would need the owner's word and enough space; for the day it is wanted:
 
 ```
 schtasks /create /tn "Paksh backup" /tr "cmd /c cd /d C:\paksh_project\paksh && py backup_db.py >> backup_log.txt 2>&1" /sc daily /st 04:45

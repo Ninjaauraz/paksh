@@ -8,18 +8,19 @@ step that needs your accounts, retention, and how to restore.
 
 | Layer | Tool | Where | Protects against | Does NOT protect against |
 |---|---|---|---|---|
-| 1. Local rolling | `backup_db.py --keep 5` (daily, end of `reframe_scheduled.bat`) | `backups/` on this PC | corruption, a bad migration, an accidental delete | disk failure, theft, fire, ransomware on this PC |
+| 1. Local | `backup_db.py` (by hand; the Windows task that ran it is switched off) | `D:\Paksh_Data\backups\daily` on this PC | corruption, a bad migration, an accidental delete | disk failure, theft, fire, ransomware on this PC |
 | 2. **Off-machine, encrypted** | `offsite_backup.py --run` (same daily job, only once configured) | S3-compatible object storage (Cloudflare R2 or Backblaze B2 recommended) | everything layer 1 does not | loss of the passphrase (by design) |
 
 Layer 2 copies the **newest verified layer-1 backup** (taken with SQLite's online-backup API, so it is
 consistent even while other jobs write). It is compressed (gzip), then encrypted on this machine with
 AES-256-GCM before any byte is uploaded; the provider only stores ciphertext.
 
-## Status
+## Status (2 January 2027)
 
-- Layer 1: **scheduled** (added 2026-09-19).
-- Layer 2: **implemented and tested, NOT active** - it needs your storage account. Until you complete the
-  manual step below nothing is uploaded and the scheduled job simply skips it.
+- Layer 1: works, started by hand. Each new copy is read completely and gets a small record beside it. `py backup_db.py --status` shows what
+  is known about every copy. Copies from before January 2027 have no record; they count as unchecked until `py backup_db.py --verify FILE`.
+- Layer 2: **built, never used. No copy of the database exists outside this laptop.** Tried only against a server imitated on this PC.
+- Restoring was tried once, in December 2026, on this same laptop. Never on another computer.
 
 ## The one manual step (needs your accounts)
 
@@ -52,14 +53,12 @@ AES-256-GCM before any byte is uploaded; the provider only stores ciphertext.
 From then on the 07:30 job uploads automatically (`if exist` on the config file), and a failed upload turns
 that job's exit code red like every other check.
 
-## Retention
+## Retention: switched off
 
-- **Local:** newest 5 (`backup_db.py --keep 5`, ~11.5 GB). C: is ~95% full; do not raise this.
-- **Off-machine:** newest `KEEP` (default **7**) - about 9 GB at today's size, inside R2's 10 GB free tier.
-  Only objects named `paksh_YYYYMMDD_HHMMSS.db.gz.enc` are ever deleted, and never the one just uploaded.
-  At R2 rates one extra GB costs about $0.015/month, so raising `KEEP` is cheap if the DB stays this size.
-- Not automated: monthly/yearly archives and the ~10 GB of old unmanaged `paksh.db.bak*` /
-  `paksh.db.pre_phase*` files in the project root (archive them off-machine yourself if you want them).
+No program deletes a copy, here or outside (`RETENTION_ON = False` in `backup_db.py`; owner, 2 January 2027). `--keep` and `KEEP` have no
+effect until the owner switches it on. What it would then do is at the top of `backup_db.py`: only verified copies, only when enough newer
+verified ones exist and were read again just before, never the newest restored one. Outside: only copies that were downloaded and opened again.
+Until then space is the limit: a run that would not fit stops and writes nothing. Which old file may go is the owner's word, each time.
 
 ## Restoring
 
@@ -74,6 +73,8 @@ that job's exit code red like every other check.
    `py export_static.py` to confirm the site builds.
 5. **Restoring on a new PC:** install Python + `pip install -r requirements.txt`, get the repo, recreate the
    config file (you need the same `BACKUP_PASSPHRASE` and a token that can read the bucket), then step 2-3.
+
+Trying it without touching the live database: `py tools\restore_test.py COPY.db EMPTY_FOLDER` (needs as much room as the copy; writes the result beside it).
 
 Local layer only (no off-machine copy needed): stop the jobs, copy the chosen `backups\paksh_backup_*.db`
 over `paksh.db` and delete `paksh.db-wal` / `paksh.db-shm`.

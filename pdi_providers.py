@@ -82,6 +82,7 @@ from urllib.parse import urlparse
 import requests
 import urllib.robotparser as robotparser
 
+import net_guard
 from pdi import Candidate
 
 USER_AGENT = "Mozilla/5.0 (compatible; PakshBot/1.0; +https://paksh.news) PDI/1.0"
@@ -114,7 +115,7 @@ def _robots_allows(url):
     if origin not in _robots_cache:
         rp = robotparser.RobotFileParser()
         try:
-            resp = requests.get(origin + "/robots.txt", headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT)
+            resp = net_guard.get(origin + "/robots.txt", headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT)
             rp.parse(resp.text.splitlines() if resp.status_code == 200 else [])
         except Exception:
             rp.parse([])
@@ -140,7 +141,7 @@ def _get(url, params=None):
     if not _robots_allows(url):
         return None
     _respect_crawl_delay(domain)
-    resp = requests.get(url, params=params, headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT,
+    resp = net_guard.get(url, params=params, headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT,
                          stream=True)
     content = resp.raw.read(MAX_RESPONSE_BYTES + 1, decode_content=True)
     if len(content) > MAX_RESPONSE_BYTES:

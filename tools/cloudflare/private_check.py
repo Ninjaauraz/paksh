@@ -9,27 +9,16 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import publish_guard as guard       # noqa: E402 - what is private is written down once, there
+
 OUT = Path(sys.argv[1]).resolve()
 KINDS = {".html", ".json", ".js", ".css", ".jpg", ".png", ".webp", ".svg", ".ico", ".woff2", ".xml", ".txt", ".webmanifest", ".bin"}
 BARE = {"_headers", "_redirects"}
 NAMES = re.compile(r"(?i)\.env|\.db|sqlite|ai_keys|secret|credential|hold|backup|\.log$|\.py$|\.bat$|\.map$|CLAUDE|AGENTS|photos_(?:blocked|checked)|quiet_stories|settings\.local")
-TEXT = {
-    "private key": rb"-----BEGIN [A-Z ]*PRIVATE KEY",
-    "Google key": rb"AIza[0-9A-Za-z_-]{35}",
-    "Groq or OpenAI style key": rb"\b(?:gsk_|sk-(?:ant-|proj-)?)(?![a-z0-9]+(?:-[a-z0-9]+)+)[0-9A-Za-z_-]{24,}",
-    "GitHub token": rb"\b(?:gh[pousr]_[0-9A-Za-z]{30,}|github_pat_\w{30,})",
-    "Supabase secret": rb"\bsb_secret_\w+|service_role",
-    "Resend key": rb"\bre_[0-9A-Za-z]{8,}_[0-9A-Za-z]{16,}",
-    "AWS key": rb"\bAKIA[0-9A-Z]{16}\b",
-    "path on this computer": rb"(?i)c:[\\/]+(?:users|paksh_project)|paksh_data[\\/]",
-    "editorial record": rb"editorial_holds|hold_reason|held_by_editor|photos_blocked",
-    "key file": rb"ai_keys|\.env\b",
-}
-RX = {k: re.compile(v) for k, v in TEXT.items()}
-
 
 def look(name, raw):
-    return ["%s: %s" % (k, name) for k, r in RX.items() if r.search(raw)]
+    return ["%s: %s" % (k, name) for k in guard.private_kinds(raw)]
 
 
 def one(p):
@@ -37,7 +26,7 @@ def one(p):
     out = []
     if p.suffix.lower() not in KINDS and rel not in BARE:
         out.append("kind of file not expected: " + rel)
-    if NAMES.search(rel):
+    if NAMES.search(rel) or guard.PRIVATE_NAME.search(rel):
         out.append("name not expected: " + rel)
     if b[:15] == b"SQLite format 3":
         out.append("database: " + rel)

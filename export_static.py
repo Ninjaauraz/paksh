@@ -36,6 +36,7 @@ import database
 import editorial
 import hindi_text
 import paksh_paths
+import publish_guard
 import reader_ui
 import share_build
 import static_pages as pages
@@ -1397,6 +1398,14 @@ def _publish_build(build_dir: Path, final_dir: Path):
         pass
 
 
+def _source_state():
+    """Which program builds this site. None outside Git or with uncommitted changes: such a site can be looked at, not published."""
+    try:
+        return None if publish_guard.working_problems(ROOT) else publish_guard.source_state(ROOT)
+    except Exception:                            # noqa: BLE001 - a copy without Git still builds
+        return None
+
+
 def main():
     locked = _take_job_lock()
     try:
@@ -1422,6 +1431,8 @@ def _export():
     except paksh_paths.DataDirError as e:
         raise SystemExit(f"[FATAL] {e}")
 
+    (ROOT / publish_guard.RECEIPT).unlink(missing_ok=True)      # until this build is finished and in place, nothing may be published
+    source = _source_state()
     init_db()
 
     # Build into a scratch directory, never the live `_site`, so a failure at ANY stage
@@ -2002,6 +2013,10 @@ def _export():
     timings.mark("directory_publish")
     _publish_build(build_dir, OUT)
     _share_end(True)
+    if _source_state() != source:
+        print("  ! the program was changed while the site was being built: the site is in place, but will not be published. Export again.")
+        source = None
+    publish_guard.write_receipt(ROOT, source, OUT.name)
     timings.mark(None)
     timings.count("export.stories", lambda: len(events))
 

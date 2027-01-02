@@ -34,8 +34,8 @@ TWO KINDS OF COMMIT ON main
 Automatic: live.py --deploy commits only the built site (_site, "live refresh ...") and
 pushes it. Approved as a standing arrangement.
 By hand: any change of code or documents. Made on a branch, reviewed by Codex, merged only
-when the owner says so. live.py pushes the whole branch, so ANY commit on main goes public
-with the next cycle.
+when the owner says so. live.py refuses to publish while an unapproved commit lies on main, so a
+stray commit stops the updates. The only way to release: docs/OPERATIONS.md, "Releasing a change".
 
 THE JOB LOCK COVERS ONE FOLDER ONLY
 
@@ -124,7 +124,7 @@ gets an extractive summary and backfill.py tries again; not a bug.
 Hosting: Vercel, static, Root Directory = _site. Config is generated into
 _site/vercel.json by export_static.py (clean URLs, SPA fallback, six security
 headers).
-Deploy method: live.py --deploy commits _site and pushes; GitHub Desktop by hand. Repo: github.com/Ninjaauraz/paksh.
+Deploy method: live.py (loop, or --publish once) commits _site and pushes what publish_guard.py passes; never by hand. Repo: github.com/Ninjaauraz/paksh.
 Vercel auto-deploys from the push. Never use the Vercel CLI.
 Contact form: Formspree, endpoint https://formspree.io/f/mkolqann, submitted
 with a plain fetch POST (no library - a bundler-free app can't npm install).
@@ -189,9 +189,9 @@ was chosen (Cloudflare, or Ollama running); analyze.py and backfill.py need the 
 keys. live.py does all of this and sets the environment itself.
 
 Clean rebuild order after destructive changes:
-backup paksh.db (.\paksh.bat backup keeps the newest 5 and deletes older ones) ->
+backup paksh.db (.\paksh.bat backup; deletes nothing) ->
 cleanup.py -> consolidate.py --apply ->
-recount_migrate.py --apply -> export_static.py -> push.
+recount_migrate.py --apply -> py live.py --publish.
 
 After ANY frontend or export change, verify
 

@@ -8,12 +8,15 @@ if "%~1"=="" goto help
 if /i "%~1"=="help" goto help
 if "%~1"=="--help" goto help
 if "%~2"=="--help" if /i not "%~1"=="publish" goto help
-if /i "%~1"=="backup" if not "%~2"=="" goto helpfail
+if /i "%~1"=="backup" if not "%~2"=="" if /i not "%~2"=="status" goto helpfail
 if /i "%~1"=="export" if not "%~2"=="" goto helpfail
 if /i "%~1"=="cycle" if not "%~2"=="" goto helpfail
 if /i "%~1"=="status" goto status
 if /i "%~1"=="preview" goto preview
 if /i "%~1"=="test" goto test
+if /i "%~1"=="security" goto security
+if /i "%~1"=="essentials" goto essentials
+if /i "%~1"=="approve-release" goto approve
 if not defined PAKSH_DATA_DIR if exist "D:\Paksh_Data\.paksh-production" set "PAKSH_DATA_DIR=D:\Paksh_Data"
 if /i "%~1"=="holds" goto holds
 if /i "%~1"=="hold" goto hold
@@ -47,6 +50,18 @@ goto end
 py run_tests.py %2 %3 %4 %5 %6
 goto end
 
+:security
+py security_check.py %2 %3
+goto end
+
+:essentials
+py essentials_backup.py --to "%~2"
+goto end
+
+:approve
+py publish_guard.py approve %2
+goto end
+
 :holds
 py editorial.py list
 goto end
@@ -72,7 +87,7 @@ py feed_health.py --resume
 goto end
 
 :backup
-py backup_db.py --keep 5
+if /i "%~2"=="status" (py backup_db.py --status) else py backup_db.py
 goto end
 
 :export
@@ -101,6 +116,7 @@ goto end
 :publish
 if "%~2"=="" py tools\cloudflare\publish.py& goto end
 if /i "%~2"=="go" py tools\cloudflare\publish.py --go& goto end
+if /i "%~2"=="release" py live.py --publish --host cloudflare& goto end
 py tools\cloudflare\publish.py %2 %3
 goto end
 
@@ -120,12 +136,14 @@ echo   .\paksh.bat status                  is the feed healthy, is the website h
 echo   .\paksh.bat preview                 open the built site at http://localhost:8095
 echo   .\paksh.bat test                    run every automated test on isolated data
 echo   .\paksh.bat export                  rebuild the site files from the database (no publishing)
-echo   .\paksh.bat backup                  take a checked copy of the database
+echo   .\paksh.bat backup                  take a checked copy of the database; deletes nothing
+echo   .\paksh.bat backup status           what is known about every copy
 echo   .\paksh.bat cycle                   one full update, no publishing
 echo   .\paksh.bat live                    keep updating AND publishing every 3 hours (asks first), to Vercel
 echo   .\paksh.bat live cloudflare         the same, to Cloudflare only.   live both = to both
 echo   .\paksh.bat publish                 Cloudflare: build and check the last edition, send nothing
 echo   .\paksh.bat publish go              Cloudflare: the same, then put it on the website
+echo   .\paksh.bat publish release            build the site again and put it on Cloudflare once (an approved change, a correction)
 echo   .\paksh.bat publish status          Cloudflare: what is shown, what waits, how the last attempt went
 echo   .\paksh.bat publish verify          Cloudflare: look again at what is on the website, send nothing
 echo   .\paksh.bat publish back            Cloudflare: show the edition before this one again
@@ -137,5 +155,8 @@ echo   .\paksh.bat release 123 "note"      put it back from the next build
 echo   .\paksh.bat review                  recent stories an editor should look at first
 echo   .\paksh.bat pause-notice "reason"   record that updates are paused on purpose
 echo   .\paksh.bat resume-notice           remove that record
+echo   .\paksh.bat security --online       routine safety check: space, copies, holds, keys, website
+echo   .\paksh.bat essentials E:           encrypted copy of program, decisions and records to a stick
+echo   .\paksh.bat approve-release         let exactly the present program go public on Cloudflare, once, within a day
 echo.
 exit /b 0

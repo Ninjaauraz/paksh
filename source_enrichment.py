@@ -36,6 +36,7 @@ import urllib.robotparser as robotparser
 
 import requests
 
+import net_guard
 import database  # read-only reuse of get_connection() + the articles table read path
 
 EXTRACTION_VERSION = "phase22c-meta-v1"
@@ -146,7 +147,7 @@ def _robots_allows(url: str) -> bool:
     if origin not in _robots_cache:
         rp = robotparser.RobotFileParser()
         try:
-            resp = requests.get(origin + "/robots.txt", headers={"User-Agent": USER_AGENT},
+            resp = net_guard.get(origin + "/robots.txt", headers={"User-Agent": USER_AGENT},
                                  timeout=REQUEST_TIMEOUT)
             rp.parse(resp.text.splitlines() if resp.status_code == 200 else [])
         except Exception:
@@ -282,7 +283,7 @@ def _fetch(url: str, title: str) -> FetchResult:
 
     _respect_crawl_delay(domain)
     try:
-        resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT,
+        resp = net_guard.get(url, headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT,
                              stream=True, allow_redirects=True)
         if len(resp.history) > MAX_REDIRECTS:
             return FetchResult(status="failure", source_url=url, failure_reason="too_many_redirects")
