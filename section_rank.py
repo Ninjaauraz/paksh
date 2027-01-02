@@ -536,19 +536,19 @@ def classify_world(event):
 
 
 SECTIONS = {
-    "india":                 {"label": "India",                  "classify": classify_india},
-    "politics_policy":       {"label": "Politics & Policy",       "classify": classify_politics_policy},
-    "economy":               {"label": "Economy",                 "classify": classify_economy},
-    "finance_markets":       {"label": "Finance & Markets",       "classify": classify_finance_markets},
-    "defence_security":      {"label": "Defence & Security",      "classify": classify_defence_security},
-    "technology":            {"label": "Technology",              "classify": classify_technology},
-    "india_world":           {"label": "India & World",           "classify": classify_india_world},
-    "world":                 {"label": "World",                   "classify": classify_world},
-    "society":               {"label": "Society",                 "classify": _classify_by_topic("Society")},
-    "health":                {"label": "Health",                  "classify": _classify_by_topic("Health")},
-    "science_space":         {"label": "Science & Space",         "classify": classify_science_space},
-    "sports":                {"label": "Sports",                  "classify": _classify_by_topic("Sports")},
-    "culture_entertainment": {"label": "Culture & Entertainment", "classify": _classify_by_topic("Entertainment")},
+    "india":                 {"label": "India", "label_hi": "भारत",                  "classify": classify_india},
+    "politics_policy":       {"label": "Politics & Policy", "label_hi": "राजनीति और नीति",       "classify": classify_politics_policy},
+    "economy":               {"label": "Economy", "label_hi": "अर्थव्यवस्था",                 "classify": classify_economy},
+    "finance_markets":       {"label": "Finance & Markets", "label_hi": "वित्त और बाज़ार",       "classify": classify_finance_markets},
+    "defence_security":      {"label": "Defence & Security", "label_hi": "रक्षा और सुरक्षा",      "classify": classify_defence_security},
+    "technology":            {"label": "Technology", "label_hi": "तकनीक",              "classify": classify_technology},
+    "india_world":           {"label": "India & World", "label_hi": "भारत और विश्व",           "classify": classify_india_world},
+    "world":                 {"label": "World", "label_hi": "विश्व",                   "classify": classify_world},
+    "society":               {"label": "Society", "label_hi": "समाज",                 "classify": _classify_by_topic("Society")},
+    "health":                {"label": "Health", "label_hi": "स्वास्थ्य",                  "classify": _classify_by_topic("Health")},
+    "science_space":         {"label": "Science & Space", "label_hi": "विज्ञान और अंतरिक्ष",         "classify": classify_science_space},
+    "sports":                {"label": "Sports", "label_hi": "खेल",                  "classify": _classify_by_topic("Sports")},
+    "culture_entertainment": {"label": "Culture & Entertainment", "label_hi": "संस्कृति और मनोरंजन", "classify": _classify_by_topic("Entertainment")},
 }
 # Extensible by construction: adding a section is one new entry (label + classify fn),
 # nothing elsewhere needs to change - select_section()/build_section_pool() are generic

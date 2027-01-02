@@ -2,6 +2,14 @@
 /* the switches in features.json; the build writes them here */
 const FX=/*FX*/{}/*FX*/;
 const T={
+raS: ['Always show section arrows', 'सेक्शन के तीर हमेशा दिखाएं'],
+raN: ['Next sections', 'अगले सेक्शन'],
+raP: ['Previous sections', 'पिछले सेक्शन'],
+svS: ['Saved', 'सहेजी खबरें'],
+gFo: ['Follow Paksh', 'पक्ष को फ़ॉलो करें'],
+gPk: ['Paksh', 'पक्ष'],
+gYou: ['Your Paksh', 'आपका पक्ष'],
+igL: ['Instagram', 'इंस्टाग्राम'],
 "paksh":["Paksh","पक्ष"],
 "left":["Left","वामपंथी"],
 "center":["Centre","मध्यमार्गी"],
@@ -27,7 +35,7 @@ const T={
 "close":["Close","बंद करें"],
 "back":["Back","वापस"],
 "other":["हिन्दी","English"],
-"settings":["Settings","सेटिंग्स"],
+"settings":["Reading settings","पढ़ने की सेटिंग"],
 "reading":["Reading","पढ़ना"],
 "readS":["Reading settings","पढ़ने की सेटिंग्स"],
 "acc":["Accessibility","सुलभता"],
@@ -404,21 +412,7 @@ const ERR={
 };
 const KINDS=[["Incorrect fact","गलत तथ्य"],["Incorrect name","गलत नाम"],["Incorrect date","गलत तारीख"],["Incorrect number","गलत संख्या"],["Mistranslation","गलत अनुवाद"],["Wrongly grouped reports","गलत समूह में रिपोर्टें"],["Inaccurate comparison","गलत तुलना"],["Missing or incorrect source","छूटा या गलत स्रोत"],["Misleading photograph","भ्रामक तस्वीर"],["Publication rating","प्रकाशन की रेटिंग"],["Broken link","टूटा लिंक"],["Something else","कुछ और"]];
 const CKINDS=[["General","सामान्य"],["Editorial","संपादकीय"],["Technical issue","तकनीकी समस्या"],["Suggest a publication","नया प्रकाशन सुझाएं"]];
-const SECS={
-"india":["India","भारत"],
-"politics-policy":["Politics & Policy","राजनीति और नीति"],
-"economy":["Economy","अर्थव्यवस्था"],
-"finance-markets":["Finance & Markets","वित्त और बाज़ार"],
-"defence-security":["Defence & Security","रक्षा और सुरक्षा"],
-"technology":["Technology","तकनीक"],
-"india-world":["India & World","भारत और विश्व"],
-"world":["World","विश्व"],
-"society":["Society","समाज"],
-"health":["Health","स्वास्थ्य"],
-"science-space":["Science & Space","विज्ञान और अंतरिक्ष"],
-"sports":["Sports","खेल"],
-"culture-entertainment":["Culture & Entertainment","संस्कृति और मनोरंजन"]
-};
+const SECS=/*SECTIONS*/{};
 const TOPIC_HI={
 "Politics":"राजनीति",
 "Economy":"अर्थव्यवस्था",

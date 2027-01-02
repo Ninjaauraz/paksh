@@ -2,7 +2,7 @@
    Inlined by the build (its hash goes into the security header). It only reads this browser's own storage, checks every
    value, and falls back to the plain default page. __pk is reused by client.js so the rules exist once. */
 (function(w,d){var ONLY='',/* emergency: 'A' or 'D' shows only that view to everybody, hides the chooser and leaves each reader's own choice stored; then export and publish */
-r=d.documentElement,L,K='paksh:v1',D={size:100,font:'def',line:0,width:1,theme:'def',motion:'dev',hc:false,calm:false,quiet:false,space:false},
+r=d.documentElement,L,K='paksh:v1',D={size:100,font:'def',line:0,width:1,theme:'def',motion:'dev',hc:false,calm:false,quiet:false,space:false,arr:false},
 O={size:[85,100,115,130,150,175,200],font:['def','clear','serif'],line:[0,1,2],width:[0,1,2],theme:['def','sys','light','dark','soft'],motion:['dev','red','none']};
 function get(k){try{return w.localStorage.getItem(k)}catch(e){return null}}
 function mq(q){try{return w.matchMedia(q).matches}catch(e){return false}}

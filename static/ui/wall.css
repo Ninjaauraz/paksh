@@ -13,18 +13,18 @@
 .D.hi .hd{line-height:1.25;font-weight:700}
 .D .mt1{font-size:calc(14.5px*var(--us));margin-top:10px}
 .D .top{display:contents}
-.D .t0,.D .tb{position:sticky;z-index:20;background:var(--bg);color:var(--fg);transition:transform .2s}
+.D .t0{position:sticky;z-index:20;background:var(--bg);color:var(--fg);transition:transform .2s}
 .D .t0{top:0}
-.D .tb{top:52px}
+
 .D .t0{padding:0 4px 0 10px;min-height:52px}
 .D .bk{margin-left:-6px}
 .D .wm{font-size:calc(33px*var(--hs)*var(--k,1));font-weight:800;font-stretch:75%;letter-spacing:-.05em;line-height:1}
 .D.hi .wm{font-size:calc(29px*var(--hs)*var(--k,1));letter-spacing:0;font-stretch:100%}
-.D .tb{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none;padding:0 12px;overscroll-behavior-x:contain;border-bottom:0}
+.D .tb{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none;padding:0 12px;border-bottom:0}
 .D .tb a{font-size:calc(21px*var(--us));font-weight:700;font-stretch:75%;min-height:44px;display:flex;align-items:center;white-space:nowrap;color:var(--mu);border-bottom:4px solid transparent;border-top:4px solid transparent;flex:none}
 .D .tb [aria-current=page]{color:var(--sel);border-bottom-color:var(--sel)}
 .D .tb a:hover{color:var(--fg)}
-.D.sc-hid .t0,.D.sc-hid .tb{transform:translateY(-52px)}
+.D.sc-hid .t0{transform:translateY(-52px)}
 .D.m-red .t0,.D.m-none .t0,.D.m-red .tb,.D.m-none .tb{transform:none!important}
 .D .prg{position:sticky;top:96px;bottom:auto;height:4px;margin-bottom:-4px;display:block;z-index:21}
 .D.sc-hid .prg{top:44px}
@@ -200,9 +200,9 @@
 .D .ft{border-top:6px solid var(--fg);margin-top:20px}
 .D .pi{font-stretch:75%}
 .D .al>.hd,.D .sn{letter-spacing:-.04em}
-.D .shh h2,.D .mn1 a{font-stretch:75%;font-weight:800}
+.D .shh h2{font-stretch:75%;font-weight:800}
 .D .shh h2{font-size:calc(28px*var(--hs)*var(--k,1))}
-.D .mn1 a{font-size:calc(32px*var(--hs)*var(--k,1))}
+
 .D .sl0 a{font-stretch:78%;font-weight:750;font-size:calc(22px*var(--us))}
 .D .sq input{font-stretch:75%;font-weight:800}
 .D .stz li:nth-child(1){background:var(--sky);color:var(--skf)}
@@ -248,8 +248,8 @@
 .D .mt1{font-size:calc(16px*var(--us))}
 .D .t0{padding:0 14px 0 20px;min-height:60px}
 .D .wm{font-size:calc(42px*var(--hs)*var(--k,1))}
-.D .tb{padding:0 18px;gap:24px;top:60px}
-.D.sc-hid .t0,.D.sc-hid .tb{transform:translateY(-60px)}
+.D .tb{padding:0 18px;gap:24px}
+.D.sc-hid .t0{transform:translateY(-60px)}
 .D .prg{top:104px}
 .D .tb a{font-size:calc(24px*var(--us))}
 .D .ux{padding:18px 20px 20px}

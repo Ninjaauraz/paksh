@@ -125,6 +125,13 @@ class Reader:
         dst.mkdir(parents=True, exist_ok=True)
         tmp = dst / "_app.src.js"
         part = {n: cut((self.ui / n).read_text(encoding="utf-8"), self.fx) for n in _JS + ("engine.js",)}
+        import section_rank
+        labels = {k.replace("_", "-"): [v["label"], v.get("label_hi", v["label"])]
+                  for k, v in section_rank.SECTIONS.items()}
+        part["strings.js"] = part["strings.js"].replace("/*SECTIONS*/{}", json.dumps(labels, ensure_ascii=False))
+        nav = "\n".join(re.sub(r"^export ", "", (self.ui / f).read_text(encoding="utf-8"), flags=re.M)
+                        for f in ("rail.js", "drawer.js"))
+        part["client.js"] = "const {Rail,Drawer}=(()=>{\n" + nav + "\nreturn {Rail,Drawer}})();\n" + part["client.js"]
         part["client.js"] = part["client.js"].replace("/*ENGINE*/", part.pop("engine.js"), 1)
         self.tpl = part["strings.js"] + part["views.js"]        # the page templates exactly as the browser gets them
         src = "".join(part[n] for n in _JS)
@@ -153,9 +160,9 @@ class Reader:
             raise SystemExit("[reader_ui] pre.js may not contain '</'")
         shared = self._css("shared.css")
         for name in ("focus", "wall"):      # one file per view: the first page needs exactly one stylesheet
-            (dst / (name + ".css")).write_text(shared + self._css(name + ".css") + self._css("next.css"), encoding="utf-8")
+            (dst / (name + ".css")).write_text(shared + self._css(name + ".css") + self._css("next.css") + self._css("nav.css"), encoding="utf-8")
         (dst / "tour.css").write_text(self._css("tour.css"), encoding="utf-8")
-        for n in ("_tour.src.js", "tour-words.js", "tour-main.js", "_app.src.js", "_account.src.js", "_pre.js", "shared.css", "strings.js", "views.js", "client.js", "pre.js", "feed.js", "kit.js", "engine.js", "next.css", *(() if self.fx["analytics"] else ("count.js",)), *(("account.js",) if retired else ())):
+        for n in ("rail.js", "drawer.js", "nav.css", "_tour.src.js", "tour-words.js", "tour-main.js", "_app.src.js", "_account.src.js", "_pre.js", "shared.css", "strings.js", "views.js", "client.js", "pre.js", "feed.js", "kit.js", "engine.js", "next.css", *(() if self.fx["analytics"] else ("count.js",)), *(("account.js",) if retired else ())):
             (dst / n).unlink(missing_ok=True)
         h = hashlib.sha256()
         for f in (self.out / "static" / "app.js", dst / "account.js", dst / "search.js", dst / "focus.css", dst / "wall.css", dst / "tour.js", dst / "tour.css"):
@@ -207,6 +214,12 @@ class Reader:
     # ---- rows ----
     def mark(self, full):
         """Three display fields on a story's own data file. Additive: no existing field changes."""
+        # Presentation only. Prefer an explicit section, then the first matching
+        # specialist section in editorial order, then the geographic route.
+        import section_rank
+        full["nav_section"] = next((k.replace("_", "-") for k, spec in section_rank.SECTIONS.items()
+                                    if k not in ("india", "world") and spec["classify"](full) is not None),
+                                   "india" if full.get("region") == "India" else "world")
         g, l = gap_sides(full.get("lean_counts"), self.qualifies)
         for k, v in (("gap_side", g), ("lim_side", l), ("visual", self.visuals.photo(full["id"]))):
             if v is not None:
