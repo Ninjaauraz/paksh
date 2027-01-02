@@ -21,6 +21,8 @@ paksh.db-shm
 
 # the owner's approval of waiting code commits (publish_guard.py), local only
 .release-approved
+.release-history.jsonl
+.site-receipt.json*
 # copies made by essentials_backup.py / an unfinished backup_db.py
 *.zip.enc
 *.partial

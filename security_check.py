@@ -142,7 +142,7 @@ def gather(root=ROOT, data=Path(r"D:\Paksh_Data"), online=False, host="paksh.new
             ("Updates", lambda: last_cycle((root / "live_log.txt").read_text(encoding="utf-8", errors="replace"))),
             ("Database copy", lambda: backups(data / "backups" / "daily")),
             ("Hold list", lambda: problems(hold_bad, fine="%d stories on hold" % len(held))),
-            ("Held stories in the built site", lambda: problems(guard.held_in_site(root / "_site", held))),
+            ("Held stories in the built site", lambda: problems(guard.held_in_site(root, held))),
             ("Code waiting to go public", lambda: problems(guard.commit_problems(root), WARN)),
             ("Key files", lambda: key_files(root)), ("Keys in the program", lambda: problems(keys_in_program(root))),
             ("Safety headers", lambda: site_headers(root))]
