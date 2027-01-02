@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from datetime import datetime
@@ -55,23 +56,31 @@ try:
     (A / "_site").mkdir()
     (A / "_site" / "index.html").write_text("page")
     git(A, "add", "-A"); git(A, "commit", "-q", "-m", "one"); git(A, "remote", "add", "origin", str(hub)); git(A, "push", "-q", "-u", "origin", "main")
-    git(A, "checkout", "-q", "-b", "only-here")
+    git(A, "checkout", "-q", "-b", "ux-005")
     (A / "new.py").write_text("only on this laptop\n")
     git(A, "add", "new.py"); git(A, "commit", "-q", "-m", "two"); git(A, "checkout", "-q", "main")
+    git(A, "checkout", "-q", "-b", "my-experiment"); (A / "odd.txt").write_text("NOT-THIS-ONE"); git(A, "add", "odd.txt"); git(A, "commit", "-q", "-m", "x"); git(A, "checkout", "-q", "main")
+    git(A, "checkout", "-q", "-b", "option-b"); (A / "data.sqlite").write_text("NOT-THIS-ONE"); git(A, "add", "data.sqlite"); git(A, "commit", "-q", "-m", "x"); git(A, "checkout", "-q", "main")
+    for n in ("sample_log.txt", "trial_results.csv", "photo.png", "notes.docx", "big.py"):
+        (A / n).write_text("NOT-THIS-ONE" + (" " * 6_000_000 if n == "big.py" else ""))
+    git(A, "add", "-A"); git(A, "commit", "-q", "-m", "things nobody needs in an emergency"); git(A, "push", "-q")
     (A / "editorial_holds.json").write_text('{"holds": [], "n": "not committed yet"}')
     (A / "ai_keys.env").write_text("NOT-THIS-ONE")
     (A / ".env").write_text("NOT-THIS-ONE")
     repo(studio)
     (studio / "s.txt").write_text("studio"); git(studio, "add", "-A"); git(studio, "commit", "-q", "-m", "s")
-    (coord / "sub").mkdir(parents=True)
-    (coord / "sub" / "note.md").write_text("record हिंदी", encoding="utf-8")
-    for n in ("x.db", "secret.pem", ".env", "pic.png"):
-        (coord / n).write_text("NOT-THIS-ONE")
+    (coord / "evidence/sub").mkdir(parents=True)
+    (coord / "evidence/sub" / "note.md").write_text("record हिंदी", encoding="utf-8")
+    for n in ("x.db", "secret.pem", ".env", "pic.png", "table.json", "run.py", "draft.md.tmp"):
+        (coord / "evidence/sub" / n).write_text("NOT-THIS-ONE")
     (TMP / "out").mkdir()
-    kw = dict(live=A, folders={"coordination": coord, "editorial": TMP / "absent"}, repos={"studio": studio}, log=lambda *_: None)
+    told = []
+    kw = dict(live=A, folders={"coordination": (coord, eb.FOLDERS["coordination"][1]), "editorial": (TMP / "absent", ("*.json",))}, repos={"studio": studio}, log=told.append)
     dest, n, missing = eb.make(TMP / "out", WORD, **kw)
     check("one finished file, nothing half-made beside it", [p.name for p in (TMP / "out").iterdir()] == [dest.name])
     check("a missing folder is named, not passed over", missing == ["editorial"])
+    check("what stays out is named: unlisted branch, branch with a database, other projects, the record of holds",
+          [any(w in t for t in told) for w in ("my-experiment", "option-b", "studio", "photo-desk", "hold-record")] == [True] * 5, told)
     raw = dest.read_bytes()
     check("it is encrypted", not raw.startswith(b"PK\x03\x04") and b"only on this laptop" not in raw and b"note.md" not in raw)
     check("wrong passphrase refused", stops(lambda: eb.check(dest, "wrong wrong wrong wrong"), ValueError))
@@ -81,14 +90,14 @@ try:
     check("short passphrase refused", stops(lambda: eb.make(TMP / "out", "short", **kw), SystemExit))
     R = TMP / "new-computer"
     c = eb.unpack(dest, WORD, R)
-    check("no key, database or picture inside", not any("NOT-THIS-ONE" in p.read_text(encoding="utf-8", errors="replace") for p in R.rglob("*") if p.is_file()))
+    check("no key, database, picture, log, test data, scratch or large file inside", not any("NOT-THIS-ONE" in p.read_text(encoding="utf-8", errors="replace") for p in R.rglob("*") if p.is_file()))
     check("the website is not inside", not any("_site" in k for k in c["sha256"]))
     check("the uncommitted hold list is inside", "not committed yet" in (R / "program/editorial_holds.json").read_text())
-    check("the coordination record is inside", (R / "coordination/sub/note.md").read_text(encoding="utf-8") == "record हिंदी")
+    check("the coordination record is inside", (R / "coordination/evidence/sub/note.md").read_text(encoding="utf-8") == "record हिंदी")
     check("unpacking never goes over existing files", stops(lambda: eb.unpack(dest, WORD, R), SystemExit))
     git(TMP, "clone", "-q", str(hub), str(TMP / "again"))
-    git(TMP / "again", "fetch", "-q", str(R / "git/paksh.bundle"), "refs/heads/only-here:refs/heads/only-here")
-    check("the branch that was never on GitHub is back", git(TMP / "again", "show", "only-here:new.py") == "only on this laptop")
+    git(TMP / "again", "fetch", "-q", str(R / "git/paksh.bundle"), "refs/heads/ux-005:refs/heads/ux-005")
+    check("the branch that was never on GitHub is back", git(TMP / "again", "show", "ux-005:new.py") == "only on this laptop")
     git(TMP, "clone", "-q", "-b", "main", str(R / "git/studio.bundle"), str(TMP / "studio2"))
     check("a folder without any GitHub copy is back", (TMP / "studio2/s.txt").read_text() == "studio")
 
@@ -96,7 +105,7 @@ try:
     import sqlite3
     db = TMP / "live.db"
     con = sqlite3.connect(db)
-    con.executescript("CREATE TABLE events(id); CREATE TABLE articles(id); INSERT INTO events VALUES(1); INSERT INTO articles VALUES(1);"); con.close()
+    con.executescript("CREATE TABLE events(id); CREATE TABLE articles(id, event_id, source, fetched_at); INSERT INTO events VALUES(1); INSERT INTO articles VALUES(1, 1, 'a', '2027');"); con.close()
     backup_db.DB_PATH, backup_db.BACKUP_DIR, backup_db.LOG_PATH = db, TMP / "daily", TMP / "log.txt"
     good = backup_db.take_backup()
     check("a finished copy has its name and passes", good.exists() and backup_db.verify_backup(good)[0] and backup_db._looks_usable(good))
@@ -126,7 +135,21 @@ try:
     f.write_bytes(b"")
     check("an empty copy is no copy", sc.backups(f.parent)[0] == "ACT")
     f.write_bytes(bytes(5000))
+    check("5,000 zero bytes are no copy either", sc.backups(f.parent)[0] == "ACT")
+    con = sqlite3.connect(db); con.execute("PRAGMA journal_mode=DELETE"); con.close()
+    f.write_bytes(db.read_bytes())
+    s, t = sc.backups(f.parent)
+    check("a copy that only looks complete is never called fine or restorable", s == "WARN" and "none was ever checked" in t and "unknown" in t and "recover" not in t, (s, t))
+    backup_db.verify_and_record(f)
+    s, t = sc.backups(f.parent)
+    check("a checked copy: with the date, and that restoring was never tried", s == "OK" and "contents checked 20" in t and "never tried" in t, (s, t))
     check("2 and 7 days", [sc.backups(f.parent, time.time() + d * 86400)[0] for d in (1, 3, 8)] == ["OK", "WARN", "ACT"])
+    check("restoring: never recorded is said", sc.restored(f.parent) == ("WARN", "a local copy: never recorded; the copy outside this computer: never recorded"), sc.restored(f.parent))
+    r = subprocess.run([sys.executable, "tools/restore_test.py", str(f), str(TMP / "back")], cwd=str(sc.ROOT), capture_output=True, text=True)
+    s, t = sc.backups(f.parent)
+    check("after a real restoring exercise it says so", "restored as a test 20" in t and "a local copy: last 20" in sc.restored(f.parent)[1], (r.stdout[-300:], r.stderr[-300:], t))
+    f.write_bytes(f.read_bytes() + b"x" * 10)
+    check("a file changed after its check is unchecked again", sc.backups(f.parent)[0] == "WARN")
     check("keys outside Git are fine", sc.key_files(A)[0] == "OK")
     (A / ".gitignore").write_text("")
     check("a key file that Git would take is reported", sc.key_files(A)[0] == "ACT" and "NOT-THIS-ONE" not in str(sc.key_files(A)))

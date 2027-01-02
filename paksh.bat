@@ -81,7 +81,7 @@ py feed_health.py --resume
 goto end
 
 :backup
-py backup_db.py --keep 5
+if /i "%~2"=="status" (py backup_db.py --status) else py backup_db.py
 goto end
 
 :export
@@ -119,7 +119,8 @@ echo   .\paksh.bat status                  is the feed healthy, is the website h
 echo   .\paksh.bat preview                 open the built site at http://localhost:8095
 echo   .\paksh.bat test                    run every automated test on isolated data
 echo   .\paksh.bat export                  rebuild the site files from the database (no publishing)
-echo   .\paksh.bat backup                  take a checked copy of the database
+echo   .\paksh.bat backup                  take a checked copy of the database; deletes nothing
+echo   .\paksh.bat backup status           what is known about every copy
 echo   .\paksh.bat cycle                   one full update, no publishing
 echo   .\paksh.bat live                    keep updating AND publishing every 3 hours (asks first)
 echo   .\paksh.bat holds                   stories kept off the website, and why

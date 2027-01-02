@@ -3,6 +3,7 @@
     py tools/restore_test.py BACKUP.db EMPTY_FOLDER [--compare LIVE.db] [--json f]
 
 Reads the backup and the live database, writes only into EMPTY_FOLDER, and never overwrites a file.
+Beside the backup it leaves one small record of the result.
 """
 import argparse
 import hashlib
@@ -74,5 +75,18 @@ print(json.dumps(out, indent=1))
 if a.json:
     Path(a.json).write_text(json.dumps(out, indent=1), encoding="utf-8")
 ok = out["copy_identical"] and out["integrity_check"] == ["ok"] and not out.get("differences")
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import backup_db  # noqa: E402
+
+try:                                             # the evidence goes beside the backup; backup_db.py --status shows it
+    when = time.strftime("%Y-%m-%d %H:%M:%S")
+    sound = out["copy_identical"] and out["integrity_check"] == ["ok"]
+    backup_db.write_record(src, integrity="ok" if sound else "FAILED", checked_at=when, computer=backup_db.platform.node(),
+                           detail="ok (events=%s, articles=%s)" % (out["restored"]["rows"].get("events"), out["restored"]["rows"].get("articles")),
+                           scope="whole file: PRAGMA integrity_check on a copy", sha256=out["sha256"],
+                           restored={"passed": ok, "at": when, "computer": backup_db.platform.node(), "compared_with_live": bool(a.compare),
+                                     "scope": "copied to another folder, identical byte for byte, integrity_check, every table counted"})
+except OSError as e:
+    print("The result could not be written beside the backup: %s" % e)
 print("RESTORE TEST PASSED" if ok else "RESTORE TEST FAILED")
 sys.exit(0 if ok else 1)

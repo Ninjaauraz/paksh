@@ -5,6 +5,7 @@
     py security_check.py --json      the same for a program
 
 OK = fine.  WARN = look at it this week.  ACT = look at it today.  ?  = could not be found out (not the same as fine).
+A line says only what this run looked at. It compares with the public version this computer last heard of; only publishing asks GitHub.
 The limits are in LIMITS. feed_health.py answers "is the news flowing", this answers "is Paksh safe".
 """
 import argparse
@@ -20,6 +21,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+import backup_db
 import publish_guard as guard
 
 ROOT = Path(__file__).resolve().parent
@@ -62,12 +64,27 @@ def last_cycle(log, now=None):
 
 
 def backups(folder, now=None):
-    good = [p for p in Path(folder).glob("paksh_backup_*.db") if p.stat().st_size > 4096 and "FAILED" not in p.name]
+    """Only a copy whose contents were checked counts for its age. Each word means what backup_db.state() says, no more."""
+    found = {p: backup_db.state(p) for p in backup_db.managed(folder)}
+    good = [p for p, s in found.items() if s in ("verified", "restored")]
+    loose = [p for p, s in found.items() if s == "plausible"]
     if not good:
-        return ACT, "no usable database copy in %s" % folder
-    new = max(good, key=lambda p: p.stat().st_mtime)
-    days = ((now or time.time()) - new.stat().st_mtime) / 86400
-    return above(days, LIMITS["backup_days"]), "newest database copy is %.1f days old (%s)" % (days, new.name)
+        return (WARN, "%d copies look complete, but none was ever checked here; whether they can be restored is unknown. Newest: %s" % (len(loose), loose[0].name)) if loose else (
+            ACT, "no database copy that looks complete in %s" % folder)
+    days = ((now or time.time()) - good[0].stat().st_mtime) / 86400
+    return above(days, LIMITS["backup_days"]), "newest checked copy is %.1f days old: %s, %s%s" % (
+        days, good[0].name, backup_db.evidence(good[0]), "; a newer one was never checked" if loose and loose[0].name > good[0].name else "")
+
+
+def restored(folder, now=None):
+    """When was a copy last really brought back? Here, and from the copy outside this computer."""
+    have = [backup_db.record(p)["restored"] for p in backup_db.managed(folder) if backup_db.state(p) == "restored"]
+    try:
+        out = list(json.loads((Path(folder) / "offsite_restores.json").read_text(encoding="utf-8")).values())
+    except (OSError, ValueError, AttributeError):
+        out = []
+    say = lambda rows: "never recorded" if not rows else "last %s on %s" % max((r["at"], r["computer"]) for r in rows)
+    return OK if have and out else WARN, "a local copy: %s; the copy outside this computer: %s" % (say(have), say(out))
 
 
 def keys_in_program(root):
@@ -140,10 +157,10 @@ def gather(root=ROOT, data=Path(r"D:\Paksh_Data"), online=False, host="paksh.new
     held, hold_bad = guard.hold_list_problems(root)
     todo = [("Space on C:", lambda: space(root, LIMITS["c_gb"])), ("Space on D:", lambda: space(data, LIMITS["d_gb"])),
             ("Updates", lambda: last_cycle((root / "live_log.txt").read_text(encoding="utf-8", errors="replace"))),
-            ("Database copy", lambda: backups(data / "backups" / "daily")),
-            ("Hold list", lambda: problems(hold_bad, fine="%d stories on hold" % len(held))),
+            ("Database copy", lambda: backups(data / "backups" / "daily")), ("Restoring tried", lambda: restored(data / "backups" / "daily")),
+            ("Hold list", lambda: problems(hold_bad, fine="%d stories on hold, none lost since the last known public version" % len(held))),
             ("Held stories in the built site", lambda: problems(guard.held_in_site(root, held))),
-            ("Code waiting to go public", lambda: problems(guard.commit_problems(root), WARN)),
+            ("Program differs from public", lambda: problems(guard.source_problems(root), WARN)),
             ("Key files", lambda: key_files(root)), ("Keys in the program", lambda: problems(keys_in_program(root))),
             ("Safety headers", lambda: site_headers(root))]
     if online:
