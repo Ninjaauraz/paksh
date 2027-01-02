@@ -15,13 +15,13 @@ import io
 import json
 import re
 import sys
-import urllib.request
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+import net_guard  # noqa: E402
 import static_pages as pages  # noqa: E402
 
 V = sys.argv[1:]
@@ -40,8 +40,7 @@ SIGN = re.compile(rb"trainedAlgorithmicMedia|algorithmicMedia|compositeSynthetic
 def look(job):
     i, p = job
     try:
-        r = urllib.request.urlopen(urllib.request.Request(p["u"], headers={"User-Agent": "Mozilla/5.0"}), timeout=15)
-        b = r.read(8_000_000)
+        b = net_guard.open_url(p["u"], {"User-Agent": "Mozilla/5.0"}, 15, 8_000_000).read()
         im = Image.open(io.BytesIO(b))
         im.draft("RGB", (400, 300))
         im = im.convert("RGB")

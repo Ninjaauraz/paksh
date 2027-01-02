@@ -9,7 +9,7 @@ storage (Cloudflare R2, Backblaze B2, AWS S3, ...) - compressed, then encrypted 
 anything leaves it. The storage provider only ever sees ciphertext.
 
     py offsite_backup.py --check                # config + key + connectivity (tiny test object). Uploads NO data.
-    py offsite_backup.py --run                  # compress + encrypt + upload newest local backup, verify, apply retention
+    py offsite_backup.py --run                  # compress + encrypt + upload the newest VERIFIED local backup, check its size there; deletes nothing (backup_db.RETENTION_ON)
     py offsite_backup.py --restore-test         # download newest, decrypt, integrity_check, compare counts, delete temp
     py offsite_backup.py --list                 # what is stored off-machine
     py offsite_backup.py --restore KEY --to D:\\restore\\paksh.db     # real restore (never overwrites an existing file)
@@ -28,7 +28,7 @@ ONE MANUAL STEP (needs your accounts - nothing here can invent them)
          S3_ACCESS_KEY_ID=...
          S3_SECRET_ACCESS_KEY=...
          BACKUP_PASSPHRASE=<a long random passphrase - 20+ characters>
-         KEEP=7                                                        (optional; newest N backups are kept; default 7)
+         KEEP=7                                                        (optional; for the day retention is switched on: newest N stay; default 7)
   3. Put a COPY of BACKUP_PASSPHRASE in your password manager. **If it is lost the backups are
      unrecoverable** - that is what makes them private, and there is no recovery path.
   4. Run:  py offsite_backup.py --check    then    py offsite_backup.py --run    then    py offsite_backup.py --restore-test
@@ -42,7 +42,9 @@ import argparse
 import hashlib
 import hmac
 import http.client
+import json
 import os
+import platform
 import re
 import socket
 import sqlite3
@@ -56,6 +58,7 @@ import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 
+import backup_db
 import paksh_paths
 
 ROOT = Path(__file__).resolve().parent
@@ -370,8 +373,8 @@ def _counts(db: Path):
 
 
 def newest_local_backup(directory: Path = BACKUP_DIR):
-    files = sorted((p for p in directory.glob("paksh_backup_*.db") if LOCAL_RE.match(p.name)), key=lambda p: p.name)
-    return files[-1] if files else None
+    """The newest copy whose contents were checked. One that only looks complete is never sent in its place."""
+    return next((p for p in backup_db.managed(directory) if backup_db.state(p) in ("verified", "restored")), None)
 
 
 def tmpdir():
@@ -383,11 +386,13 @@ def run_backup(cfg, source: Path = None, keep: int = None, s3: S3 = None, allow_
     s3 = s3 or s3_from_config(cfg)
     source = source or newest_local_backup()
     if not source or not source.exists():
-        raise SystemExit("no local backup found - run: py backup_db.py")
+        raise SystemExit("no verified local backup found - run: py backup_db.py   (or check an older one: py backup_db.py --verify FILE)")
+    if backup_db.state(source) not in ("verified", "restored"):
+        raise SystemExit("%s was never checked, so it is not sent. First: py backup_db.py --verify %s" % (source.name, source))
     age_h = (time.time() - source.stat().st_mtime) / 3600
     if age_h > 48 and not allow_old:
         raise SystemExit("newest local backup is %.0fh old; run py backup_db.py first (or pass --allow-old)" % age_h)
-    keep = int(keep or cfg.get("KEEP") or 7)
+    keep = backup_db.keep_number(keep if keep is not None else cfg.get("KEEP") or 7)
     events, articles = _counts(source)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     key = "%spaksh_%s.db.gz.enc" % (cfg.get("S3_PREFIX", ""), stamp)
@@ -413,12 +418,32 @@ def run_backup(cfg, source: Path = None, keep: int = None, s3: S3 = None, allow_
 
 
 def apply_remote_retention(s3, prefix, keep, just_uploaded, log=print):
+    """Off, like the local one (backup_db.RETENTION_ON). When on: an upload is only counted among the ones to keep after it was downloaded,
+    opened and compared (restore_test writes its name into proved_list()), and nothing goes while fewer than `keep` of those exist."""
+    if not backup_db.RETENTION_ON:
+        log("retention: off - nothing was deleted off this computer")
+        return
+    proved = set(proved_list())
     objs = sorted((o for o in s3.list(prefix + "paksh_") if KEY_RE.search(o["key"])), key=lambda o: o["key"], reverse=True)
-    for o in objs[keep:]:
+    good = [o for o in objs if o["key"] in proved]
+    for o in good[keep:]:
         if o["key"] != just_uploaded:
             s3.delete(o["key"])
             log("retention: removed old off-machine backup %s" % o["key"])
-    log("retention: keeping newest %d (%d present now)" % (keep, min(keep, len(objs))))
+    log("retention: keeping the newest %d proved copies and everything that was never proved" % keep)
+
+
+def _proof_file():
+    return BACKUP_DIR / "offsite_restores.json"
+
+
+def proved_list():
+    """{name of the uploaded copy: when and where it was downloaded, opened and compared}"""
+    try:
+        d = json.loads(_proof_file().read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def restore_to(cfg, key, dest: Path, s3: S3 = None, log=print) -> dict:
@@ -471,6 +496,13 @@ def restore_test(cfg, s3: S3 = None, key=None, log=print) -> bool:
                 pass
     log("restore-test %s: %s  integrity=%s events=%d/%d articles=%d/%d" % (
         "PASSED" if r["ok"] else "FAILED", key, r["integrity"], r["events"], r["expected_events"], r["articles"], r["expected_articles"]))
+    if r["ok"]:
+        d = dict(proved_list(), **{key: {"at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "computer": platform.node(), "events": r["events"], "articles": r["articles"],
+                                         "scope": "downloaded, decrypted, integrity_check, stories and reports counted"}})
+        try:
+            _proof_file().write_text(json.dumps(d, indent=1), encoding="utf-8")
+        except OSError as e:
+            log("the result could not be written down: %s" % e)
     return r["ok"]
 
 
@@ -505,7 +537,7 @@ def main(argv=None):
     g.add_argument("--restore", metavar="KEY")
     ap.add_argument("--to", metavar="PATH")
     ap.add_argument("--source")
-    ap.add_argument("--keep", type=int)
+    ap.add_argument("--keep", type=backup_db.keep_number)
     ap.add_argument("--allow-old", action="store_true")
     a = ap.parse_args(argv)
     cfg = load_config()

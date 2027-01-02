@@ -1,11 +1,18 @@
 """No sideways scrolling and no cut-off words at any width: py tools/ux/sweep_widths.py URL [workers]. Both views, both languages, 320 to 1920."""
+import gzip
 import json
 import sys
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from playwright.sync_api import sync_playwright
 
 URL, N = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 4
-PAGES = ["/", "/national", "/topics", "/section/economy", "/topic/Politics", "/story/33210", "/story/33450", "/storylines", "/blindspot", "/search?q=court", "/saved",
+try:        # the first and the twentieth story of the copy that is served
+    _r = json.loads(gzip.decompress(urllib.request.urlopen(URL + "/data/ui/feed.json").read()))["rows"]
+    STORIES = ["/story/%d" % _r[0]["i"], "/story/%d" % _r[min(19, len(_r) - 1)]["i"]]
+except OSError:
+    STORIES = ["/story/33210", "/story/33450"]
+PAGES = ["/", "/national", "/topics", "/section/economy", "/topic/Politics", *STORIES, "/instagram", "/login", "/storylines", "/blindspot", "/search?q=court", "/saved",
          "/sources", "/sources/The%20Hindu", "/about", "/method", "/corrections", "/contact", "/privacy", "/support", "/advertise", "/settings", "/nothing-here", "/all-topics"]
 JS = r"""()=>{const d=document.documentElement,W=d.clientWidth,o=[];if(d.scrollWidth>W+1)o.push('page wider by '+(d.scrollWidth-W));
 const rail=e=>{for(let n=e;n&&n!==document.body;n=n.parentElement){const s=getComputedStyle(n);if(/auto|scroll/.test(s.overflowX))return true}return false};

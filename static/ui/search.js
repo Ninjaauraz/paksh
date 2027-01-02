@@ -67,5 +67,5 @@ window.PakshSearch={
  /* newest stories first; the old ones follow in the background, because they are twenty times as much to download */
  open(){return first=first||J('/data/search-index.json').then(async d=>{pool=await readAhead(rows(d));older=d.older?'loading':''}).catch(e=>{first=null;throw e})},
  rest(){if(older!=='loading'&&older!=='error')return Promise.resolve();older='loading';return second=second||J('/data/search-index-older.json').then(async d=>{const have=new Set(pool.map(e=>e.id));pool=pool.concat(await readAhead(rows(d).filter(e=>!have.has(e.id))));older=''}).catch(()=>{second=null;older='error'})},
- state:()=>older,find:q=>pool?rankSearch(pool,q):[]};
+ state:()=>older,reset(){first=second=pool=null;older=''},find:q=>pool?rankSearch(pool,q):[]};
 })();

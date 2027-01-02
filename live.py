@@ -13,6 +13,7 @@ press Ctrl-C to stop.
     py live.py --once          # run a single cycle and exit (good for testing)
     py live.py --deploy --host cloudflare           # publish to Cloudflare only (no GitHub, no Vercel)
     py live.py --deploy --host vercel,cloudflare    # to both; one failing does not stop the other
+    py live.py --publish       # no new news: export the site again and publish it through the same checks (releases, corrections); --host as above
 
 The Gemini key must live in your environment (or a .gitignored .env) - NEVER in
 this file or the repo. live.py only inherits whatever PAKSH_LLM_BACKEND /
@@ -35,6 +36,7 @@ from pathlib import Path
 
 import cycle_timings as timings
 import paksh_paths
+import publish_guard
 import runlocked
 
 PY = sys.executable
@@ -71,6 +73,7 @@ def _stamp():
     return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+_BARE_KEY_RE = re.compile(r"(?i:bearer\s+)[\w\-.~+/]{12,}=*|\b(?:AIza|gsk_|csk-|sk-|gh[pousr]_|github_pat_|sb_secret_)[\w\-]{12,}|://[^/\s:@]+:[^/\s@]+@")
 _SECRET_RE = re.compile(r"(key|token|secret|password|apikey)[\"'=:\s]+[\w\-\.]{12,}", re.IGNORECASE)
 
 
@@ -78,6 +81,7 @@ def _redact(text: str) -> str:
     """Best-effort scrub before anything reaches the log file - a crash
     message that happens to embed a key/token (e.g. an HTTP client's error
     including the request URL) must never be written verbatim."""
+    text = _BARE_KEY_RE.sub("<redacted>", text)
     return _SECRET_RE.sub(lambda m: m.group(0).split(m.group(1))[0] + m.group(1) + "=<redacted>", text)
 
 
@@ -154,7 +158,8 @@ def _git_exe():
 
 
 GIT_TIMEOUT_S = 180          # local git operations
-GIT_NET_TIMEOUT_S = 300      # fetch / push / ls-remote
+GIT_NET_TIMEOUT_S = 300      # fetch / ls-remote
+GIT_PUSH_TIMEOUT_S = 1800    # one whole push: a release is about 60 MB and must never go out in pieces
 
 
 def _git(git, args, timeout=GIT_TIMEOUT_S):
@@ -177,118 +182,170 @@ def _git_lock_present():
     return os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".git", "index.lock"))
 
 
-def _deploy():
-    """Commit and push the BUILT SITE so Vercel redeploys. Returns a dict describing
-    exactly how far it got - states are reported separately and 'deployed' is only
-    claimed once the REMOTE branch head has been read back and equals our commit:
+def _here():
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def _guard(when, look):
+    """publish_guard.py decides; a check that cannot run counts as a refusal. Returns "" or why nothing is published."""
+    try:
+        bad = look()
+    except Exception as e:                       # noqa: BLE001 - never publish on a check that did not finish
+        bad = [f"the check itself failed ({type(e).__name__}: {e})"]
+    if not bad:
+        return ""
+    _log(f"  ! NOT PUBLISHED - stopped by publish_guard.py {when}; the website stays as it was:")
+    for b in bad[:20]:
+        _log("    | " + b)
+    return f"publish guard: {len(bad)} problem(s)"
+
+
+def _deploy(label=None):
+    """Publish the finished website: commit exactly what publish_guard.py has checked, push exactly that commit, read it back.
+    Returns how far it got; "deployed" is only claimed once the REMOTE branch head has been read back and equals our commit:
 
         commit_ok  - a local commit of _site/ was created (or nothing new to commit)
         push_ok    - `git push` exited 0 within its timeout
-        remote_ok  - `git ls-remote` shows the remote branch head == our HEAD
+        remote_ok  - `git ls-remote` shows the remote branch head == our commit
 
-    (Vercel's own build is not observable from git; remote_ok means the push reached
-    GitHub, not that the site finished building.)
+    (Vercel's own build is not observable from git; remote_ok means the push reached GitHub, not that the site finished building.)
 
-    Stages and commits ONLY _site/ - never source (app.jsx, *.py), CLAUDE.md, or hand
-    edits. This is the primary CONTENT deploy path; GitHub Desktop is the manual backup.
-
-    Hardening (2026-10-14 incident review): no automatic lock deletion; every git call
-    is time-bounded and its exit code checked; no `pull --rebase --autostash` (which
-    could stash/rewrite uncommitted source work) - if the remote has moved ahead, the
-    deploy stops and asks for a manual integration; the push is verified by read-back."""
+    The commit contains _site/ and nothing else. It is prepared beside Git's staging area (publish_guard.make_tree), searched there, and
+    only then becomes a commit, so what was checked and what is pushed are the same thing, and files somebody staged stay staged.
+    No automatic lock deletion, no stash, no rebase: when the remote has moved ahead, a person integrates it."""
     res = {"commit_ok": False, "push_ok": False, "remote_ok": False, "detail": ""}
+
+    def stop(detail, text=""):
+        res["detail"] = detail
+        if text:
+            _log("  ! " + text)
+        return res
+
     git = _git_exe()
     if not git:
-        res["detail"] = "git not found"
-        _log("  ! git not found (PATH or GitHub Desktop). Skipping push; deploy manually via GitHub Desktop.")
-        return res
+        return stop("git not found", "git not found (PATH or GitHub Desktop). Skipping push.")
     if _git_lock_present():
-        res["detail"] = ".git/index.lock present"
-        _log("  ! .git/index.lock exists - Git may be active (GitHub Desktop or another git process). "
-             "NOT removing it automatically. Deploy skipped this cycle; close the other Git tool or "
-             "remove the lock yourself once you are sure no git process is running.")
-        return res
-
+        return stop(".git/index.lock present", ".git/index.lock exists - Git may be active (GitHub Desktop or another git process). "
+                    "NOT removing it automatically. Deploy skipped this cycle; close the other Git tool or "
+                    "remove the lock yourself once you are sure no git process is running.")
     rc, out, err = _git(git, ["rev-parse", "--abbrev-ref", "HEAD"])
     branch = out.strip()
     if rc != 0 or not branch or branch == "HEAD":
-        res["detail"] = "cannot determine branch"
-        _log(f"  ! deploy skipped - cannot determine the current branch ({err.strip()[:120] or branch}).")
-        return res
+        return stop("cannot determine branch", f"deploy skipped - cannot determine the current branch ({err.strip()[:120] or branch}).")
+    if os.path.exists(os.path.join(_here(), "_site.publishing")):
+        return stop("the last publish on this PC is unfinished", "deploy skipped - _site is only partly replaced. The next export puts the previous site back.")
 
-    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_site.publishing")):
-        res["detail"] = "the last publish on this PC is unfinished"
-        _log("  ! deploy skipped - _site is only partly replaced. The next export puts the previous site back.")
-        return res
-
-    msg = "live refresh " + datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    timings.mark("git_stage")
-    rc, _o, err = _git(git, ["add", "--", "_site"])
-    if rc != 0:
-        res["detail"] = "git add failed"
-        _log(f"  ! deploy stopped - git add failed: {err.strip()[:200]}")
-        return res
-    timings.mark("git_commit")
-    rc, out, err = _git(git, ["commit", "-m", msg, "--", "_site"])
-    combined = out + err
-    nothing_new = "nothing to commit" in combined or "nothing added to commit" in combined
-    if rc != 0 and not nothing_new:
-        res["detail"] = "git commit failed"
-        _log(f"  ! deploy stopped - git commit failed: {combined.strip()[:200]}")
-        return res
-    res["commit_ok"] = True
-
-    if "vercel" not in HOSTS:             # the commit stays here: it says which edition this is, and lets an earlier one be found again
-        res["detail"] = "committed on this computer, not sent to GitHub"
-        return res
-
-    # Never rewrite local history automatically: just detect whether the remote moved.
+    # What is public now at each host? Everything below is compared with that. Never rewrite local history: only see whether GitHub moved.
     timings.mark("git_compare")
-    rc, _o, err = _git(git, ["fetch", "origin", branch], timeout=GIT_NET_TIMEOUT_S)
-    if rc != 0:
-        res["detail"] = "git fetch failed"
-        _log(f"  ! deploy stopped - git fetch failed or timed out: {err.strip()[:200]}")
-        return res
-    rc, out, err = _git(git, ["rev-list", "--left-right", "--count", f"HEAD...origin/{branch}"])
-    try:
-        ahead, behind = (int(x) for x in out.split())
-    except ValueError:
-        res["detail"] = "cannot compare with remote"
-        _log(f"  ! deploy stopped - cannot compare with origin/{branch}: {err.strip()[:200]}")
-        return res
-    if behind > 0:
-        res["detail"] = f"remote is {behind} commit(s) ahead"
-        _log(f"  ! deploy stopped - origin/{branch} has {behind} commit(s) this checkout lacks "
-             f"(a push from elsewhere). Integrate manually (GitHub Desktop); not rebasing automatically.")
-        return res
-    if nothing_new and ahead == 0:
-        _log("  nothing new to deploy this cycle.")
-        res["remote_ok"] = True
-        res["detail"] = "nothing new"
-        return res
+    hosts, refused, ahead = list(HOSTS), [], 0
+    if "vercel" in hosts:
+        why = ""
+        rc, _o, err = _git(git, ["fetch", "origin", branch], timeout=GIT_NET_TIMEOUT_S)
+        if rc != 0:
+            why = ("git fetch failed", f"git fetch failed or timed out: {err.strip()[:200]}")
+        else:
+            rc, out, err = _git(git, ["rev-list", "--left-right", "--count", f"HEAD...origin/{branch}"])
+            try:
+                ahead, behind = (int(x) for x in out.split())
+                if behind > 0:
+                    why = (f"remote is {behind} commit(s) ahead", f"origin/{branch} has {behind} commit(s) this checkout lacks "
+                           f"(a push from elsewhere). Integrate manually (GitHub Desktop); not rebasing automatically.")
+            except ValueError:
+                why = ("cannot compare with remote", f"cannot compare with origin/{branch}: {err.strip()[:200]}")
+        if why:
+            hosts.remove("vercel")
+            refused.append("vercel: " + why[0])
+            if not hosts:
+                return stop(why[0], "deploy stopped - " + why[1])
+            _log("  ! not to GitHub this time - " + why[1])
+
+    timings.mark("git_stage")
+    new = {}
+
+    def look():
+        """One set of rules for all hosts. What is wrong with the website or the hold list stops all of them; a host that does not
+        say what it shows, or a program that is not approved there, stops only that one."""
+        bases, held, bad, own = {}, set(), [], {}
+        for h in hosts:
+            try:
+                bases[h] = publish_guard.baseline(_here(), branch, host=h)
+            except Exception as e:               # noqa: BLE001
+                own[h] = [f"{h}: {e}"]
+        for h, base in bases.items():
+            ids, wrong = publish_guard.hold_list_problems(_here(), base)
+            held |= ids
+            bad += wrong
+            own[h] = [f"{h}: {x}" for x in publish_guard.source_problems(_here(), base)]
+        bad = list(dict.fromkeys(bad)) + publish_guard.receipt_problems(_here())
+        for h in [h for h in hosts if own.get(h)]:
+            if len(hosts) == 1:
+                bad += own[h]
+                break
+            hosts.remove(h)
+            refused.append(f"{h}: publish guard")
+            _log("  ! NOT PUBLISHED there - " + "; ".join(own[h][:5]))
+        if not bad:
+            new["tree"], new["held"] = publish_guard.make_tree(_here()), held
+            bad = publish_guard.tree_problems(_here(), new["tree"], held) + publish_guard.receipt_problems(_here())     # again: nothing moved meanwhile
+        return bad
+
+    bad = _guard("before the commit", look)
+    if bad:
+        return stop(bad)
+
+    timings.mark("git_commit")
+    rc, head, err = _git(git, ["rev-parse", "HEAD"])
+    rc2, now, err2 = _git(git, ["rev-parse", "HEAD^{tree}"])
+    head = head.strip()
+    if rc != 0 or rc2 != 0 or not head:
+        return stop("cannot read the last commit", f"deploy stopped - cannot read the last commit: {(err or err2).strip()[:200]}")
+    if new["tree"] == now.strip():
+        sha = head
+        res["commit_ok"] = True
+        if ahead == 0 and hosts == ["vercel"]:
+            _log("  nothing new to deploy this cycle.")
+            res["remote_ok"] = True
+            return stop("nothing new")
+    else:
+        msg = (f"auto: {label} content update " if label else "live refresh ") + datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+        rc, out, err = _git(git, ["commit-tree", new["tree"], "-p", head, "-m", msg])
+        sha = out.strip()
+        if rc == 0:                              # only if nobody committed in between
+            rc, _o, err = _git(git, ["update-ref", "-m", "commit: " + msg, "refs/heads/" + branch, sha, head])
+        if rc != 0 or not sha:
+            return stop("git commit failed", f"deploy stopped - git commit failed: {err.strip()[:200]}")
+        res["commit_ok"] = True
+        rc, _o, err = _git(git, ["add", "-A", "--", "_site"])      # Git's own staging area follows; anything else in it is left alone
+        if rc != 0:
+            _log(f"  note: the staging area does not know the new website yet ({err.strip()[:120]}); harmless, the next update puts it right.")
+
+    if "vercel" not in hosts:            # the commit stays here: it says which edition this is, and lets an earlier one be found again
+        return stop("; ".join(refused) or "committed on this computer, not sent to GitHub")
+
+    bad = _guard("before the push", lambda: publish_guard.source_problems(_here(), publish_guard.baseline(_here(), branch)))
+    if bad:
+        return stop(bad)
 
     timings.mark("git_push")
-    rc, _o, err = _git(git, ["push", "origin", branch], timeout=GIT_NET_TIMEOUT_S)
+    rc, _o, err = _git(git, ["push", "origin", f"{sha}:refs/heads/{branch}"], timeout=GIT_PUSH_TIMEOUT_S)
     if rc != 0:
-        res["detail"] = "git push failed"
-        _log(f"  ! push FAILED or timed out - NOT deployed ({err.strip()[:200]}). "
-             f"Local commit exists; will be retried next cycle.")
-        return res
+        return stop("git push failed", f"push FAILED or timed out - NOT deployed ({err.strip()[:200]}). "
+                    f"Local commit exists; will be retried next cycle.")
     res["push_ok"] = True
 
     # Authoritative read-back: ask the remote itself for the branch head.
     timings.mark("remote_receipt")
     rc, out, err = _git(git, ["ls-remote", "origin", f"refs/heads/{branch}"], timeout=GIT_NET_TIMEOUT_S)
-    rc2, local, _e2 = _git(git, ["rev-parse", "HEAD"])
     remote_head = out.split()[0] if rc == 0 and out.split() else ""
-    if rc != 0 or rc2 != 0 or not remote_head or remote_head != local.strip():
-        res["detail"] = "remote read-back mismatch"
-        _log(f"  ! push exited 0 but the remote head could NOT be verified "
-             f"(remote={remote_head[:10] or 'unknown'}, local={local.strip()[:10]}). "
-             f"Treat as NOT deployed until confirmed.")
-        return res
+    if rc != 0 or not remote_head or remote_head != sha:
+        return stop("remote read-back mismatch", f"push exited 0 but the remote head could NOT be verified "
+                    f"(remote={remote_head[:10] or 'unknown'}, local={sha[:10]}). "
+                    f"Treat as NOT deployed until confirmed.")
     res["remote_ok"] = True
     res["detail"] = f"remote {remote_head[:10]} verified"
+    publish_guard.remember_holds(_here(), new["held"])
+    if publish_guard.consume(_here(), sha):
+        _log("  the release approval has been used up.")
     _log(f"  pushed and verified: origin/{branch} = {remote_head[:10]} "
          f"(GitHub received the commit; Vercel build status is not checked here)")
     return res
@@ -324,6 +381,19 @@ def _verify_production_db_identity():
              f"database. This process's environment may predate a path-resolution "
              f"fix (PAKSH_DATA_DIR={os.environ.get('PAKSH_DATA_DIR')!r}) - restart it.")
         sys.exit(1)
+
+
+def _hosts_missing(d):
+    """After _deploy(): sends the edition to Cloudflare when that is wanted. Returns the hosts that do not have it, with the reason."""
+    bad = []
+    if "vercel" in HOSTS and isinstance(d, dict) and not d.get("remote_ok"):
+        bad.append(f"vercel: {d.get('detail')}")
+    if "cloudflare" in HOSTS:             # the same guard again there, its own three attempts; whatever happens, the next cycle goes on
+        if not d.get("commit_ok"):
+            bad.append(f"cloudflare: not tried, {d.get('detail')}")
+        elif _run(["tools/cloudflare/publish.py", "--go"]) != 0:
+            bad.append("cloudflare: see the lines above")
+    return bad
 
 
 def cycle(deploy, backfill_n):
@@ -362,14 +432,7 @@ def cycle(deploy, backfill_n):
             with timings.span("publish"):
                 d = _deploy()
             timings.published(d)
-            bad = []
-            if "vercel" in HOSTS and isinstance(d, dict) and not d.get("remote_ok"):
-                bad.append(f"vercel: {d.get('detail')}")
-            if "cloudflare" in HOSTS:     # its own checks, its own three attempts; whatever happens there, the next cycle goes on
-                if not d.get("commit_ok"):
-                    bad.append(f"cloudflare: not tried, {d.get('detail')}")
-                elif _run(["tools/cloudflare/publish.py", "--go"]) != 0:
-                    bad.append("cloudflare: see the lines above")
+            bad = _hosts_missing(d)
             if bad:
                 _log(f"  cycle finished WITHOUT a verified deploy ({'; '.join(bad)}).")
                 return
@@ -411,8 +474,9 @@ def _rest(minutes):
         time.sleep(60)
 
 
-USAGE = """py live.py [--once] [--deploy] [--host vercel|cloudflare|vercel,cloudflare] [--every MINUTES] [--backfill STORIES]
-Collects news and builds the site, again and again until Ctrl+C. --once: one time. --deploy: also publishes it."""
+USAGE = """py live.py [--once] [--deploy | --publish] [--host vercel|cloudflare|vercel,cloudflare] [--every MINUTES] [--backfill STORIES]
+Collects news and builds the site, again and again until Ctrl+C. --once: one time. --deploy: also publishes it.
+--publish: no new news; builds the site again and publishes it once."""
 
 
 def _check_args(args):
@@ -429,12 +493,33 @@ def _check_args(args):
                 wrong.append(a + " needs a number")
         elif a == "--host":
             i += 1                        # its value is checked in main()
-        elif a not in ("--once", "--deploy"):
+        elif a not in ("--once", "--deploy", "--publish"):
             wrong.append("unknown: " + a)
         i += 1
     if wrong:
         print("NOT STARTED. " + "; ".join(wrong) + "\n" + USAGE)
         sys.exit(2)
+
+
+def publish_once():
+    """`--publish`: one export and one guarded publication, under the same lock as an update. 0 when it is public."""
+    _log("\n=== publishing by hand ===")
+    _verify_production_db_identity()
+    if not runlocked.acquire("publish"):
+        _log("  not started - another Paksh job is running. Try again when it has finished.")
+        return 1
+    try:
+        def look():
+            bases = [publish_guard.baseline(_here(), "main", host=h) for h in HOSTS]
+            return [x for b in bases for x in publish_guard.hold_list_problems(_here(), b)[1] + publish_guard.source_problems(_here(), b)]
+        if _guard("before building", look) or _run(["export_static.py"]) != 0:
+            return 1
+        bad = _hosts_missing(_deploy())
+        if bad:
+            _log(f"  NOT public everywhere ({'; '.join(bad)}).")
+        return 1 if bad else 0
+    finally:
+        runlocked.release()
 
 
 def main():
@@ -479,6 +564,8 @@ def main():
     # and cheap instead of a wasted ~28-minute cycle ending at the export guard.
     _verify_production_db_identity()
     _log(f"Paksh data directory: {paksh_paths.describe()}")
+    if "--publish" in args:
+        sys.exit(publish_once())
 
     backend = os.environ.get("PAKSH_LLM_BACKEND", "ollama")
     emb = os.environ.get("PAKSH_BACKEND", "ollama")

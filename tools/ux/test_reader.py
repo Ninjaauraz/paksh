@@ -145,7 +145,7 @@ async def first_visit(t):
     assert not st.get("c") and not st.get("a"), st            # nobody is given a view at random any more
     assert "D" in c and "A" not in c and "nojs" not in c, c
     assert await p.locator("main a[data-s]").count() >= 10
-    eq(await p.locator(".sheet").count(), 0, "nothing forced on a first visit")
+    eq(await p.locator(".sheet:not(dialog)").count(), 0, "nothing forced on a first visit")
     await p.reload(); await t.ready(); assert "D" in await t.cls(), "Wall again after a reload"
 
 
@@ -288,13 +288,15 @@ async def open_story_and_back(t):
     y = await t.ev("(()=>{const n=[...document.querySelectorAll('main a[data-s]')].filter(z=>z.offsetParent)[5];n.scrollIntoView({block:'center'});return 0})()")
     await p.wait_for_timeout(400); y = await t.ev("scrollY")
     i = await t.ev("[...document.querySelectorAll('main a[data-s]')].filter(z=>z.offsetParent)[5].dataset.s")
-    await t.ev("addEventListener('click',()=>{window.__y=scrollY},{capture:true,once:true})")      # where the reader is when they leave
-    await t.tap("/story/%s" % i); y = await t.ev("window.__y")
+    top = "[...document.querySelectorAll('main a[data-s]')].filter(z=>z.offsetParent)[5].getBoundingClientRect().top"
+    await t.ev("addEventListener('click',()=>{window.__y=scrollY;window.__t=%s},{capture:true,once:true})" % top)      # where the reader is at the moment they leave
+    await t.tap("/story/%s" % i); y = await t.ev("window.__y"); at = await t.ev("window.__t")
     ev = json.loads(get("/data/events/%s.json" % i)[1])
     eq(await t.h1(), ev["title"], "headline"); assert ev["title"] in await p.title()
     eq(await t.ev("scrollY"), 0, "starts at the top"); assert await t.ev("document.activeElement.tagName") == "H1"
     await p.go_back(); await t.until("location.pathname==='/'"); await p.wait_for_timeout(500)
-    d = abs(await t.ev("scrollY") - y); assert d < 60, "position after Back is off by %d" % d
+    d = abs(await t.ev("scrollY") - y); assert y > 100 and d <= 6, "position after Back is off by %d (was %d)" % (d, y)
+    assert abs(await t.ev(top) - at) <= 6, "the story is at another height after Back"
     eq(await t.ev("document.activeElement.dataset.s"), str(i), "focus back on the story")
     await p.go_forward(); await t.until("location.pathname.startsWith('/story/')"); await p.wait_for_timeout(300)
     eq(await t.h1(), ev["title"], "Forward")
@@ -308,8 +310,8 @@ async def direct_story_and_reload(t):
     label = await p.locator(".bars").first.get_attribute("aria-label")
     for n, s in ((lc["left"], "Left"), (lc["center"], "Centre"), (lc["right"], "Right")):
         assert "%d %s" % (n, s) in label, label
-    await t.ev("scrollTo(0,900)"); await p.wait_for_timeout(300); await p.reload(); await t.ready(); await p.wait_for_timeout(400)
-    assert abs(await t.ev("scrollY") - 900) < 60, await t.ev("scrollY")
+    await t.ev("scrollTo(0,900)"); await p.wait_for_timeout(300); y0 = await t.ev("scrollY"); await p.reload(); await t.ready(); await p.wait_for_timeout(400)
+    assert y0 > 300 and abs(await t.ev("scrollY") - y0) <= 6, (y0, await t.ev("scrollY"))
     eq(await t.h1(), ev["title"], "after reload")
     await p.locator("[data-aft] a[data-s]").first.wait_for(state="attached")
 
@@ -327,10 +329,12 @@ async def counts_agree(t):
 @check
 async def rails_and_overflow(t):
     p = await t.open("/")
-    await t.ev("(()=>{const r=[...document.querySelectorAll('[data-rail]')].find(z=>z.scrollWidth>z.clientWidth+80&&z.querySelector('a[href^=\"/s\"]'));r.scrollIntoView({block:'center'});r.scrollLeft=140;window.__r=r.dataset.rail})()")
+    await t.ev("(()=>{const r=[...document.querySelectorAll('.rl [data-rail]')].find(z=>z.scrollWidth>z.clientWidth+80&&z.querySelector('a[href^=\"/s\"]'));r.scrollIntoView({block:'center'});r.scrollLeft=140;window.__r=r.dataset.rail})()")
     await p.wait_for_timeout(300); r, x = await t.ev("window.__r"), await t.ev("document.querySelector('[data-rail=\"'+window.__r+'\"]').scrollLeft")
     assert x > 60, x
     href = await t.ev("[...document.querySelector('[data-rail=\"'+window.__r+'\"]').querySelectorAll('a[href]')].find(z=>{const b=z.getBoundingClientRect();return b.left>=0&&b.left<300}).getAttribute('href')")
+    # the tap itself brings a card that is cut off into view: the place to come back to is the one at the tap
+    await p.locator('#root a[href="%s"]:visible' % href).first.click(trial=True); await p.wait_for_timeout(300); x = await t.ev("document.querySelector('[data-rail=\"'+window.__r+'\"]').scrollLeft")
     await t.tap(href); await p.go_back(); await t.until("location.pathname==='/'"); await p.wait_for_timeout(500)
     assert abs(await t.ev("document.querySelector('[data-rail=\"%s\"]').scrollLeft" % r) - x) < 30, "rail position"
 
@@ -348,7 +352,7 @@ async def search_and_restore(t):
     n = await p.locator(".srl a").nth(2).get_attribute("href"); await p.locator(".srl a").nth(2).click()
     await t.until("location.pathname.startsWith('/story/')"); await p.wait_for_timeout(300)
     await p.go_back(); await p.locator(".srl a").nth(2).wait_for()
-    eq(await p.input_value(".sq input"), "supreme court", "words kept"); eq(await p.locator(".srl a").nth(2).get_attribute("href"), n, "same results")
+    eq(await p.input_value(".sq input"), "supreme court", "words kept"); await t.until("(document.querySelectorAll('.srl a')[2]||{getAttribute(){}}).getAttribute('href')==='%s'" % n, timeout=5000)      # same results, once the older half of the list has come too
     await p.fill(".sq input", "zzqqxxyy"); await p.locator("[data-results] .em").wait_for()
 
 
@@ -478,10 +482,10 @@ async def reading_settings(t):
     await p.wait_for_timeout(200); b = await t.ev(f); assert b >= a * 1.9, (a, b)
     assert not await t.ev("document.documentElement.scrollWidth>innerWidth"), "200% overflows"
     for th in ("dark", "light", "soft"):
-        await p.locator('.sheet [data-x="theme"][data-v="%s"]' % th).click(); assert "th-" + th in await t.cls()
+        await p.locator('.sheet:not(dialog) [data-x="theme"][data-v="%s"]' % th).click(); assert "th-" + th in await t.cls()
     await t.act("ao"); await t.act("flip", "hc"); await t.act("flip", "quiet"); c = await t.cls(); assert "hc" in c and "quiet" in c, c
-    await p.locator('.sheet [data-x="motion"][data-v="none"]').click(); assert "m-none" in await t.cls()
-    await p.keyboard.press("Escape"); eq(await p.locator(".sheet").count(), 0)
+    await p.locator('.sheet:not(dialog) [data-x="motion"][data-v="none"]').click(); assert "m-none" in await t.cls()
+    await p.keyboard.press("Escape"); eq(await p.locator(".sheet:not(dialog)").count(), 0)
     await p.locator(".qx").click(); assert "quiet" not in await t.cls()
     await p.reload(); await t.ready(); c = await t.cls(); assert "hc" in c and "m-none" in c and "th-soft" in c, c
     await t.go("/settings"); await t.act("reset"); c = await t.cls(); assert "hc" not in c and "th-def" in c, c
@@ -499,7 +503,7 @@ async def motion_rules(t):
     p = await t.open("/", reduced_motion="reduce"); assert "m-red" in await t.cls()
     await t.c.close(); p = await t.open("/", store={"p": {"motion": "none"}})
     bad = await t.ev("[...document.querySelectorAll('#root *')].filter(n=>{const c=getComputedStyle(n);return c.animationName!=='none'||c.transitionDuration.split(',').some(d=>parseFloat(d)>0.01)}).length"); eq(bad, 0, "nothing moves")
-    await t.act("sheet", "menu"); eq(await t.ev("document.getAnimations().length"), 0)
+    await t.act("menu"); eq(await t.ev("document.getAnimations().length"), 0)
 
 
 @check
@@ -508,11 +512,11 @@ async def keyboard_only(t):
     alt = "Tab"
     await (p.locator(".skip").focus() if t.b.browser_type.name == "webkit" else p.keyboard.press(alt)); assert "skip" in await t.ev("document.activeElement.className"), "skip link first"
     await p.keyboard.press("Enter"); assert await t.ev("document.activeElement.closest('main')!==null||document.activeElement.tagName==='MAIN'")
-    b = p.locator('[data-a="sheet"][data-x="menu"]:visible').first; await b.focus(); await p.keyboard.press("Enter"); await p.locator(".sheet").wait_for()
+    b = p.locator('[data-a="menu"]:visible').first; await b.focus(); await p.keyboard.press("Enter"); await p.locator("dialog#menu[open]").wait_for()
     for _ in range(25):
         await p.keyboard.press(alt)
-        assert await t.ev("document.querySelector('.sheet').contains(document.activeElement)||document.activeElement===document.body"), "focus stays in the panel"
-    await p.keyboard.press("Escape"); eq(await t.ev("document.activeElement.dataset.x"), "menu", "focus returns")
+        assert await t.ev("document.querySelector('dialog#menu').contains(document.activeElement)||document.activeElement===document.body"), "focus stays in the panel"
+    await p.keyboard.press("Escape"); await t.until("document.activeElement.dataset.a==='menu'")
     await t.act("sheet", "view"); await p.locator('.vw [aria-checked="true"]').focus(); await p.keyboard.press("ArrowRight"); await t.until("document.documentElement.classList.contains('%s')" % t.other)
 
 
@@ -625,12 +629,13 @@ async def paksh_as_an_app(t):
     eq([x["@type"] for x in ld["@graph"]], ["WebSite", "NewsMediaOrganization"], "names for search engines")
     for lang in ("en", "hi"):
         p = await t.open("/settings", w=390, store={"lang": lang})
-        n = "document.querySelector('.insN').textContent"
-        eq(await t.ev(n), "", "nothing said before it is asked")
-        await p.locator("[data-a=install]").click(); await t.until(n + "!==''")
+        eq(await p.locator(".ins0").count(), 0, "nothing said before it is asked")
+        await p.locator('[data-a=sheet][data-x=inst]:visible').click(); await p.locator(".sheet:not(dialog) p" if p.context.browser.browser_type.name == "firefox" else ".sheet:not(dialog) .ins0 li").first.wait_for()       # Firefox on a computer cannot install a site, and the sheet says so
+    if p.context.browser.browser_type.name != "chromium":       # only Chromium browsers give a page this question; the others get steps, seen above
+        return
     # a browser that can install: the button opens the browser's own question, once, and nothing opens by itself
     await t.ev("()=>{window.asked=0;const e=new Event('beforeinstallprompt',{cancelable:true});e.prompt=async()=>{asked++};e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e);window.stopped=e.defaultPrevented}")
-    eq(await t.ev("[asked,stopped]"), [0, True], "not by itself"); await p.locator("[data-a=install]").click(); await t.until("asked===1")
+    eq(await t.ev("[asked,stopped]"), [0, True], "not by itself"); await p.keyboard.press("Escape"); await p.locator('[data-a=sheet][data-x=inst]:visible').click(); await p.locator(".sheet:not(dialog) [data-a=install]").click(); await t.until("asked===1")
 
 
 @check
@@ -668,7 +673,7 @@ async def sharing_link(t):
     await t.act("shNative"); await t.until("document.querySelector('[data-sh=nt]').textContent.startsWith('Passed')"); eq((await t.ev("__s"))[0]["k"], ["title", "url"])
     await t.ev("window.__no='AbortError',0"); await t.act("shNative"); await p.wait_for_timeout(150); eq(await say(t), "", "closing the phone's own list is not an error")
     await t.ev("window.__no='NotAllowedError',0"); await t.act("shNative"); await t.until("document.querySelector('.snt.er')")
-    await p.keyboard.press("Escape"); eq(await p.locator(".sheet").count(), 0); eq(await t.ev("document.activeElement.dataset.x"), "share", "focus returns")
+    await p.keyboard.press("Escape"); eq(await p.locator(".sheet:not(dialog)").count(), 0); eq(await t.ev("document.activeElement.dataset.x"), "share", "focus returns")
 
 
 @check
@@ -693,7 +698,7 @@ async def sharing_slow_data(t):
     """The story's data arrives after the share window opened: the window is drawn again and the keyboard keeps its place."""
     slow = "const f0=fetch;window.fetch=(u,o)=>String(u).includes('/data/events/')?new Promise(r=>setTimeout(r,2500)).then(()=>f0(u,o)):f0(u,o);"
     await t.open("/story/%d" % FULL, init=NOSHARE + slow); await t.act("sheet", "share"); at = "document.activeElement.textContent"
-    eq(await t.ev(at), "Share", "the focus starts on the heading"); await t.until("document.querySelectorAll('.sheet [data-a=shTab]').length===4")
+    eq(await t.ev(at), "Share", "the focus starts on the heading"); await t.until("document.querySelectorAll('.sheet:not(dialog) [data-a=shTab]').length===4")
     eq(await t.ev(at), "Share", "and is still there when the data has come")
 
 
@@ -712,9 +717,9 @@ async def sharing_failure(t):
 @check
 async def sharing_choices(t):
     p = await t.open("/story/%d" % FULL, w=1280, h=900, init=NOSHARE)
-    await p.locator('[data-a="sheet"][data-x="share"]:visible').first.focus(); await p.keyboard.press("Enter"); await p.locator(".sheet").wait_for()
+    await p.locator('[data-a="sheet"][data-x="share"]:visible').first.focus(); await p.keyboard.press("Enter"); await p.locator(".sheet:not(dialog)").wait_for()
     await p.locator('.shg [aria-checked="true"]').focus(); await p.keyboard.press("ArrowRight"); await t.until("document.activeElement.dataset.x==='image'&&document.activeElement.getAttribute('aria-checked')==='true'")
-    b = await p.locator(".sheet").bounding_box(); eq((round(b["width"]), round(b["y"])), (432, 88)); assert abs(b["x"] + 432 + 44 - 1280) < 20, b
+    b = await p.locator(".sheet:not(dialog)").bounding_box(); eq((round(b["width"]), round(b["y"])), (432, 88)); assert abs(b["x"] + 432 + 44 - 1280) < 20, b
     eq(await t.ev("getComputedStyle(document.querySelector('.ov')).backgroundColor"), "rgba(0, 0, 0, 0)", "the page is not dimmed on a computer")
     eq(await p.locator('[data-a="shNative"]').count(), 0)
     # Hindi: own files, own names
@@ -731,7 +736,7 @@ async def sharing_small_and_large(t):
         await t.act("sheet", "share")
         for tab in ("link", "image", "status", "comp"):
             await t.act("shTab", tab); await p.wait_for_timeout(80)
-            bad = await t.ev("(()=>{const s=document.querySelector('.sheet'),r=s.getBoundingClientRect();if(document.documentElement.scrollWidth>innerWidth+1||[...s.querySelectorAll('.shb')].some(n=>n.scrollWidth>n.clientWidth+1))return 'scrolls sideways';for(const n of s.querySelectorAll('button,.shc a')){const b=n.getBoundingClientRect();if(b.width&&(b.right>r.right+1||b.left<r.left-1||n.scrollWidth>n.clientWidth+1||b.height<43.5))return n.textContent+' '+b.width+'x'+b.height}return ''})()")
+            bad = await t.ev("(()=>{const s=document.querySelector('.sheet:not(dialog)'),r=s.getBoundingClientRect();if(document.documentElement.scrollWidth>innerWidth+1||[...s.querySelectorAll('.shb')].some(n=>n.scrollWidth>n.clientWidth+1))return 'scrolls sideways';for(const n of s.querySelectorAll('button,.shc a')){const b=n.getBoundingClientRect();if(b.width&&(b.right>r.right+1||b.left<r.left-1||n.scrollWidth>n.clientWidth+1||b.height<43.5))return n.textContent+' '+b.width+'x'+b.height}return ''})()")
             eq(bad, "", (w, z, lang, tab))
         await t.c.close()
     await t.open("/")
@@ -823,8 +828,10 @@ async def holds_unknown_and_old_addresses(t):
         for i in HELD:
             eq(get("/story/%d" % i)[0], 404, "held story %d" % i); eq(get("/data/events/%d.json" % i)[0], 404)
         for u in ("/", "/national", "/international", "/topics", "/section/economy", "/topic/Politics", "/topic/Crime%20%26%20Law", "/all-topics", "/story/%d" % PHOTO, "/storylines", "/blindspot", "/search?q=x",
-                  "/saved", "/sources", "/sources/The%20Hindu", "/sources/The%20Telegraph%20(India)", "/sources/The%20Telegraph%20%28India%29", "/about", "/method", "/corrections", "/contact", "/privacy", "/support", "/advertise", "/settings", "/login", "/lens", "/my-paksh"):
+                  "/saved", "/sources", "/sources/The%20Hindu", "/sources/The%20Telegraph%20(India)", "/sources/The%20Telegraph%20%28India%29", "/about", "/method", "/corrections", "/contact", "/privacy", "/support", "/advertise", "/settings", *(("/instagram",) if get("/data/ui/instagram.json")[0] == 200 else ())):
             eq(get(u)[0], 200, u)
+        for u in ("/login", "/account", "/lens", "/my-paksh"):
+            eq(get(u)[0], 200 if get("/account.html")[0] == 200 else 410, u)
     for u in ("/nothing-here", "/story/999999999", "/story/%d" % HELD[0], "/sources/Nobody", "/section/nope", "/topic/Nope"):
         eq(get(u)[0], 404, u)
     r = await p.goto(B + "/story/%d" % HELD[0]); eq(r.status, 404); await t.ready(); eq(await p.locator(".erv h1").count(), 1, "error page"); assert "noindex" in (await p.locator('meta[name="robots"]').get_attribute("content"))
@@ -855,6 +862,11 @@ async def measurement(t):
     asked = []
     p = await t.open("/"); p.on("request", lambda r: asked.append(r.url))
     await t.tap("/story/%d" % SID); assert not [u for u in asked if "_vercel" in u] and not await t.ev("!!window.va"), "nothing before consent"
+    if '"analytics":true' not in await t.ev("fetch('/static/app.js').then(r=>r.text())"):      # counting is off: no switch, and an old yes counts for nothing
+        await t.ev("localStorage.setItem('paksh-consent','granted')"); await p.reload(); await t.go("/privacy"); await p.wait_for_timeout(300)
+        assert not await p.locator("[data-a=consent][data-x=a]").count(), "no switch for something that is off"
+        await t.tap("/", "#root"); await p.wait_for_timeout(1000)
+        assert not [u for u in asked if "_vercel" in u] and not await t.ev("!!window.va"), "an old yes counts for nothing"; return
     await t.go("/privacy"); await t.act("consent", "a"); await t.ev("window.__pt=[]"); await p.wait_for_timeout(200)
     assert [u for u in asked if "_vercel/insights" in u], "loads after consent"
     new = HOME["rows"][1]["i"]; await t.tap("/", "#root"); await t.tap("/story/%d" % new); await p.wait_for_timeout(1500)

@@ -1,0 +1,13 @@
+{
+  "_about": "The plan for the homepage comparison, written down before it starts so that it cannot be changed to fit a result. start stays null until the owner approves and counting has been checked for two weeks.",
+  "start": null,
+  "days": 28,
+  "min": 4000,
+  "min_readers": 2800,
+  "why": "With about 1.6 stories a visit, 4,000 visits in the smaller group show a change of 6% or more; 2,800 new readers there show a change from 15% to 17% coming back. Both with 80% power at the 95% level. Fewer than that gives no result, not a winner.",
+  "groups": {"adaptive": 0.9, "stable": 0.1},
+  "main": ["stories opened per visit", "new readers back on day 7"],
+  "also": ["reading seconds per visit", "used a comparison", "left without opening a story", "times Back was pressed per visit"],
+  "same_for_both": "New stories, corrections, updates, holds and withdrawals reach both groups at the same time. Only the gradual exchange of stories already seen differs.",
+  "stop_early_only_for": "a fault that harms reading"
+}

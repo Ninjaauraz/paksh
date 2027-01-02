@@ -34,6 +34,7 @@ import unicodedata
 import urllib.request
 
 import cycle_timings as timings
+import net_guard
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(ROOT, "static", "fonts")
@@ -185,11 +186,8 @@ def _fetch_image(url):
     if not url or not re.match(r"^https?://", url):
         return None
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (PakshOGBot)"})
-        with urllib.request.urlopen(req, timeout=IMAGE_FETCH_TIMEOUT_S) as resp:
-            data = resp.read(IMAGE_MAX_BYTES + 1)
-            if len(data) > IMAGE_MAX_BYTES:
-                return None
+        with net_guard.open_url(url, {"User-Agent": "Mozilla/5.0 (PakshOGBot)"}, IMAGE_FETCH_TIMEOUT_S, IMAGE_MAX_BYTES) as resp:
+            data = resp.read()
             timings.count("export.images_retrieved")
             return data
     except Exception:

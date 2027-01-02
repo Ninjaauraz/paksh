@@ -53,6 +53,22 @@ def main():
     memo = json.loads((tmp / "mini-out.bundles.json").read_text())
     check("the notes for the next build are complete", len(memo["files"]) == 16 and len(memo["bundles"]) == 4)
 
+    print("reader accounts ended: 410 with a page, nothing of the old program")
+    (mini / "account.html").unlink()
+    (mini / "retired.html").write_text("ended")
+    (mini / "vercel.json").write_text(json.dumps({"routes": [{"src": "/(.*)", "headers": {"X-Frame-Options": "DENY"}, "continue": True}, {"handle": "filesystem"}, {"src": "/(login|account|lens)/?$", "status": 410, "dest": "/retired.html"}]}))
+    G("add", "-A"), G("commit", "-q", "-m", "x")
+    B.main(mini, made)
+    (tmp / "ask.mjs").write_text("""import w from './w.mjs';const env={ASSETS:{fetch:async r=>new URL(r.url).pathname==='/retired'?new Response('ended',{status:200,headers:{ETag:'"x"'}}):new Response('404',{status:404})}};
+const o={};for(const p of ['/login','/login/','/account','/lens','/loginx'])for(const m of ['GET','HEAD']){const r=await w.fetch(new Request('https://paksh.news'+p,{method:m}),env);o[m+p]=[r.status,await r.text(),r.headers.get('etag')]}console.log(JSON.stringify(o))""")
+    shutil.copy(made / "_worker.js", tmp / "w.mjs")
+    got = json.loads(subprocess.run(["node", str(tmp / "ask.mjs")], capture_output=True, text=True, check=True).stdout)
+    check("the old account addresses answer 410 with the page", all(got["GET" + p] == [410, "ended", None] and got["HEAD" + p][:2] == [410, ""] for p in ("/login", "/login/", "/account", "/lens")))
+    check("another address is still not found", got["GET/loginx"][0] == 404)
+    inc = json.loads((made / "_routes.json").read_text())["include"]
+    check("these addresses reach the script", all(a in inc for a in ("/login", "/login/", "/account", "/lens")))
+    check("no page of the account program is there", not any((made / n).exists() for n in ("account.html", "login.html", "lens.html")))
+
     shutil.rmtree(tmp, ignore_errors=True)
     print("FAILED: " + "; ".join(FAILS) if FAILS else "ALL PASS")
     return 1 if FAILS else 0

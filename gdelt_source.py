@@ -38,6 +38,7 @@ from datetime import datetime, timezone
 
 import cycle_timings as timings
 import gdelt_gate
+import net_guard
 from database import init_db, insert_article, ArticleWriter
 from sources import resolve_source
 from ingest import is_junk, tidy_title, clean_text, canonical_url
@@ -208,7 +209,7 @@ def _fetch(query, timespan=TIMESPAN, maxrecords=MAXRECORDS, retries=4, metrics=N
         t0 = time.monotonic()
         try:
             with timings.wait("net"), urllib.request.urlopen(req, timeout=60) as r:
-                body = r.read().decode("utf-8", "replace")
+                body = net_guard.read_capped(r).decode("utf-8", "replace")
             try:
                 arts = json.loads(body).get("articles", [])
                 print(f"    GDELT: pid={os.getpid()} status=200 articles={len(arts)} "
@@ -285,7 +286,7 @@ def _domain(art):
 def normalize_gdelt(art):
     """A GDELT ArtList item -> our article dict, or None to skip it."""
     title = tidy_title(clean_text(art.get("title", "")))
-    url = art.get("url", "")
+    url = net_guard.web_url(art.get("url", ""))
     if not title or not url or is_junk(title):
         return None
     lang = LANG_MAP.get((art.get("language") or "").lower())
@@ -300,7 +301,7 @@ def normalize_gdelt(art):
         "title": title,
         "url": canonical_url(url),
         "summary": "",
-        "image_url": art.get("socialimage", "") or "",
+        "image_url": net_guard.web_url(art.get("socialimage", "")),
         "published": (art.get("seendate", "") or "")[:8],   # YYYYMMDD if present
         "rated": rated,
         "domain": _domain(art),

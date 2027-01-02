@@ -4,13 +4,19 @@
     py tools/cloudflare/publish.py --go         the same, then upload and look at the result   (--again: also an edition that is there already)
     py tools/cloudflare/publish.py verify       look again at the edition on show; sends nothing, and puts the record here right only when all is good
     py tools/cloudflare/publish.py status       what is shown now, what waits here, how the last attempt went
-    py tools/cloudflare/publish.py back         show the edition before this one again
-    py tools/cloudflare/publish.py old          earlier uploads that are still readable at their own address   (--delete removes them)
+    py tools/cloudflare/publish.py back         show the edition before this one again, without the stories that left or were changed since
+                                                (--names: although its lists still name some of them)
+    py tools/cloudflare/publish.py old          earlier uploads that are still readable at their own address, and which of them should go
+                                                (--delete removes those, once the owner has allowed it in settings.json)
     py tools/cloudflare/publish.py signin       sign in to Cloudflare once, in the browser
+
+Whether something may go out is decided by publish_guard.py, the same rules as for GitHub: held stories, an approved program, a finished
+build, nothing private. This program adds that exactly the checked files are sent. When a check cannot run, nothing is sent.
 
 live.py --deploy --host cloudflare calls it with --go after each update. Whatever goes wrong before the host has everything, the
 edition before stays on show: Cloudflare switches over in one step. An upload that was cut off is simply started again; files that
 arrived are not sent twice. Results: exit 0 good, 1 stopped and nothing changed, 2 uploaded but look at it."""
+import hashlib
 import importlib.util
 import json
 import os
@@ -29,6 +35,7 @@ PROD = Path(os.environ.get("PAKSH_PROD", r"C:\paksh_project\paksh")).resolve()
 WORK = Path(os.environ.get("PAKSH_CF", r"C:\paksh_project\paksh-cloudflare")).resolve()
 SITE, OUT = PROD / "_site", WORK / "site"
 SHOWN, BEFORE = WORK / "site.shown", WORK / "site.before"      # second names for the same files: hardly any room on the disk
+BACK = WORK / "site.back"            # what `back` sends
 STATE, LOG, SETTINGS = WORK / "state.json", WORK / "publish.log", WORK / "settings.json"
 PROJECT = "paksh"
 URL = os.environ.get("PAKSH_CF_URL", "https://paksh.pages.dev")
@@ -39,6 +46,8 @@ SIGNED_OUT = re.compile(r"(?i)not logged in|not authenticated|authentication err
 MAIL = re.compile(r"[\w.%+-]+@[\w.-]+\.\w+")
 
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(ROOT))
+import publish_guard as guard       # noqa: E402
 from build import held_now          # noqa: E402
 
 
@@ -103,9 +112,36 @@ def edition():
     return git("log", "-1", "--format=%H", "--", "_site")
 
 
-def run(*a):
+def judge():
+    """publish_guard.py's answer for the edition in _site: (numbers of the held stories, what stands against it)."""
+    top = git("rev-parse", "HEAD")
+    base = guard.baseline(PROD, host="cloudflare")
+    ids, bad = guard.hold_list_problems(PROD, base)
+    bad = bad + guard.source_problems(PROD, base) + guard.receipt_problems(PROD) + own_program(top)
+    return ids, bad or guard.tree_problems(PROD, top, ids)
+
+
+def own_program(top):
+    """This program itself must be the one in the production folder's last commit, also when it is started from another folder."""
+    names = ["publish_guard.py"] + ["tools/cloudflare/" + n for n in ("publish.py", "build.py", "check.py", "private_check.py", "worker.js")]
+    want = {r.split("\t")[1]: r.split()[2] for r in git("ls-tree", top, "--", *names).splitlines()}
+    def number(raw):
+        return hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
+    have = {n: (ROOT / n).read_bytes() for n in names}            # Git keeps Windows line ends as plain ones
+    return ["%s is not the approved one" % n for n in names if want.get(n) not in (number(have[n]), number(have[n].replace(b"\r\n", b"\n")))]
+
+
+def on_hold():
+    """Numbers of the held stories, without asking anybody. Stops when the list cannot be trusted."""
+    ids, bad = guard.hold_list_problems(PROD, "HEAD")
+    if bad:
+        raise Stop("; ".join(bad))
+    return ids
+
+
+def run(*a, **more):
     t = time.time()
-    r = subprocess.run([sys.executable, "-B", *map(str, a)], capture_output=True, text=True, encoding="utf-8", timeout=3600, env=dict(os.environ, PYTHONUTF8="1"))
+    r = subprocess.run([sys.executable, "-B", *map(str, a)], capture_output=True, text=True, encoding="utf-8", timeout=3600, env=dict(os.environ, PYTHONUTF8="1", **more))
     note("  %s: %s, %.0f s" % (Path(a[0]).name, "good" if not r.returncode else "FAILED", time.time() - t))
     if r.returncode:
         raise Stop((r.stdout + r.stderr).strip()[-1200:])
@@ -313,8 +349,11 @@ def keep(folder, edition):
     twin(folder, SHOWN)
 
 
-def finish(folder, mark, stories, name):
+def finish(folder, mark, stories, name, seal=None):
     wrong = look(folder, mark, name)
+    if seal and guard.site_state(folder) != seal:
+        folder.with_name(folder.name + ".bundles.json").unlink(missing_ok=True)
+        wrong = ["the files were changed while they were being sent"] + wrong
     remember(**mark, stories=stories, address=name, uploaded=time.strftime("%Y-%m-%d %H:%M:%S"), stage="LOOK AT IT" if wrong else "shown", wrong=wrong)
     if wrong:
         note("UPLOADED, BUT LOOK AT: " + "; ".join(wrong[:6]) + ". Look again: py tools\\cloudflare\\publish.py verify   Show the edition before: py tools\\cloudflare\\publish.py back")
@@ -350,14 +389,23 @@ def publish(go, again):
         note("edition %s, %d stories" % (head[:10], n))
         if last.get("stage") == "uploading":
             note("  the upload of %s was cut off at %s; starting again" % (last.get("trying", "?")[:10], last.get("started", "?")))
-        holds = held_now(SITE)
+        holds, bad = judge()
+        if bad:
+            for b in bad[:20]:
+                note("    | " + b)
+            raise Stop("publish_guard.py found %d problem(s)" % len(bad))
         run(HERE / "build.py", SITE, OUT)
         mark = {"edition": head, "made": stamp(), "built_at": fresh}
         (OUT / "data/host.json").write_text(json.dumps(mark), encoding="utf-8")
-        run(HERE / "check.py", SITE, OUT)
-        run(HERE / "private_check.py", OUT)
-        if edition() != head or held_now(SITE) != holds:
-            raise Stop("a new edition or a new hold arrived meanwhile; start again")
+        seal = guard.site_state(OUT)
+        try:
+            run(HERE / "check.py", SITE, OUT, PAKSH_EDITION=head)
+            run(HERE / "private_check.py", OUT)
+        except Stop:
+            OUT.with_name(OUT.name + ".bundles.json").unlink(missing_ok=True)      # the next build takes nothing over from this folder
+            raise
+        if edition() != head or on_hold() - holds or guard.receipt_problems(PROD) or guard.working_problems(PROD):
+            raise Stop("a new edition, a new hold or a change of the program arrived meanwhile; start again")
         if took:
             prod.release()
             took = False
@@ -365,8 +413,17 @@ def publish(go, again):
             note("READY, nothing was uploaded (no --go)")
             return 0
         remember(stage="uploading", trying=head, started=time.strftime("%Y-%m-%d %H:%M:%S"))
+        if guard.site_state(OUT) != seal:
+            OUT.with_name(OUT.name + ".bundles.json").unlink(missing_ok=True)
+            raise Stop("the prepared files were changed after the check; start again")
         name = upload(OUT, mark)
-        rc = finish(OUT, mark, n, name)
+        rc = finish(OUT, mark, n, name, seal)
+        try:
+            guard.remember_holds(PROD, holds)
+            if guard.consume(PROD, head, "cloudflare"):
+                note("  the release approval has been used up")
+        except (OSError, ValueError, KeyError, RuntimeError) as e:
+            note("  the edition is out, but the record of it could not be written: %s" % type(e).__name__)
         if rc == 0:
             keep(OUT, head)
             if read(SETTINGS).get("delete_old") is True:      # only after the owner has allowed it, see settings.json
@@ -387,7 +444,7 @@ def verify():
         m = shown()
         if not m:
             raise Stop("%s says nothing readable about its edition" % URL)
-        folder = next((f for f in (OUT, SHOWN, BEFORE) if read(f / "data/host.json").get("made") == m.get("made")), None)
+        folder = next((f for f in (OUT, SHOWN, BEFORE, BACK) if read(f / "data/host.json").get("made") == m.get("made")), None)
         if not folder:
             raise Stop("the edition on show (%s, made %s) is not one that is kept here" % (m.get("edition", "?")[:10], m.get("made")))
         mark, s = read(folder / "data/host.json"), read(STATE)
@@ -409,7 +466,35 @@ def verify():
         mine.release()
 
 
-def back():
+def thin(folder, out):
+    """Takes stories out of a prepared folder: page, data and share cards. Their addresses then answer like any that does not exist."""
+    for d in ("story", "data/events", "static/og"):
+        for p in list((folder / d).rglob("*")) if (folder / d).is_dir() else []:
+            if p.is_file() and guard.own_file(p.relative_to(folder).as_posix(), out):
+                p.unlink()
+    for f in list((folder / "_b").glob("*.bin")):
+        if not f.stem.isdigit():
+            continue
+        b = f.read_bytes()
+        n = int.from_bytes(b[:4], "big")
+        index, body = json.loads(b[4:4 + n]), b[4 + n:]
+        if not {int(k) for k in index} & out:
+            continue
+        new, parts, at = {}, [], 0
+        for k, e in index.items():
+            if int(k) not in out:
+                new[k] = [at, *e[1:3], at + e[1], *e[4:]]
+                parts += [body[e[0]:e[0] + e[1]], body[e[3]:e[3] + e[4]]]
+                at += e[1] + e[4]
+        f.unlink()                                            # a second name for the same file exists; do not write into it
+        if new:
+            head = json.dumps(new, separators=(",", ":")).encode()
+            f.write_bytes(len(head).to_bytes(4, "big") + head + b"".join(parts))
+
+
+def back(names=False):
+    """An earlier edition, but never with a held story or a blocked picture, and without the pages of stories that left or whose words
+    were changed since. What is right today is taken from the newest edition here, not from the one on show."""
     mine = lock(WORK / ".publish.lock")
     if not mine.acquire("cloudflare"):
         raise Stop("another upload is at work")
@@ -420,38 +505,93 @@ def back():
         mark = read(src / "data/host.json")
         if not mark:
             raise Stop("no earlier edition is kept here")
-        ids, held = story_ids(src), held_now(SITE)
-        if ids & held:
-            raise Stop("the edition before still has a story that is now on hold: %s" % sorted(ids & held))
-        note("going back to edition %s, built %s" % (mark["edition"][:10], mark["built_at"]))
+        today, ids = git("log", "-1", "--format=%H", "--", "_site"), on_hold()
+        r = guard.rollback(PROD, mark["edition"], today, ids)
+        if r["never"]:
+            raise Stop("the edition before must not come back: " + "; ".join(r["never"][:5]))
+        have = len(story_ids(src))
+        if len(r["out"]) > 0.03 * have:
+            raise Stop("%d of its %d stories left or were changed since. Instead: build today's edition again and publish it" % (len(r["out"]), have))
+        note("going back to edition %s, built %s, without %d stories that left or were changed since" % (mark["edition"][:10], mark["built_at"], len(r["out"])))
+        if r["named"] and not names:
+            raise Stop("its lists still name %d of them (the pages would not open). Better: put the fault right and publish today's edition. If it must be at once: "
+                       "py tools\\cloudflare\\publish.py back --names" % len(r["named"]))
+        twin(src, BACK)
+        thin(BACK, r["out"])
         mark["made"] = stamp()
-        f = src / "data/host.json"
+        f = BACK / "data/host.json"
         f.unlink()                                            # a second name for the same file exists; do not write into it
         f.write_text(json.dumps(mark), encoding="utf-8")
-        return finish(src, mark, len(ids), upload(src, mark))
+        # open pages believe only an edition with a later time; without this they would stay on the one that is taken back
+        f, again = BACK / "data/edition.json", ""
+        if f.is_file():
+            again, e = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), json.loads(f.read_text(encoding="utf-8"))
+            f.unlink()
+            f.write_text(json.dumps(dict(e, t=again)), encoding="utf-8")
+        seal = guard.site_state(BACK)
+        run(HERE / "check.py", SITE, BACK, PAKSH_AGAIN=again, PAKSH_EDITION=mark["edition"], PAKSH_WITHOUT=",".join(map(str, sorted(r["out"]))))
+        run(HERE / "private_check.py", BACK)
+        if on_hold() - ids or guard.site_state(BACK) != seal:
+            raise Stop("a new hold arrived, or the prepared files were changed; start again")
+        rc = finish(BACK, mark, len(story_ids(BACK)), upload(BACK, mark), seal)
+        note("  the next regular update shows today's edition again. If the program was changed since, it waits for a new approval first")
+        return rc
     finally:
         mine.release()
 
 
+def fate(uploads, on_show, today, ids):
+    """Which earlier uploads should go, and why: [(upload, "keep" | "remove" | "ask", reason)]. Decides only; removes nothing.
+    Kept: the one on show, and the newest other one that shows nothing that was withdrawn or corrected since."""
+    out, spare = [], False
+    for d in uploads:
+        if d["Id"] == on_show:
+            out.append((d, "keep", "on show"))
+            continue
+        c = (d.get("Source") or "").strip()
+        full = git("rev-parse", "--verify", "-q", c + "^{commit}") if re.fullmatch(r"[0-9a-f]{7,40}", c) and guard._git(PROD, "rev-parse", "--verify", "-q", c + "^{commit}", ok=(0, 1, 128)).strip() else ""
+        if not full or not guard._is_ancestor(PROD, full, today):
+            out.append((d, "ask", "its edition is not known here"))
+            continue
+        r = guard.rollback(PROD, full, today, ids)
+        if r["never"]:
+            out.append((d, "remove", "shows what must never be public: " + r["never"][0]))
+        elif r["out"]:
+            out.append((d, "remove", "%d stories left or were changed since" % len(r["out"])))
+        elif spare:
+            out.append((d, "remove", "one spare is enough"))
+        else:
+            spare = True
+            out.append((d, "keep", "nothing in it was withdrawn or corrected"))
+    return out
+
+
 def old(delete):
-    """Earlier uploads stay readable at <letters>.paksh.pages.dev. Kept: the one on show, and the one before unless it holds a withdrawn story."""
+    """Earlier uploads stay readable at <letters>.paksh.pages.dev until they are removed."""
+    allowed = read(SETTINGS).get("delete_old") is True
+    if delete and not allowed:
+        raise Stop("the owner has not allowed removing uploads (settings.json, \"delete_old\")")
     rc, out, err = wrangler("pages", "deployment", "list", "--project-name", PROJECT, "--json")
     try:
         L = json.loads(out[out.index("["):])
     except ValueError:
         raise Stop("the list of uploads could not be read: " + " ".join(err.split())[-200:])
-    keep = 2 if BEFORE.exists() and not story_ids(BEFORE) & held_now(SITE) else 1
-    now = read(STATE).get("address") or ""
-    L.sort(key=lambda d: not (now and d["Deployment"].startswith("https://" + now + ".")))      # the one on show first, the others stay newest first
-    rest, bad = L[keep:], 0
-    note("uploads: %d, kept: %s, older: %d" % (len(L), ", ".join(d["Id"][:8] for d in L[:keep]), len(rest)))
-    for d in rest:
-        if not delete:
-            print("  %s  %s  edition %s" % (d["Deployment"], d["Status"], d["Source"]))
+    m, s = shown(), read(STATE)
+    near = [d for d in L if s.get("address") and d["Deployment"].startswith("https://" + s["address"] + ".")]
+    on = next((d for d in near + [d for d in L if d not in near] if m and shown(d["Deployment"]).get("made") == m.get("made")), None)      # asked, not remembered
+    if not on:
+        raise Stop("it is not clear which upload is on show, so none may be removed")
+    plan, bad = fate(L, on["Id"], git("log", "-1", "--format=%H", "--", "_site"), on_hold()), 0
+    note("uploads: %d, to keep: %d, to remove: %d, to ask about: %d" % (len(L), *(sum(w == x for _d, w, _r in plan) for x in ("keep", "remove", "ask"))))
+    for d, what, why in plan:
+        if not delete or what != "remove":
+            print("  %-7s %s  edition %s: %s" % (what, d["Deployment"], (d.get("Source") or "?")[:10], why))
             continue
+        if shown().get("made") != m["made"]:
+            raise Stop("another edition is on show now; start again")
         rc, out, err = wrangler("pages", "deployment", "delete", d["Id"], "--project-name", PROJECT, "--force")
         bad += rc != 0
-        note("  %s %s" % (d["Deployment"], "removed" if rc == 0 else "NOT removed: " + " ".join((out + err).split())[-160:]))
+        note("  %s %s (%s)" % (d["Deployment"], "removed" if rc == 0 else "NOT removed: " + " ".join((out + err).split())[-160:], why))
     return 2 if bad else 0
 
 
@@ -493,7 +633,7 @@ def signin():
 
 
 def main(a):
-    known = {"--go", "--again", "--delete", "verify", "status", "back", "old", "signin"}
+    known = {"--go", "--again", "--delete", "--names", "verify", "status", "back", "old", "signin"}
     if set(a) - known:
         print(__doc__)
         return 0 if set(a) <= {"--help", "-h", "/?", "help"} else 1
@@ -507,9 +647,9 @@ def main(a):
         if "verify" in a:
             return verify()
         if "back" in a:
-            return back()
+            return back("--names" in a)
         return publish("--go" in a, "--again" in a)
-    except (Stop, subprocess.TimeoutExpired, OSError) as e:
+    except (Stop, RuntimeError, ValueError, KeyError, subprocess.SubprocessError, OSError) as e:      # a check that cannot run is a refusal
         note("STOPPED, nothing changed on the website: %s" % e)
         return 1
 

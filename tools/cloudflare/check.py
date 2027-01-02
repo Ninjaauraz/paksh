@@ -1,6 +1,8 @@
 """Is the Cloudflare folder the same site? py tools/cloudflare/check.py SITE FOLDER [PORT]
 Opens every bundle and compares every story and data file, byte for byte, with the published site; looks for stories on hold;
-counts files. With PORT (serve.mjs or wrangler pages dev on this computer) it asks for addresses instead and compares the answers."""
+counts files. Every other file must be the one in Git too, and nothing else may lie there than what build.py makes itself.
+PAKSH_EDITION names the commit to compare with (otherwise the last one); PAKSH_WITHOUT names stories that were taken out on purpose.
+With PORT (serve.mjs or wrangler pages dev on this computer) it asks for addresses instead and compares the answers."""
 import gzip
 import hashlib
 import json
@@ -17,7 +19,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SITE, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 sys.path.insert(0, str(Path(__file__).parent))
-from build import MAX_FILES, held_now      # noqa: E402
+sys.path.insert(0, str(ROOT))
+from build import MAX_FILES, held_now, name      # noqa: E402
+from publish_guard import own_file      # noqa: E402
+EDITION = os.environ.get("PAKSH_EDITION") or "HEAD"
+AGAIN = os.environ.get("PAKSH_AGAIN") or ""
+WITHOUT = {int(i) for i in os.environ.get("PAKSH_WITHOUT", "").split(",") if i}
+MADE = {"_worker.js", "_headers", "_redirects", "_routes.json", "data/host.json"}      # written by build.py and publish.py themselves
 HELD = held_now(SITE)
 HB = [h.encode() for h in HELD]
 EDGE = re.compile(rb"[0-9A-Za-z]")
@@ -35,10 +43,43 @@ def holds(raw):        # the number of a held story, standing by itself
     return out
 
 
-def published():
-    """Git's own fingerprint of every story file of the last published edition; None where SITE is not the production folder."""
-    r = subprocess.run(["git", "--no-optional-locks", "-C", str(SITE), "ls-tree", "-r", "-z", "HEAD", "story", "data/events"], capture_output=True)
-    return {n.decode(): h.split()[2].decode() for h, n in (x.split(b"\t", 1) for x in r.stdout.split(b"\0") if x)} if not r.returncode and r.stdout else None
+def published(*part):
+    """Git's own fingerprint of these files of the edition; None where SITE is not the production folder."""
+    r = subprocess.run(["git", "--no-optional-locks", "-C", str(SITE), "ls-tree", "-r", "-z", EDITION, *part], capture_output=True)
+    if (r.returncode or not r.stdout) and os.environ.get("PAKSH_EDITION"):
+        raise SystemExit("FAILED: the edition %s cannot be read from Git" % EDITION[:10])
+    L = {n.decode(): h.split()[2].decode() for h, n in (x.split(b"\t", 1) for x in r.stdout.split(b"\0") if x)} if not r.returncode and r.stdout else None
+    return L and {n: h for n, h in L.items() if not own_file(n, WITHOUT)}
+
+
+def others(files):
+    """Every file that is no story: the same as in the edition, all of them there, and nothing besides."""
+    git = published(".")
+    if git is None:
+        git = {p.relative_to(SITE).as_posix(): None for p in SITE.rglob("*") if p.is_file()}
+    want = {name(n): n for n in git if not n.startswith(("story/", "data/events/", "static/og/v2/")) and n != "vercel.json"}
+    here = {p.relative_to(OUT).as_posix(): p for p in files}
+    here = {n: p for n, p in here.items() if not n.startswith(("story/", "data/events/")) and not (n.startswith("_b/") and p.stem.isdigit())}
+    bad = []
+
+    def one(a):
+        n, src = a
+        big = "_b/%s.gz.bin" % Path(src).stem
+        p = here.get(n) or here.get(big)
+        raw = None if p is None else p.read_bytes() if n in here else gzip.decompress(p.read_bytes())
+        used.add(n if n in here else big)
+        if raw is not None and src == "data/edition.json" and AGAIN:      # going back: only its time may be another (publish.py, back)
+            was = subprocess.run(["git", "--no-optional-locks", "-C", str(SITE), "cat-file", "blob", git[src]], capture_output=True).stdout if git[src] else (SITE / src).read_bytes()
+            return None if json.loads(raw) == dict(json.loads(was), t=AGAIN) else "%s differs" % src
+        return "%s is missing" % src if raw is None else None if same(raw, src, None if git[src] is None else git) else "%s differs" % src
+    used = set()
+    with ThreadPoolExecutor(8) as ex:
+        bad += [x for x in ex.map(one, want.items()) if x]
+    for n in sorted(set(here) - used - MADE):       # the account page under its other addresses, or something that does not belong here
+        if "/" in n or not n.endswith(".html") or "account.html" not in git or not same(here[n].read_bytes(), "account.html", None if git["account.html"] is None else git):
+            bad.append("%s does not belong here" % n)
+    print("other files: %d, each compared with the edition" % len(want))
+    return bad
 
 
 def same(raw, rel, git):
@@ -89,7 +130,7 @@ def main():
         fail.append("over a limit")
     shift = int(re.search(r"const SHIFT = (\d+);", (OUT / "_worker.js").read_text(encoding="utf-8"))[1])
     packs = [str(p) for p in (OUT / "_b").glob("*.bin") if p.stem.isdigit()]
-    git, part = published(), {}
+    git, part = published("story", "data/events"), {}
     for k, v in (git or {}).items():
         part.setdefault(int(k.split("/")[-1].split(".")[0]) >> shift, {})[k] = v
     jobs = [(f, part.get(int(Path(f).stem), {}) if git else None) for f in packs]
@@ -110,6 +151,8 @@ def main():
     if {p.stem for p, _ in own if p.suffix == ".html"} != need or len(own) != 2 * len(need):
         fail.append("the plain stories are not the ones the address rules expect")
     print("newest stories as plain files: %d (numbers beginning with %s)" % (len(need), ", ".join(near)))
+
+    fail += others(files)
 
     def plain(p):
         rel = p.relative_to(OUT).as_posix()
@@ -158,7 +201,7 @@ def served(ids):
     for p in (SITE / "storyline").glob("*.html"):
         L.append(("/storyline/" + p.stem, "storyline/" + p.name))
     L += [("/" if p.stem == "index" else "/" + p.stem, p.name) for p in SITE.glob("*.html") if p.stem != "404"]
-    L += [("/" + a, "account.html") for a in ("login", "lens", "my-paksh")] + [("/" + p.name, p.name) for p in SITE.iterdir() if p.suffix in (".xml", ".txt", ".ico", ".webmanifest")]
+    L += [("/" + a, "account.html") for a in ("login", "lens", "my-paksh") if (SITE / "account.html").is_file()] + [("/" + p.name, p.name) for p in SITE.iterdir() if p.suffix in (".xml", ".txt", ".ico", ".webmanifest")]
     L += [("/" + p.relative_to(SITE).as_posix(), p.relative_to(SITE).as_posix()) for d in ("data", "data/ui", "data/topics", "data/storylines", "rss") for p in (SITE / d).iterdir() if p.is_file()]
     gone = ["/story/999999999", "/story/abc", "/story/0", "/story/01", "/data/events/999999999.json", "/nothing-here", "/section/nope", "/topic/Nope", "/sources/Nobody", "/storyline/nope", "/api/events", "/_worker.js"] + ["/story/" + h for h in HELD] + ["/data/events/%s.json" % h for h in HELD]
     with ThreadPoolExecutor(8) as ex:

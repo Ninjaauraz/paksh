@@ -34,7 +34,7 @@ Press Ctrl+C once in that window and wait for the prompt. Never pull the card ou
 | "another job is still running" | wait. If no Paksh window is open, run the command again; a dead lock clears itself |
 | Database folder not found | the D: card is missing. Plug it in and retry |
 | Summaries look like copied sentences | the AI providers were busy. It recovers by itself |
-| Site old but status healthy here | the push failed. Open GitHub Desktop and push |
+| Site old but status healthy here | the push failed or was refused. Read the last lines of `live_log.txt`. The next update tries again; never push by hand (docs/OPERATIONS.md) |
 | Preview says no finished build | `.\paksh.bat export` first (about 12 to 20 minutes) |
 
 ## Every week

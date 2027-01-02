@@ -123,7 +123,7 @@ try:
     # 7. nothing deploys a half-replaced site
     live, auto = (HERE / "live.py").read_text(encoding="utf-8"), (HERE / "safe_autopush.py").read_text(encoding="utf-8")
     check("16: both deploy paths stop while the marker exists",
-          live.index("_site.publishing") < live.index('["add", "--", "_site"]') and auto.index("_site.publishing") < auto.index('_git("add"'))
+          live.index("_site.publishing") < live.index("publish_guard.make_tree(") and auto.index("_site.publishing") < auto.index("r = live._deploy("))
     src = (HERE / "export_static.py").read_text(encoding="utf-8"); body = src[src.index("def _export()"):]
     check("17: recovery runs before anything is deleted or built", body.index("recover_interrupted_publish(") < body.index("_rmtree_safe(build_dir)"))
 finally:

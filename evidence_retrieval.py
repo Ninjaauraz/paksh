@@ -205,8 +205,8 @@ def fetch_page(url, session=None, deadline_s=FETCH_DEADLINE_S):
         res.error_class = why
         res.ttl = TTL_GONE
         return res
-    import requests
-    session = session or requests.Session()
+    import net_guard
+    session = session or net_guard.session()
     cur = url.strip()
     try:
         for hop in range(MAX_REDIRECTS + 1):

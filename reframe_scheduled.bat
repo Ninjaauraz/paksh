@@ -52,11 +52,11 @@ set RC=%ERRORLEVEL%
 REM Production hardening (2026-09-19): backup_db.py existed and is documented as scheduled,
 REM but nothing invoked it - the newest backup was 14 days old. paksh.db (the accumulated
 REM story/coverage history) is the one thing a copied frontend cannot reproduce. Uses SQLite's
-REM own online-backup API (safe while other jobs write), verifies the copy, keeps the newest 5
+REM own online-backup API (safe while other jobs write), verifies the copy, deletes nothing
 REM (~2.3 GB each; C: is nearly full so do NOT raise this without freeing disk). Runs
 REM unconditionally after the pipeline; a failed backup surfaces in the exit code below.
 REM NOTE: same-disk backups do not protect against disk loss - copy backups\ off-machine too.
-py backup_db.py --keep 5 >> reframe_log.txt 2>&1
+py backup_db.py >> reframe_log.txt 2>&1
 set BRC=%ERRORLEVEL%
 REM Off-machine copy (encrypted before it leaves this PC; see offsite_backup.py / docs\BACKUP_AND_RESTORE.md).
 REM Runs ONLY if the credentials file exists (created by hand, outside the repo) - until then this
