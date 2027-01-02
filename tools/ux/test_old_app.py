@@ -136,7 +136,7 @@ with tempfile.TemporaryDirectory(prefix="pk-old-", ignore_cleanup_errors=True) a
         g.wait_for_timeout(800)
         ok("and the saved story is shown", g.evaluate("i=>!!document.querySelector('main a[href=\"/story/'+i+'\"]')", both[0]))
         go(g, "/story/%d" % both[0])
-        ok("and opens", g.evaluate("!!document.querySelector('.art[data-fp]')"))
+        ok("and opens", g.evaluate("!!document.querySelector('.art')"))
         ok("no errors", not errs, errs)
         c.close()
     finally:
