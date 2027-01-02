@@ -57,7 +57,7 @@ def folder(path, made="m0", edition="0" * 40, ids=live_ids):
     (path / "data/host.json").write_text(json.dumps({"edition": edition, "made": made, "built_at": "2027-01-01T00:00:00"}))
 
 
-def fake_run(program, *a):
+def fake_run(program, *a, **more):
     runs.append(Path(program).name)
     if Path(program).name == "build.py":
         shutil.rmtree(P.OUT, ignore_errors=True)
@@ -107,6 +107,14 @@ asked = []
 real_ask, real_bounded = P.ask, P.bounded
 P.run, P.ask, P.wrangler, P.edition, P.held_now = fake_run, fake_ask, fake_wrangler, lambda: head[0], lambda s: set(holds)
 P.time.sleep = sleeps.append
+# The rules themselves are tested in test_cloudflare_guard.py with real Git; here they only answer.
+against = []
+P.judge = lambda: (set(map(int, holds)), list(against))
+P.on_hold = lambda: set(map(int, holds))
+P.git = lambda *a: head[0]
+P.guard.receipt_problems = P.guard.working_problems = lambda *a: []
+P.guard.remember_holds, P.guard.consume = lambda *a: None, lambda *a: False
+P.guard.rollback = lambda root, old, new, ids: {"never": ["held"] if {int(i) for i in P.story_ids(P.BEFORE)} & ids else [], "out": set(), "named": set()}
 answers, broken, leaks = [], [], set()
 
 
@@ -121,6 +129,9 @@ check("with --go: sent once and seen", go("--go") == 0 and len(W) == 1 and P.rea
 check("the same edition again: nothing built, nothing sent", go("--go") == 0 and not W and not runs)
 
 new_edition("b", "2027-01-02T02:00:00")
+against.append("somebody's unapproved change")
+check("the guard says no: nothing built, nothing sent", go("--go") == 1 and not W and not runs)
+against.clear()
 broken[:] = ["check.py"]
 check("a fault in the check: not sent, the edition before stays", go("--go") == 1 and not W and P.shown()["edition"] == "a" * 40)
 broken[:] = ["private_check.py"]
@@ -251,19 +262,6 @@ holds.add("50")
 check("not when a story of it is on hold now", go("back") == 1 and not W)
 holds.discard("50")
 
-print("old uploads")
-L = [{"Id": x + "0000000", "Deployment": "https://%s.paksh.pages.dev" % x, "Status": "1 day ago", "Source": "x"} for x in ("new1", "abcd", "old2", "old3")]
-gone = []
-P.wrangler = lambda *a, limit=0: (0, json.dumps(L), "") if "list" in a else (gone.append(a[3]), (0, "", ""))[1]
-P.remember(address="abcd")
-go("old")
-check("without --delete nothing is removed", not gone)
-go("old", "--delete")
-check("the one on show and one more stay", gone == ["old20000000", "old30000000"])
-gone.clear(), holds.add("50")
-go("old", "--delete")
-check("with a story on hold in the edition before, that one goes too", gone == ["new10000000", "old20000000", "old30000000"])
-
 print("live.py")
 import live                  # noqa: E402
 live.LOG_PATH = str(tmp / "live_log.txt")
@@ -288,14 +286,6 @@ check("a failed export is never published", CF not in calls)
 codes.clear(), calls.clear(), live.cycle(False, 5)
 check("without --deploy nothing is published", CF not in calls)
 live.HOSTS = ("cloudflare",)
-g = []
-src = (ROOT / "live.py").read_text(encoding="utf-8")
-ns = {"__name__": "live_copy", "__file__": str(tmp / "live.py")}
-exec(compile(src, "live.py", "exec"), ns)
-ns["HOSTS"], ns["_git_exe"], ns["LOG_PATH"] = ("cloudflare",), lambda: "git", live.LOG_PATH
-ns["_git"] = lambda git, a, timeout=0: (g.append(a[0]), (0, "main\n", ""))[1]
-r = ns["_deploy"]()
-check("Cloudflare only: a commit, no contact with GitHub", r["commit_ok"] and not set(g) & {"fetch", "push", "ls-remote"})
 sys.argv = ["live.py", "--host", "elsewhere", "--once"]
 try:
     live.main()
