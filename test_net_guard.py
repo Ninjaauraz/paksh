@@ -27,7 +27,8 @@ for u in ("javascript:alert(1)", "data:text/html,x", "file:///C:/x", "ftp://a.ex
     check("refused: %r" % (u,), n.web_url(u) == "")
 real = n.socket.getaddrinfo
 n.socket.getaddrinfo = lambda h, *a, **k: [(0, 0, 0, "", (h.strip("[]"), 0))]
-for h, want in (("127.0.0.1", False), ("10.1.2.3", False), ("192.168.1.17", False), ("169.254.169.254", False), ("::1", False), ("fe80::1", False), ("93.184.216.34", True)):
+for h, want in (("127.0.0.1", False), ("10.1.2.3", False), ("192.168.1.17", False), ("169.254.169.254", False), ("::1", False), ("fe80::1", False), ("224.0.0.1", False), ("100.64.0.1", False), ("0.0.0.0", False),
+                ("::ffff:127.0.0.1", False), ("::ffff:93.184.216.34", True), ("2002:7f00:1::", False), ("64:ff9b::a00:1", False), ("64:ff9b::5db8:d822", True), ("fd00::1", False), ("93.184.216.34", True)):
     check("host %s public: %s" % (h, want), n.public_host(h) is want)
 n.socket.getaddrinfo = real
 
@@ -87,8 +88,31 @@ srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 base = "http://127.0.0.1:%d" % srv.server_port
 check("the home network is refused before any request", not ingest.fetch_feed(base + "/plain").entries and H.hits == [])
+import source_enrichment as se
+import og_images as og
+check("page, robots.txt and picture on the home network: refused before any request", se._fetch(base + "/page", "t").status == "failure" and og._fetch_image(base + "/plain") is None and H.hits == [])
+
+print("a name that changes its answer, and mixed answers")
+answers = [["93.184.216.34"], ["127.0.0.1"]]
+n.socket.getaddrinfo = lambda h, p, *a, **k: [(n.socket.AF_INET, n.socket.SOCK_STREAM, 6, "", (x, p)) for x in (answers.pop(0) if len(answers) > 1 else answers[0])]
+n.PORTS = n.PORTS + (srv.server_port,)
+trap = "http://changing.example:%d/plain" % srv.server_port
+for name, ask in (("feed", lambda: ingest.fetch_feed(trap).entries), ("picture", lambda: og._fetch_image(trap)), ("page", lambda: se._fetch(trap, "t").status == "accepted")):
+    answers[:] = [["93.184.216.34"], ["127.0.0.1"]]
+    check("first public, then this computer (%s): nothing is fetched" % name, not ask() and H.hits == [])
+answers[:] = [["93.184.216.34", "127.0.0.1"]]
+check("one public and one private address: refused", not ingest.fetch_feed(trap).entries and H.hits == [])
+n.socket.getaddrinfo = real
+n.PORTS = (80, 443)
+try:
+    n.connect(("127.0.0.1", 22)); odd = False
+except n.Refused as x:
+    odd = "port" in str(x)
+check("an unusual port is refused", odd)
+n.PORTS = (80, 443, srv.server_port)
 n.public_host = lambda h: h != "10.0.0.1"                 # from here the test server may be asked
-n.read_capped.__defaults__, n.check_unpacked.__defaults__ = (1_000_000,), (2_000_000,)
+n.public_address = lambda a: a == "127.0.0.1"
+n._Limits.__init__.__defaults__, n.check_unpacked.__defaults__ = (1_000_000,), (2_000_000,)
 plain = feedparser.parse(base + "/plain", agent=ingest.USER_AGENT, request_headers=ingest.REQUEST_HEADERS)       # as before this change
 for p in ("/plain", "/gzip", "/deflate", "/rawdeflate", "/moved"):
     f = ingest.fetch_feed(base + p)
@@ -101,6 +125,15 @@ for p in ("/big", "/bomb", "/rawbomb", "/inside", "/file"):
 check("a damaged archive does not stop anything", ingest.fetch_feed(base + "/broken") is not None)
 t = ingest.fetch_feed(base + "/entities")
 check("no file of this computer gets in through XML", "fonts" not in str(t).lower() and "extensions" not in str(t).lower())
+for name, ask in (("feed page", lambda u: n.open_url(u).read()), ("article page", lambda u: n.get(u, timeout=5).content)):
+    check("%s: an ordinary file arrives" % name, ask(base + "/plain") == FEED and ask(base + "/moved") == FEED)
+    for p in ("/inside", "/file"):
+        try:
+            ask(base + p); went = True
+        except Exception:
+            went = False
+        check("%s: %s goes nowhere" % (name, p), not went)
+check("picture: too large is no picture", og._fetch_image(base + "/plain") == FEED and [setattr(og, "IMAGE_MAX_BYTES", 100), og._fetch_image(base + "/plain")][1] is None)
 srv.shutdown()
 print("FAILED: %s" % BAD if BAD else "ALL PASSED")
 raise SystemExit(1 if BAD else 0)

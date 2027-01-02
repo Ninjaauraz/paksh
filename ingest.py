@@ -221,7 +221,7 @@ def normalize_entry(entry, source: dict):
 def fetch_feed(feed_url: str):
     """Parse one feed URL. Returns feedparser result or None on hard failure."""
     try:
-        return feedparser.parse(feed_url, agent=USER_AGENT, request_headers=REQUEST_HEADERS, handlers=[net_guard.FeedLimits()])
+        return feedparser.parse(feed_url, agent=USER_AGENT, request_headers=REQUEST_HEADERS, handlers=net_guard.FeedLimits())
     except Exception as e:
         print(f"      ! fetch error: {e}")
         timings.feed(error=e)
@@ -292,8 +292,7 @@ def discover_feeds(site_url: str):
     print(f"\nDiscovering feeds for {site_url}\n" + "-" * 40)
     found = []
     try:
-        req = urllib.request.Request(site_url, headers={"User-Agent": USER_AGENT})
-        homepageHtml = urllib.request.urlopen(req, timeout=FETCH_TIMEOUT).read().decode("utf-8", "ignore")
+        homepageHtml = net_guard.open_url(site_url, {"User-Agent": USER_AGENT}, FETCH_TIMEOUT).read().decode("utf-8", "ignore")
         for m in re.finditer(
             r'<link[^>]+type=["\']application/(?:rss|atom)\+xml["\'][^>]*>', homepageHtml, re.I):
             href = re.search(r'href=["\']([^"\']+)["\']', m.group(0))
