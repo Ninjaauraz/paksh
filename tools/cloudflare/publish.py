@@ -496,7 +496,7 @@ def main(a):
     known = {"--go", "--again", "--delete", "verify", "status", "back", "old", "signin"}
     if set(a) - known:
         print(__doc__)
-        return 1
+        return 0 if set(a) <= {"--help", "-h", "/?", "help"} else 1
     try:
         if "status" in a:
             return status()

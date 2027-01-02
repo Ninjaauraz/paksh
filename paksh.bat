@@ -6,6 +6,11 @@ set PYTHONUTF8=1
 set PYTHONIOENCODING=utf-8
 if "%~1"=="" goto help
 if /i "%~1"=="help" goto help
+if "%~1"=="--help" goto help
+if "%~2"=="--help" if /i not "%~1"=="publish" goto help
+if /i "%~1"=="backup" if not "%~2"=="" goto helpfail
+if /i "%~1"=="export" if not "%~2"=="" goto helpfail
+if /i "%~1"=="cycle" if not "%~2"=="" goto helpfail
 if /i "%~1"=="status" goto status
 if /i "%~1"=="preview" goto preview
 if /i "%~1"=="test" goto test
@@ -85,6 +90,7 @@ goto end
 set HOST=%~2
 if "%HOST%"=="" set HOST=vercel
 if /i "%HOST%"=="both" set HOST=vercel,cloudflare
+if /i not "%HOST%"=="vercel" if /i not "%HOST%"=="cloudflare" if /i not "%HOST%"=="vercel,cloudflare" goto helpfail
 echo This collects news every 3 hours AND PUBLISHES each result. Hosting: %HOST%
 set ANSWER=
 set /p ANSWER=Type PUBLISH to start, anything else to cancel: 

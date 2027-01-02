@@ -83,6 +83,38 @@ p.kill(), p.wait()
 (tmp / "loop").write_text("loop\n%d\n%s\n" % (p.pid, now()))
 check("window closed without Ctrl+C: the next start works", loop(None) == ([True], 0))
 
+print("words it does not know")
+live._rest = lambda m: (_ for _ in ()).throw(KeyboardInterrupt)
+for words, code in ((["--help"], 0), (["-h"], 0), (["--deploy", "--help"], 0), (["--deploi"], 2), (["--once", "now"], 2), (["--every"], 2), (["--every", "x"], 2), (["--every", "0"], 2), (["--every", "--deploy"], 2), (["--host"], 2), (["--host", "nowhere"], 2)):
+    did = []
+    live.cycle, sys.argv, before = lambda d, n: did.append(1), ["live.py"] + words, log()
+    try:
+        live.main()
+        rc = None
+    except SystemExit as e:
+        rc = e.code
+    check("live.py %s: nothing starts, exit %d" % (" ".join(words), code), rc == code and not did and log() == before)
+for words in (["--once"], ["--deploy", "--every", "180", "--host", "cloudflare"], ["--once", "--deploy", "--backfill", "100"]):
+    did = []
+    live.cycle, sys.argv = lambda d, n: did.append(1), ["live.py"] + words
+    live.HOSTS = ("vercel",)
+    live.main()
+    check("live.py %s: starts as before" % " ".join(words), did == [1])
+# paksh.bat in an empty folder with a pretended py: whatever it would start is only written down
+fake = tmp / "bat"
+fake.mkdir()
+(fake / "paksh.bat").write_bytes((ROOT / "paksh.bat").read_bytes())
+(fake / "py.bat").write_text("@echo STARTED %*\r\n")
+def bat(*w):
+    r = subprocess.run(["cmd", "/c", str(fake / "paksh.bat"), *w], cwd=fake, input="\n", capture_output=True, text=True, timeout=30, env=dict(os.environ, PATH=str(fake) + ";" + os.environ["PATH"]))
+    return r.returncode, r.stdout
+for w in ((), ("help",), ("--help",), ("live", "--help"), ("live", "nowhere"), ("live",), ("live", "cloudflare"), ("unknown",), ("cycle", "--help"), ("cycle", "now"), ("export", "--help"), ("backup", "x"), ("release", "--help")):
+    rc, out = bat(*w)
+    check("paksh.bat %s: starts nothing" % " ".join(w), "STARTED" not in out)
+check("paksh.bat publish --help only asks publish.py for its help", "STARTED tools\\cloudflare\\publish.py --help" in bat("publish", "--help")[1])
+r = subprocess.run([sys.executable, "-B", str(ROOT / "tools/cloudflare/publish.py"), "--help"], capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PAKSH_CF=str(tmp / "cf"), PAKSH_PROD=str(tmp), PYTHONUTF8="1"))
+check("publish.py --help: only the help", r.returncode == 0 and "verify" in r.stdout and not (tmp / "cf").exists())
+
 print("the laptop sleeps")
 clock = {"wall": 1e9, "mono": 0.0}
 slept = []

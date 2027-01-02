@@ -411,8 +411,35 @@ def _rest(minutes):
         time.sleep(60)
 
 
+USAGE = """py live.py [--once] [--deploy] [--host vercel|cloudflare|vercel,cloudflare] [--every MINUTES] [--backfill STORIES]
+Collects news and builds the site, again and again until Ctrl+C. --once: one time. --deploy: also publishes it."""
+
+
+def _check_args(args):
+    """This program writes to the live database as soon as it runs, so it starts only when it understands every word."""
+    if {"--help", "-h", "/?", "help"} & set(args):
+        print(USAGE)
+        sys.exit(0)
+    wrong, i = [], 0
+    while i < len(args):
+        a = args[i]
+        if a in ("--every", "--backfill"):
+            i += 1
+            if i >= len(args) or not args[i].isdigit() or (a == "--every" and int(args[i]) < 1):
+                wrong.append(a + " needs a number")
+        elif a == "--host":
+            i += 1                        # its value is checked in main()
+        elif a not in ("--once", "--deploy"):
+            wrong.append("unknown: " + a)
+        i += 1
+    if wrong:
+        print("NOT STARTED. " + "; ".join(wrong) + "\n" + USAGE)
+        sys.exit(2)
+
+
 def main():
     args = sys.argv[1:]
+    _check_args(args)
     deploy = "--deploy" in args
     once = "--once" in args
     every, backfill_n = CYCLE_MIN, BACKFILL_N
