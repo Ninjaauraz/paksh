@@ -398,6 +398,7 @@ const ERR={
 "maint":[["Paksh is being updated","पक्ष अपडेट हो रहा है"],["Reading will resume when it’s done.","पूरा होते ही पढ़ना फिर शुरू होगा।"],"retry"],
 "offline":[["You’re offline","आप ऑफ़लाइन हैं"],["Reconnect to load this page.","यह पेज खोलने के लिए फिर से जुड़ें।"],"retry back"],
 "render":[["This page didn’t load fully","यह पेज पूरा लोड नहीं हुआ"],["Reload to try again.","दोबारा लोड करके देखें।"],"retry home"],
+"na":[["This story isn’t available","यह खबर उपलब्ध नहीं है"],["It is no longer on Paksh.","यह अब पक्ष पर नहीं है।"],"home search"],
 "wd":[["This story isn’t available","यह खबर उपलब्ध नहीं है"],["It has been withdrawn.","इसे वापस ले लिया गया है।"],"home search"],
 "upd":[["This story is being updated","यह खबर अपडेट हो रही है"],["Read something else meanwhile.","तब तक कुछ और पढ़ें।"],"home lines back"]
 };

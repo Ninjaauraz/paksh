@@ -42,7 +42,7 @@ class P:
         base = {"paksh:v1": json.dumps({"c": view, "x": view, "lang": lang}), "paksh:tour": json.dumps({"v": 1, "end": "skip"})}
         base = {**base, **(store or {})}
         s.c.add_init_script("if(!sessionStorage.__i)try{sessionStorage.__i=1;const s=%s;for(const k in s)localStorage.getItem(k)===null&&localStorage.setItem(k,s[k])}catch(e){}" % json.dumps(base))
-        s.ed, s.over, s.errs = None, {}, []
+        s.ed, s.over, s.errs, s.every = None, {}, [], False
         s.c.route("**/*", s.answer)
         s.g = s.page()
 
@@ -60,6 +60,8 @@ class P:
         if k in s.over:
             o = s.over[k]
             return r.abort() if o == "drop" else r.fulfill(status=o, body="") if isinstance(o, int) else r.fulfill(status=200, body=json.dumps(o), content_type="application/json")
+        if s.every and re.fullmatch(r"/data/events/\d+\.json", k) and r.request.method == "HEAD":      # a light copy holds only some stories' files
+            return r.fulfill(status=200, body="")
         r.continue_()
 
     def go(s, p="/", wait=450):
@@ -97,10 +99,25 @@ class P:
         s.over["/data/ui/feed.json"], s.over["/data/edition.json"] = f, {**e, "b": f["b"], "t": now, "s": now, "c": now}
         return f
 
+    def spot(s):
+        """where the reader is: how far down, and the story or paragraph nearest to the middle of the screen with its distance from the top"""
+        return s.js("""()=>{let b=null,d=1e9;document.querySelectorAll('.art [data-p],main a[data-s]').forEach(n=>{const r=n.getBoundingClientRect();if(!r.height)return;const m=Math.abs(r.top+r.height/2-innerHeight/2);if(m<d){d=m;b=n}});return{y:scrollY,at:b&&(b.dataset.p?'p'+b.dataset.p:'s'+b.dataset.s),top:b&&b.getBoundingClientRect().top}}""")
+
+    def leave_by(s, sel, n=0):
+        """press a link. Returns where the reader was immediately before"""
+        was = s.spot()
+        s.js("([q,n])=>document.querySelectorAll(q)[n].click()", [sel, n])
+        return was
+
     def wake(s):
         """the phone is unlocked after a while: the same events a browser sends"""
         s.js("""()=>{const o=Date.now;const d=70e3;Date.now=()=>o()+d;document.dispatchEvent(new Event('visibilitychange'))}""")
         s.g.wait_for_timeout(900)
+
+
+def same_place(was, now, tol=6):
+    """the same story or paragraph, at the same height on the screen. A jump of more than a few pixels is not the same place"""
+    return was["at"] == now["at"] and abs(was["top"] - now["top"]) <= tol and abs(was["y"] - now["y"]) <= tol
 
 
 NEW = {"i": 990001, "t": "A new story for the test", "h": "परीक्षण के लिए नई खबर", "p": 9, "n": [3, 3, 3], "w": "2027-01-01T04:00", "k": "Technology"}
@@ -118,6 +135,7 @@ def first_visit(b):
         p = P(b, v, l).go()
         srv = [r["i"] for r in p.get("/data/ui/home.json")["rows"]]
         check("a first visit shows the editorial order (%s %s)" % (v, l), p.ids() == srv, p.ids())
+        check("the edition names the same main story for those who return", p.get("/data/ui/feed.json")["top"] == srv[0])
         check("nothing is marked on a first visit (%s)" % v, p.js("document.querySelectorAll('.mk,.rs0').length") == 0)
         check("no errors (%s %s)" % (v, l), not p.errs, p.errs)
         p.c.close()
@@ -150,14 +168,19 @@ def back_is_exact(b):
         a = p.ids()
         p.js("document.querySelectorAll('.hm .uc')[7].scrollIntoView({block:'center'})")
         p.g.wait_for_timeout(300)
-        y, sid = p.js("scrollY"), a[7]
-        p.js("document.querySelectorAll('.hm .uc')[7].click()")
+        sid = a[7]
+        was = p.leave_by(".hm .uc", 7)
         p.g.wait_for_url("**/story/%d" % sid)
         p.g.wait_for_timeout(700)
         p.g.go_back()
         p.g.wait_for_timeout(900)
-        y2 = p.js("scrollY")
-        check("Back: the same stories at the same place (%s)" % v, p.ids() == a and abs(y - y2) < 60, (y, y2, p.ids() == a))
+        now = p.spot()
+        check("Back: the same stories at the same place (%s)" % v, p.ids() == a and was["y"] > 300 and same_place(was, now), (was, now, p.ids() == a))
+        p.js("scrollBy(0,-40)")
+        p.g.wait_for_timeout(60)
+        check("and this check notices a jump of 40 pixels (%s)" % v, not same_place(was, p.spot()), p.spot())
+        p.js("scrollBy(0,40)")
+        p.g.wait_for_timeout(60)
         check("the opened story carries a mark (%s)" % v, p.js("i=>!!document.querySelector('.hm .uc[data-s=\"'+i+'\"] .rs0,.hm .uc[data-s=\"'+i+'\"] .mk')", sid))
         p.g.go_forward()
         p.g.wait_for_timeout(500)
@@ -226,6 +249,191 @@ def new_edition(b):
 
 
 @test
+def tried_again(b):
+    """UX-01: an edition counts as shown only when the open page has really been compared with it"""
+    def story(how):
+        p = P(b).go()
+        s = p.ids()[0]
+        f = p.get("/data/events/%d.json" % s)
+        p = P(b, w=390, h=800)
+        p.go("/story/%d" % s)                       # opened directly: this page does not know its edition
+        p.g.wait_for_timeout(3000)
+        p.js("scrollTo(0,500)")
+        p.newer()
+        now = p.over["/data/edition.json"]["t"]
+        k = "/data/events/%d.json" % s
+        p.over[k] = how
+        p.wake()
+        quiet = p.js("scrollY") == 500 and not p.js("document.querySelector('.ntc,.nab')") and p.js("!!document.querySelector('.art')")
+        p.wake()
+        p.over[k] = {**f, "correction": {"at": now, "en": "A number was wrong.", "hi": "एक संख्या गलत थी।"}, "rev": 1, "rev_at": now}
+        p.wake()                                    # the same edition as before
+        return p, quiet
+    for how in ("drop", 503):
+        p, quiet = story(how)
+        check("a story that could not be fetched (%s) stays as it is" % how, quiet)
+        check("and the same edition is compared again until it worked (%s)" % how, p.js("!!document.querySelector('.ntc')") and p.js("scrollY") == 500, p.js("document.querySelector('.flo').innerHTML"))
+        check("no errors", not p.errs, p.errs)
+        p.c.close()
+    for name, first in (("does not arrive", "drop"), ("still belongs to the earlier edition", None)):
+        p = P(b).go()
+        a = p.ids()
+        p.g.wait_for_timeout(2600)
+        p.js("document.querySelectorAll('.hm .uc')[6].scrollIntoView({block:'center'})")
+        was = p.spot()
+        old = p.get("/data/ui/feed.json")
+        new = p.newer(add_new)
+        p.over["/data/ui/feed.json"] = first or old
+        p.wake()
+        check("the new list %s: nothing is announced, nothing moves" % name, p.ids() == a and not p.js("document.querySelector('.nab')") and same_place(was, p.spot()), p.js("document.querySelector('.flo').innerHTML"))
+        p.over["/data/ui/feed.json"] = new
+        p.g.evaluate("dispatchEvent(new Event('online'))") if first else p.wake()
+        p.g.wait_for_timeout(900)
+        check("next time it is there, and is announced (%s)" % name, p.js("(document.querySelector('.nab')||{}).textContent") == "1 new story" and p.ids() == a, p.js("document.querySelector('.flo').innerHTML"))
+        p.js("document.querySelectorAll('.hm .uc')[6].click()")
+        p.g.wait_for_timeout(700)
+        p.g.go_back()
+        p.g.wait_for_timeout(1300)
+        check("the offer is made again after a story and Back (%s)" % name, p.js("(document.querySelector('.nab')||{}).textContent") == "1 new story" and same_place(was, p.spot(), 8), (was, p.spot(), p.js("document.querySelector('.flo').innerHTML")))
+        check("no errors", not p.errs, p.errs)
+        p.c.close()
+    p = P(b).go()                                   # the reader moves on while the answer is under way
+    p.g.wait_for_timeout(2600)
+    s = p.ids()[0]
+    p.newer(add_new)
+    hold = []
+    p.c.route("**/data/ui/feed.json", lambda r: hold.append(r))
+    p.js("""()=>{const o=Date.now;Date.now=()=>o()+70e3;document.dispatchEvent(new Event('visibilitychange'))}""")
+    p.g.wait_for_timeout(300)
+    p.js("i=>document.querySelector('.hm .uc[data-s=\"'+i+'\"]').click()", s)
+    p.g.wait_for_timeout(600)
+    p.c.unroute("**/data/ui/feed.json")
+    for r in hold:
+        r.abort()
+    p.g.wait_for_timeout(300)
+    p.g.go_back()
+    p.g.wait_for_timeout(1500)
+    check("a comparison the reader walked away from is done when they are back", NEW["i"] in p.ids() or p.js("!!document.querySelector('.nab')"), p.ids())
+    check("no errors", not p.errs, p.errs)
+    p.c.close()
+
+
+@test
+def availability(b):
+    """UX-03: live, gone, and not known are three different things, on every page and beyond the first sixty stories"""
+    p = P(b).go()
+    p.every = True
+    p.go("/national")
+    for _ in range(3):
+        p.js("document.querySelector('[data-a=more]').click()")
+        p.g.wait_for_timeout(500)
+    L = lambda: p.js("[...document.querySelectorAll('main a[data-s]')].map(n=>+n.dataset.s)")
+    a = L()
+    check("the page has more than sixty stories", len(a) > 75, len(a))
+    far, near, odd = a[72], a[30], a[65]
+    p.js("i=>document.querySelector('main a[data-s=\"'+i+'\"]').scrollIntoView({block:'center'})", a[40])
+    p.g.wait_for_timeout(200)
+    first = p.js("()=>{const n=[...document.querySelectorAll('main a[data-s]')].find(n=>n.getBoundingClientRect().bottom>110);return[+n.dataset.s,n.getBoundingClientRect().top]}")
+    p.newer()
+    p.over.update({"/data/events/%d.json" % far: 404, "/data/events/%d.json" % near: 410, "/data/events/%d.json" % odd: 503})
+    p.wake()
+    p.g.wait_for_timeout(700)
+    c = L()
+    check("a story that is gone leaves the list, also far down", far not in c and near not in c, (far in c, near in c))
+    check("one that gave no proper answer stays", odd in c and len(c) == len(a) - 2, (odd in c, len(a), len(c)))
+    t = p.js("i=>document.querySelector('main a[data-s=\"'+i+'\"]').getBoundingClientRect().top", first[0])
+    check("and the story at the top of the screen stays exactly there", abs(t - first[1]) < 3, (first, t))
+    p.over["/data/events/%d.json" % odd] = 404
+    p.wake()
+    p.g.wait_for_timeout(700)
+    check("it is asked about again, and goes once that is certain", odd not in L())
+    p.js("i=>document.querySelector('main a[data-s=\"'+i+'\"]').click()", a[40])
+    p.g.wait_for_timeout(700)
+    p.g.go_back()
+    p.g.wait_for_timeout(900)
+    check("Back shows none of them", not {far, near, odd} & set(L()), L()[:5])
+    p.js("document.querySelector('a[href=\"/national\"]')")
+    check("no errors", not p.errs, p.errs)
+    p.c.close()
+
+    p = P(b).go()                                   # the page of gaps, reached from inside the site
+    p.every = True
+    p.js("document.querySelector('a[href=\"/blindspot\"]').click()")
+    p.g.wait_for_timeout(900)
+    g = p.js("[...document.querySelectorAll('main a[data-s]')].map(n=>+n.dataset.s)")
+    p.newer()
+    m = p.get("/data/ui/gaps.json")
+    p.over["/data/ui/gaps.json"] = {**m, **{k: [r for r in m[k] if r["i"] != g[1]] for k in ("left", "right", "lim")}}
+    p.over["/data/events/%d.json" % g[1]] = 404
+    p.wake()
+    p.g.wait_for_timeout(500)
+    check("Coverage Gaps: a story that is gone leaves the page", g and g[1] not in p.js("[...document.querySelectorAll('main a[data-s]')].map(n=>+n.dataset.s)"), g[:4])
+    p.c.close()
+
+    p = P(b, w=390, h=800).go()                     # the stories below a story
+    a = p.ids()
+    p.js("i=>document.querySelector('.hm .uc[data-s=\"'+i+'\"]').click()", a[2])
+    p.g.wait_for_timeout(1000)
+    rel = p.js("[...document.querySelectorAll('[data-aft] a[data-s]')].map(n=>+n.dataset.s)")
+    p.every = True
+    p.newer()
+    if rel:
+        p.over["/data/events/%d.json" % rel[0]] = 404
+    p.wake()
+    p.g.wait_for_timeout(500)
+    check("related stories: one that is gone is taken away", rel and rel[0] not in p.js("[...document.querySelectorAll('[data-aft] a[data-s]')].map(n=>+n.dataset.s)"), rel)
+    check("the story itself stays", p.js("!!document.querySelector('.art')"))
+    for k in rel[1:3]:
+        p.over["/data/events/%d.json" % k] = "drop"
+    p.newer()
+    p.wake()
+    check("a failed request takes nothing away", set(rel[1:]) <= set(p.js("[...document.querySelectorAll('[data-aft] a[data-s]')].map(n=>+n.dataset.s)")), rel)
+    check("no errors", not p.errs, p.errs)
+    p.c.close()
+
+    p = P(b).go()                                   # the list says nothing about a story, its file answers: it keeps its place. No file answers: also
+    p.g.wait_for_timeout(2600)
+    a = p.ids()
+    p.js("document.querySelectorAll('.hm .uc')[8].scrollIntoView({block:'center'})")
+    p.newer(lambda f: f.update(rows=[r for r in f["rows"] if r["i"] not in (a[4], a[5])]))
+    p.over["/data/events/%d.json" % a[5]] = "drop"
+    p.wake()
+    check("left the list but not withdrawn, or not known: both keep their places", p.ids() == a, p.ids())
+    p.over["/data/events/%d.json" % a[5]] = 404
+    p.wake()
+    check("and the second goes as soon as it is certain", a[5] not in p.ids() and a[4] in p.ids() and len(p.ids()) == 12, p.ids())
+    p.newer()
+    p.over.pop("/data/events/%d.json" % a[5])
+    p.wake()
+    p.js("scrollTo(0,0)")
+    p.again(70)
+    check("no errors", not p.errs, p.errs)
+    p.c.close()
+
+
+@test
+def same_lead(b):
+    """UX-02 in the browser: readers with different habits, one main story"""
+    srv = P(b).go().ids()[0]
+    for name, opens, n in (("opens nothing", 0, 1), ("opens the first five", 5, 1), ("comes three times", 2, 3)):
+        p = P(b).go()
+        for _ in range(n):
+            d = p.mem()
+            for i in p.ids()[:opens]:
+                d["s"][str(i)] = {"n": 3, "at": int(time.time() * 1000), "o": int(time.time() * 1000), "r": int(time.time() * 1000), "p": 1, "rev": 0}
+            p.js("d=>localStorage['paksh:feed']=JSON.stringify(d)", d)
+            p.again(200)
+        check("a reader who %s has the edition's main story" % name, p.ids()[0] == srv, (p.ids()[0], srv))
+        p.c.close()
+    p = P(b).go()
+    p.newer(lambda f: f.update(top=f["rows"][5]["i"]))
+    top = p.over["/data/ui/feed.json"]["top"]
+    p.again(3)
+    check("a new edition's main story is there also for somebody who was here three minutes ago", p.ids()[0] == top and len(set(p.ids())) == 12, p.ids())
+    p.c.close()
+
+
+@test
 def withdrawn(b):
     for stable in (False, True):
         p = P(b, store={"paksh:group": "x"}).go()
@@ -242,6 +450,7 @@ def withdrawn(b):
         p.over["/data/events/%d.json" % gone] = 404
         more = [r for r in p.get("/data/ui/feed.json")["rows"] if r["i"] not in a and r["i"] != gone]
         home["rows"] = [r for r in home["rows"] if r["i"] != gone] + more[:1]
+        home["b"] = p.over["/data/edition.json"]["b"]
         p.over["/data/ui/home.json"] = home
         p.js("document.querySelectorAll('.hm .uc')[8].scrollIntoView({block:'center'})")
         p.g.wait_for_timeout(200)
@@ -374,6 +583,8 @@ def two_tabs(b):
 def install(b):
     def tick(p, n, far=21):
         p.js("""([n])=>{for(let i=0;i<n;i++)0}""", [n])
+    asks = '"install_invitation":true' in P(b).c.request.get(B + "/static/app.js").text()
+    print("  (this copy has the invitation switched %s)" % ("on" if asks else "off"))
     for v, l, w in (("D", "en", 390), ("A", "hi", 1280)):
         p = P(b, v, l, w=w, h=800)
         p.g.clock.install()
@@ -392,6 +603,14 @@ def install(b):
         p.g.clock.run_for(5000)
         if ENG == "firefox":      # the browser says it is a computer at every width, and Firefox there cannot install a site: nothing may be offered
             check("Firefox is not offered what it cannot do (%s)" % v, p.js("!document.querySelector('.inb')"))
+            continue
+        if not asks:            # its own switch: a minute of reading, on the homepage and on a story, and nobody is asked
+            for _ in range(30):
+                p.g.clock.run_for(1000)
+                p.js("dispatchEvent(new Event('wheel'))")
+            p.g.clock.run_for(5000)
+            check("switched off: nobody is invited after more than a minute of reading (%s %s)" % (v, l), p.js("!document.querySelector('.inb')&&!window.__asked"))
+            p.c.close()
             continue
         ok = p.js("!!document.querySelector('.inb')&&document.querySelector('.inb').getBoundingClientRect().top>=innerHeight")
         check("then it is placed below what is on the screen (%s %s)" % (v, l), ok, p.js("document.querySelector('.inb')?document.querySelector('.inb').getBoundingClientRect().top:'none'"))
@@ -427,6 +646,14 @@ def search(b):
         for q in (str(s0), "https://paksh.news/story/%d?utm_source=instagram" % s0, "paksh.news/story/%d" % s0, "#%d" % s0):
             p.go("/search?q=" + __import__("urllib.parse").parse.quote(q, safe=""), 700)
             check("%r finds the story itself (%s)" % (q[:45], l), p.js("i=>!!document.querySelector('[data-results] a[href=\"/story/'+i+'\"]')", s0), p.js("document.querySelector('[data-results]').innerText"))
+        old = next((i for i in range(1, 100) if p.c.request.head(B + "/data/events/%d.json" % i).status == 200), 0)
+        for q in (str(old), "%%23%d" % old, "https%%3A%%2F%%2Fpaksh.news%%2Fstory%%2F%d" % old) if old else ():
+            p.go("/search?q=" + q, 900)
+            check("an early story is found by its short number, %s (%s)" % (q[-12:], l), p.js("i=>!!document.querySelector('[data-results] .exa a[href=\"/story/'+i+'\"]')", old), p.js("document.querySelector('[data-results]').innerText")[:200])
+        p.over["/data/events/%d.json" % old] = 404
+        p.go("/search?q=%%23%d" % old, 700)
+        check("one that is no longer on the site is not shown by its number either (%s)" % l, p.js("!document.querySelector('[data-results] a[data-s]')"))
+        p.over.clear()
         p.go("/search?q=999999999", 900)
         check("an unknown number says so (%s)" % l, "999999999" in p.js("document.querySelector('[data-results]').innerText"))
         p.go("/search?q=" + "https%3A%2F%2Fexample.com%2Fstory%2F" + str(s0), 600)
@@ -520,18 +747,23 @@ def reading_place(b):
     p.go("/about")
     p.go("/story/%d" % s, 700)
     have = p.js("!!document.querySelector('.rsm')")
-    check("coming back to a half-read story offers the place", have or y < 200, (y, have))
+    n_p, left = p.js("document.querySelectorAll('.art [data-p]').length"), json.loads(p.js("localStorage['paksh:places']||'{}'")).get(str(s))
+    check("the paragraph where the reader stopped is kept, not the first one", n_p < 4 or left and 1 <= left[0] <= n_p, (y, left, n_p))
+    check("coming back to a half-read story offers the place, unless it is already on the screen", have or p.js("k=>{const n=document.querySelectorAll('.art [data-p]')[k];return !n||n.getBoundingClientRect().top<=innerHeight}", left[0] if left else 0), (y, have, left))
     if have:
         p.g.click(".rsm button")
         p.g.wait_for_timeout(1200)
-        check("and goes there", p.js("scrollY") > 60, p.js("scrollY"))
+        t = p.js("k=>{const r=document.querySelectorAll('.art [data-p]')[k].getBoundingClientRect();return[r.top,r.bottom,innerHeight]}", left[0])
+        check("and goes to that paragraph", t[1] > 0 and t[0] < t[2] and abs((t[0] + t[1]) / 2 - t[2] / 2) < t[2] * .3, t)
     p.js("()=>{const P=[...document.querySelectorAll('.art [data-p]')];P[2]&&P[2].scrollIntoView({block:'center'})}")
     p.g.wait_for_timeout(300)
-    k = p.js("()=>{const P=[...document.querySelectorAll('.art [data-p]')];const i=P.findIndex(n=>n.getBoundingClientRect().top>60);return i}")
+    was = p.spot()
+    k = p.js("()=>{const P=[...document.querySelectorAll('.art [data-p]')];const i=P.findIndex(n=>n.getBoundingClientRect().bottom>110);return i}")
+    t1 = p.js("k=>document.querySelectorAll('.art [data-p]')[k].getBoundingClientRect().top", k)
     p.js("document.querySelector('[data-a=lang]').click()")
     p.g.wait_for_timeout(700)
-    k2 = p.js("()=>{const P=[...document.querySelectorAll('.art [data-p]')];const i=P.findIndex(n=>n.getBoundingClientRect().top>60);return i}")
-    check("changing the language keeps the paragraph", abs(k - k2) <= 1, (k, k2))
+    t2 = p.js("k=>document.querySelectorAll('.art [data-p]')[k].getBoundingClientRect().top", k)
+    check("changing the language keeps the paragraph at its height", abs(max(-60, t1) - t2) <= 6, (k, t1, t2, was))
     check("no errors", not p.errs, p.errs)
     p.c.close()
 

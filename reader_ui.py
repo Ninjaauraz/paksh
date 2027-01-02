@@ -418,6 +418,8 @@ def _feed(R, d, home, order, again, by_id, left, right, lines, lines_row, allowe
     cand = order + again + gap
     f = reader_feed.feed_model([(e, R.row(e)) for e in cand], score, allowed, R.held, now, R.pins)
     f["t"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    # the main story of this edition, the same for every reader: feed.js puts it first before anything that depends on reading history
+    f["top"] = next((r["i"] for r in f["rows"] if home["rows"] and r["i"] == home["rows"][0]["i"]), 0)
     f["ld"] = home["rows"][0]["i"] if home.get("lead") else 0
     if home.get("lead"):
         f["lead"] = home["lead"]

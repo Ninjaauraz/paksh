@@ -4,7 +4,10 @@
    Importance is production's own homepage score, sent with each story in feed.json: this file never makes a second ranking.
    It reads only: that score, a story's age, its topic, whether it is world news, its developing story, and whether THIS reader has
    seen it. It never reads, stores or infers a side, a publication or a topic the reader prefers.
-   A story counts as live only when the list says so in so many words. Missing or unknown means no. */
+   The main story is not this file's choice: it is named by the edition (or is the most important one), and it is taken out first, before
+   Coverage Gaps or any place that reading history may fill. So every reader of one edition has the same main story.
+   A story counts as live only when the list says so in so many words. Missing or unknown means no: an unknown story may keep a place it
+   already has, but it is never given one. */
 const PINS={max:2};
 const valid = (p, now) => !!p && typeof p === 'object' && p.at <= now && p.until > now;
 const pinsOf = (all, now) => all.filter(s => valid(s.pin, now) && s.state === 'live' && s.pub <= now).sort((a, b) => a.pin.n - b.pin.n || b.pin.at - a.pin.at).slice(0, PINS.max);
@@ -17,8 +20,6 @@ const RULES = {
   major: .78,                                        // at or above this, opening a story may move it down, never off the page
   similar: .14,                                      // two stories may trade places only when this close in importance
   similarAsked: .2,                                  // the same, when the reader asks for more by refreshing
-  leadGap: .04,                                      // a new lead must beat the present one by this much
-  leadDay: .06,                                     // a new morning: yesterday's lead gives way only to a story this close to it, and then to the freshest such story
   reach: [[3, 14], [7, 22]],                         // places 2 to 4 take only the 14 most important stories, places 5 to 8 the 22 most important
   perSection: 4, perWorld: 6,                        // guidelines among the twelve places. One of the three most important stories, or a pin, may pass the international one
   newFor: 12,                                        // hours a story may be called New
@@ -52,7 +53,13 @@ class Feed {
     if (e.length > this.R.keepMax) e = e.sort((a, b) => b[1].at - a[1].at).slice(0, this.R.keepMax); this.m.s = Object.fromEntries(e);
     try { this.store.setItem(this.key, JSON.stringify(this.m)); return true; } catch (x) { return false; }
   }
-  set(stories) { this.all = stories; this.by = new Map(stories.map(s => [s.id, s])); }
+  /* top: the story this edition itself puts first */
+  set(stories, top) { this.all = stories; this.by = new Map(stories.map(s => [s.id, s])); if (top !== undefined) this.top = top; }
+  /* the main story. Reads the edition only: never what was seen, opened, saved or shown before */
+  leadOf() {
+    const t = this.by.get(this.top); if (t && t.state === 'live' && t.pub <= this.now()) return t;
+    return this.pool().sort((a, b) => (this.pin(a) || 9) - (this.pin(b) || 9) || this.imp(b) - this.imp(a) || b.at - a.at || b.id - a.id)[0];
+  }
 
   /* ---------- reading memory: a number, times and a revision. Never a headline, publication, topic or side ---------- */
   rec(id) { const s = this.by.get(id); return this.m.s[id] || (this.m.s[id] = { n: 0, at: this.now(), rev: s ? s.rev || 0 : 0 }); }
@@ -85,14 +92,14 @@ class Feed {
   pool(skip = []) { return this.all.filter(s => this.ok(s) && !skip.includes(s.id)); }
   fits(s, ids, out) { const on = ids.filter(i => i !== out).map(i => this.by.get(i)).filter(Boolean); return on.filter(x => x.sec === s.sec).length < this.R.perSection && (!s.world || this.isTop(s) || this.pin(s) || on.filter(x => x.world).length < this.R.perWorld) && !(s.line && on.some(x => x.line === s.line)); }
   gaps(old = [], keep) {
-    const side = d => { const p = this.all.filter(s => s.state === 'live' && s.pub <= this.now() && (Math.min(this.edt || Infinity, this.now()) - s.at) / H <= this.R.maxAgeLong), g = p.filter(s => s.gap === d && !(s.line && p.some(x => x !== s && x.line === s.line && this.imp(x) > this.imp(s)))).sort((a, b) => this.val(b) - this.val(a)), was = old.find(i => (this.by.get(i) || {}).gap === d); return keep && was && g.some(s => s.id === was) ? was : (g[0] || {}).id; };
+    const lead = (this.leadOf() || {}).id, side = d => { const p = this.all.filter(s => s.id !== lead && s.state === 'live' && s.pub <= this.now() && (Math.min(this.edt || Infinity, this.now()) - s.at) / H <= this.R.maxAgeLong), g = p.filter(s => s.gap === d && !(s.line && p.some(x => x !== s && x.line === s.line && this.imp(x) > this.imp(s)))).sort((a, b) => this.val(b) - this.val(a)), was = old.find(i => (this.by.get(i) || {}).gap === d); return keep && was && g.some(s => s.id === was) ? was : (g[0] || {}).id; };
     return [side(0), side(2)].filter(Boolean);                                                                              // always one missing on the Left and one missing on the Right, when both exist
   }
   why(id, slot, text) { this.log.push({ slot, id, why: text }); }
-  fresh(gaps, w, wasLead) {
-    const ids = [], p = this.pool(gaps), pins = p.filter(s => this.pin(s)).sort((a, b) => this.pin(a) - this.pin(b)), top = [...p].sort((a, b) => this.imp(b) - this.imp(a)), turn = wasLead && top[0] && top[0].id === wasLead && top.slice(1).filter(s => this.imp(s) >= this.imp(top[0]) - this.R.leadDay).sort((a, b) => b.at - a.at)[0], lead = pins[0] || turn || top[0]; if (!lead) return ids;
-    ids.push(lead.id); this.why(lead.id, 0, pins[0] ? 'pinned by an editor' : turn ? 'leads this morning' : 'most important');
-    for (const s of pins.slice(1)) { ids.push(s.id); this.why(s.id, ids.length - 1, 'pinned by an editor'); }
+  fresh(gaps, w) {
+    const ids = [], lead = this.leadOf(); if (!lead) return ids; const p = this.pool([...gaps, lead.id]), pins = p.filter(s => this.pin(s)).sort((a, b) => this.pin(a) - this.pin(b));
+    ids.push(lead.id); this.why(lead.id, 0, this.pin(lead) ? 'pinned by an editor' : 'the edition\'s main story');
+    for (const s of pins) { ids.push(s.id); this.why(s.id, ids.length - 1, 'pinned by an editor'); }
     const q = p.filter(s => !ids.includes(s.id)).sort((a, b) => this.val(b, w) - this.val(a, w));
     for (const strict of [true, false]) for (const s of q) { if (ids.length >= this.places) break; if (ids.includes(s.id) || strict && !this.fits(s, ids)) continue; ids.push(s.id); const t = this.state(s.id); this.why(s.id, ids.length - 1, !this.adaptive ? 'importance' : t.isNew ? 'new' : t.updated ? 'updated since opened' : !t.seen ? 'not seen yet' : 'still important'); }
     return ids;
@@ -118,14 +125,21 @@ class Feed {
       const from = ids.indexOf(s.id); if (from >= 0 && from <= 4) continue; const at = [1, 2, 3, 4].find(i => { const x = this.by.get(ids[i]); return x && !this.pin(x) && !this.isTop(x) && !this.state(x.id).updated && !(x.pub > since) && this.imp(s) >= this.imp(x) - this.R.similar; }); if (!at) continue;
       const out = ids[at]; if (from < 0 && !this.fits(s, ids, out)) continue; ids[at] = s.id; if (from >= 0) { ids[from] = out; this.why(out, from, 'moved down for an updated story'); } this.why(s.id, at, 'updated since opened'); } return ids;
   }
-  repair(ids, gaps) { for (let i = 0; i < ids.length; i++) { const s = this.by.get(ids[i]); if (s && s.state === 'live' && !gaps.includes(s.id)) continue; const c = this.pool([...gaps, ...ids]).filter(x => this.fits(x, ids, ids[i])).sort((a, b) => this.val(b) - this.val(a))[0]; if (c) { ids[i] = c.id; this.why(c.id, i, 'replaces a story that is no longer available'); } else ids.splice(i--, 1); } return ids; }
+  repair(ids, gaps) { for (let i = 0; i < ids.length; i++) { const s = this.by.get(ids[i]); if (s && (s.state === 'live' || s.state === 'unknown') && !gaps.includes(s.id)) continue; const c = this.pool([...gaps, ...ids]).filter(x => this.fits(x, ids, ids[i])).sort((a, b) => this.val(b) - this.val(a))[0]; if (c) { ids[i] = c.id; this.why(c.id, i, 'replaces a story that is no longer available'); } else ids.splice(i--, 1); } return ids; }
   lead(ids, gaps) {
-    ids = this.lead0(ids, gaps); const q = pinsOf(this.all, this.now())[1], i = q ? ids.indexOf(q.id) : 1; if (q && i !== 1 && i !== 0 && !gaps.includes(q.id) && this.ok(q)) { const out = ids[1]; ids[1] = q.id; if (i > 1) ids[i] = out; else if (ids.length > 2) ids[ids.length - 1] = out; this.why(q.id, 1, 'pinned by an editor'); } return ids;
+    ids = this.lead0(ids, gaps); const q = pinsOf(this.all, this.now())[1], i = q ? ids.indexOf(q.id) : 1; if (q && i !== 1 && i !== 0 && !gaps.includes(q.id) && this.ok(q)) { const out = ids[1]; ids[1] = q.id; if (i > 1) ids[i] = out; else if (ids.length > 2) ids[ids.length - 1] = out; this.why(q.id, 1, 'pinned by an editor'); } return this.fill(ids, gaps);
   }
+  /* the edition's main story to the first place, whatever was there. The one before it follows if it is still good; as few others as possible move */
   lead0(ids, gaps) {
-    const was = this.by.get(ids[0]); if (!was || this.pin(was) === 1) return ids; const c = this.pool(gaps).sort((a, b) => (this.pin(a) || 9) - (this.pin(b) || 9) || this.imp(b) - this.imp(a))[0]; if (!c || c.id === was.id || !(this.pin(c) || !this.ok(was) || this.imp(c) > this.imp(was) + this.R.leadGap)) return ids;
-    const from = ids.indexOf(c.id); ids[0] = c.id; this.why(c.id, 0, this.pin(c) ? 'pinned by an editor' : 'now the most important'); const old1 = ids[1]; ids[1] = was.id; if (from > 1) ids[from] = old1; this.why(was.id, 1, 'was the lead'); return ids;
+    const c = this.leadOf(), S = i => this.by.get(i) || {}; if (!c || ids[0] === c.id) return ids;
+    const was = S(ids[0]), twin = s => c.line && s.line === c.line, back = (was.state === 'unknown' || was.state === 'live' && this.ok(was)) && !gaps.includes(was.id) && !twin(was);
+    let L = [c.id, ...ids.slice(1).map(i => i === c.id || twin(S(i)) ? null : i)]; this.why(c.id, 0, this.pin(c) ? 'pinned by an editor' : 'the edition\'s main story');
+    if (back) { const k = L[1] && this.pin(S(L[1])) ? 2 : 1, out = L[k]; L[k] = was.id; this.why(was.id, k, 'was the main story'); if (out) { let h = L.indexOf(null); if (h < 0 && L.length < this.places) h = L.length; if (h < 0) for (h = L.length - 1; h > k && this.pin(S(L[h]));) h--; if (h > k) L[h] = out; } }
+    return this.fill(L.filter(Boolean), gaps);
   }
+  fill(ids, gaps) { while (ids.length < this.places) { const s = this.pool([...gaps, ...ids]).filter(x => this.fits(x, ids)).sort((a, b) => this.val(b) - this.val(a))[0]; if (!s) break; ids.push(s.id); } return ids; }
+  /* does the page show another main story than the present edition? */
+  due() { const f = this.m.f, l = this.leadOf(); return !!(f && l && f.ids[0] !== l.id); }
   share(min) { let r = 0; for (const [m, v] of this.R.steps) if (min >= m) r = v; return r; }
 
   /* ---------- arriving ----------
@@ -135,15 +149,15 @@ class Feed {
     const now = this.now(), f = this.m.f, away = f ? (now - f.left) / 6e4 : Infinity, day = dayOf(now, this.R); this.log = [];
     if (this.since === undefined) this.since = f ? f.cycle : 0; if (f && away >= 15 && how !== 'back') this.since = f.cycle;
     if (f && how === 'back') return this.done(f.ids, f.gaps, 'same', 'returned through history', f);
-    if (f && how === 'resume' && reading && away >= 15) { const r = this.done(f.ids, f.gaps, 'same', 'the reader was part way down', f); r.offer = this.waiting(); return r; }
+    if (f && how === 'resume' && reading) { const r = this.done(f.ids, f.gaps, 'same', 'the reader was part way down', f); r.offer = this.waiting(); return r; }
     const before = f ? f.ids : []; let ids, gaps, mode;
     if (!f) { gaps = this.gaps(); ids = this.fresh(gaps); mode = 'first'; }
-    else if (day !== f.day) { gaps = this.gaps(); ids = this.fresh(gaps, .08, this.adaptive && f.ids[0]); mode = 'daily'; }
-    else if (!this.adaptive) { const due = away >= 15; gaps = due ? this.gaps() : f.gaps; ids = due ? this.raise(this.fresh(gaps), gaps) : this.repair([...f.ids], gaps); mode = due ? 'editorial' : 'same'; }
+    else if (day !== f.day && away >= 15) { /* a new day begins at five in the morning, but not under somebody who was here a few minutes ago */ gaps = this.gaps(); ids = this.fresh(gaps, .08); mode = 'daily'; }
+    else if (!this.adaptive) { const due = away >= 15; gaps = due ? this.gaps() : this.gaps(f.gaps, true); ids = due ? this.raise(this.fresh(gaps), gaps) : this.lead(this.repair([...f.ids], gaps), gaps); mode = due ? 'editorial' : 'same'; }
     else {
       const s = this.share(away); gaps = s >= .4 ? this.gaps(f.gaps) : this.gaps(f.gaps, true); ids = this.repair([...f.ids], gaps);
-      if (s >= 1) { const keep = ids[0]; this.log = []; ids = this.fresh(gaps, .08); const k = this.by.get(keep); if (k && this.ok(k) && ids[0] !== keep && !this.pin(this.by.get(ids[0])) && this.imp(this.by.get(ids[0])) <= this.imp(k) + this.R.leadGap) { const i = ids.indexOf(keep), t = ids[0]; if (i > 0) { ids[i] = t; ids[0] = keep; } } mode = 'recomposed'; }
-      else if (s) { ids = this.raise(this.lead(ids, gaps), gaps); ids = this.rotate(ids, gaps, Math.round(s * (this.places - 1))); mode = 'rotated'; } else mode = 'same';
+      ids = this.lead(ids, gaps); if (s >= 1) { this.log = []; ids = this.fresh(gaps, .08); mode = 'recomposed'; }
+      else if (s) { ids = this.raise(ids, gaps); ids = this.rotate(ids, gaps, Math.round(s * (this.places - 1))); mode = 'rotated'; } else mode = 'same';
     }
     return this.done(ids, gaps, mode, '', f, before);
   }
@@ -162,9 +176,9 @@ class Feed {
   /* the reader asked: pull, the Home link at the top, or the "new stories" button. status: 'ok', 'fail' or 'offline' */
   refresh(status = 'ok') {
     const f = this.m.f; this.log = []; if (status !== 'ok') return { ...this.view, kind: status, n: 0, changed: [] };
-    const fr = this.fresher(), before = [...f.ids], since = f.cycle; let gaps = this.gaps(f.gaps, true), ids = this.repair([...f.ids], gaps), kind = 'none', n = 0;
+    const fr = this.fresher(), before = [...f.ids], since = f.cycle; let gaps = this.gaps(f.gaps, true), ids = this.lead(this.repair([...f.ids], gaps), gaps), kind = 'none', n = 0;
     if (fr.length) {
-      this.since = since; ids = this.raise(this.lead(ids, gaps), gaps, since); const add = fr.filter(s => !ids.includes(s.id)).sort((a, b) => this.imp(b) - this.imp(a)).slice(0, 6);
+      this.since = since; ids = this.raise(ids, gaps, since); const add = fr.filter(s => !ids.includes(s.id)).sort((a, b) => this.imp(b) - this.imp(a)).slice(0, 6);
       for (const s of add) { const at = ids.map((id, slot) => ({ id, slot, x: this.by.get(id) })).filter(o => o.slot > 0 && o.x && !this.pin(o.x) && !this.state(o.id).updated && !(o.x.pub > since) && !this.isTop(o.x) && !(this.imp(o.x) >= this.R.major) && this.imp(s) >= this.imp(o.x) - this.R.similar && this.fits(s, ids, o.id)).sort((a, b) => this.novelty(a.x) - this.novelty(b.x) || a.slot - b.slot)[0]; if (at) { ids[at.slot] = s.id; this.why(s.id, at.slot, 'new'); } }
       n = ids.filter(i => this.by.get(i).pub > since).length; kind = n ? 'new' : 'none';
     }

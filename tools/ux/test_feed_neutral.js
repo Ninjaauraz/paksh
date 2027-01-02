@@ -20,16 +20,16 @@ const run = (opens, of) => {
   let now = 0; const st = store(), leads = [], tilt = [], over = []; for (const v of visits) {
     now = v; const f = new Feed({ stories: week.filter(s => s.pub <= v), store: st, now: () => now }), r = f.arrive('open'), by = new Map(week.map(s => [s.id, s]));
     leads.push(r.ids[0]); tilt.push(r.ids.slice(0, 12).reduce((a, i) => a + of[by.get(i).k], 0) / r.ids.length);
-    const best = Math.max(...week.filter(s => s.pub <= v && f.ok(s) && !r.gaps.includes(s.id)).map(s => s.im)); over.push(best - by.get(r.ids[0]).im);
+    const best = Math.max(...week.filter(s => s.pub <= v && f.ok(s) && s.id !== undefined).map(s => s.im)); over.push(best - by.get(r.ids[0]).im);
     r.ids.forEach(i => f.seen(i)); r.ids.forEach(i => { if (opens(by.get(i))) { f.opened(i); f.progress(i, 1); } }); now += 6e5; f.leave(); }
   return { leads, tilt: tilt.reduce((a, b) => a + b, 0) / tilt.length, over: Math.max(...over) }; };
 const res = {}; for (const [name, opens] of Object.entries(habits)) res[name] = run(opens, side);
 const base = res.none.leads; let same = 0, all = 0;
-for (const [n, r] of Object.entries(res)) { r.leads.forEach((l, i) => { all++; same += l === base[i]; }); check(`${n}: the lead is never far below the most important story`, r.over <= RULES.leadDay + RULES.leadGap + 1e-9, r.over.toFixed(3)); check(`${n}: same lead as a reader who opens nothing`, r.leads.every((l, i) => l === base[i]), r.leads.map((l, i) => l === base[i] ? '' : i).filter(String).join(',')); }
+for (const [n, r] of Object.entries(res)) { r.leads.forEach((l, i) => { all++; same += l === base[i]; }); check(`${n}: the lead is the most important story`, r.over <= 1e-9, r.over.toFixed(3)); check(`${n}: same lead as a reader who opens nothing`, r.leads.every((l, i) => l === base[i]), r.leads.map((l, i) => l === base[i] ? '' : i).filter(String).join(',')); }
 const rs = Object.entries(res).filter(([n]) => n.startsWith('random')).map(([, r]) => r.tilt), lo = Math.min(...rs), hi = Math.max(...rs), L = res.left.tilt, R = res.right.tilt;
 console.log(`stories ${list.length}, visits ${visits.length} by ${Object.keys(res).length} readers; leads the same ${same} of ${all}`); console.log(`tilt of the page (-1 all Left, +1 all Right): opens only Left ${L.toFixed(4)}, only Right ${R.toFixed(4)}, nothing ${res.none.tilt.toFixed(4)}, random ${lo.toFixed(4)} to ${hi.toFixed(4)}`);
 check('opening one side does not bring more of it', L >= res.none.tilt - .01 && R <= res.none.tilt + .01, `${L} ${R}`); /* What was read gives way to what was not, so a reader of one side sees a little less of it. Is that politics, or the same for any mark? Deal the same marks out to other stories by chance, many times */
 const ids = list.map(s => s.id), chance = []; for (let n = 0; n < 60; n++) { const v = ids.map(i => side[i]); for (let i = v.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [v[i], v[j]] = [v[j], v[i]]; } const of = Object.fromEntries(ids.map((x, i) => [x, v[i]])); chance.push(run(s => of[s.k] < -.05, of).tilt - run(s => of[s.k] > .05, of).tilt); }
 chance.sort((a, b) => a - b); console.log(`difference between the two one-sided readers ${(L - R).toFixed(4)}; with the same marks dealt out by chance, 60 times: ${chance[0].toFixed(4)} to ${chance[59].toFixed(4)}, middle ${chance[30].toFixed(4)}`);
-check('a side moves the page no more than a mark dealt out by chance', L - R >= chance[1] - .005 && L - R <= chance[58] + .005, L - R);
+check('a side moves the page no more than a mark dealt out by chance', Math.abs(L - R) <= Math.max(Math.abs(chance[1]), Math.abs(chance[58])) + .005, L - R);      // less than chance is fine
 console.log(`${ok + bad} checks, ${bad} failed`); process.exit(bad ? 1 : 0);

@@ -288,13 +288,15 @@ async def open_story_and_back(t):
     y = await t.ev("(()=>{const n=[...document.querySelectorAll('main a[data-s]')].filter(z=>z.offsetParent)[5];n.scrollIntoView({block:'center'});return 0})()")
     await p.wait_for_timeout(400); y = await t.ev("scrollY")
     i = await t.ev("[...document.querySelectorAll('main a[data-s]')].filter(z=>z.offsetParent)[5].dataset.s")
-    await t.ev("addEventListener('click',()=>{window.__y=scrollY},{capture:true,once:true})")      # where the reader is when they leave
-    await t.tap("/story/%s" % i); y = await t.ev("window.__y")
+    top = "[...document.querySelectorAll('main a[data-s]')].filter(z=>z.offsetParent)[5].getBoundingClientRect().top"
+    await t.ev("addEventListener('click',()=>{window.__y=scrollY;window.__t=%s},{capture:true,once:true})" % top)      # where the reader is at the moment they leave
+    await t.tap("/story/%s" % i); y = await t.ev("window.__y"); at = await t.ev("window.__t")
     ev = json.loads(get("/data/events/%s.json" % i)[1])
     eq(await t.h1(), ev["title"], "headline"); assert ev["title"] in await p.title()
     eq(await t.ev("scrollY"), 0, "starts at the top"); assert await t.ev("document.activeElement.tagName") == "H1"
     await p.go_back(); await t.until("location.pathname==='/'"); await p.wait_for_timeout(500)
-    d = abs(await t.ev("scrollY") - y); assert d < 60, "position after Back is off by %d" % d
+    d = abs(await t.ev("scrollY") - y); assert y > 100 and d <= 6, "position after Back is off by %d (was %d)" % (d, y)
+    assert abs(await t.ev(top) - at) <= 6, "the story is at another height after Back"
     eq(await t.ev("document.activeElement.dataset.s"), str(i), "focus back on the story")
     await p.go_forward(); await t.until("location.pathname.startsWith('/story/')"); await p.wait_for_timeout(300)
     eq(await t.h1(), ev["title"], "Forward")
@@ -308,8 +310,8 @@ async def direct_story_and_reload(t):
     label = await p.locator(".bars").first.get_attribute("aria-label")
     for n, s in ((lc["left"], "Left"), (lc["center"], "Centre"), (lc["right"], "Right")):
         assert "%d %s" % (n, s) in label, label
-    await t.ev("scrollTo(0,900)"); await p.wait_for_timeout(300); await p.reload(); await t.ready(); await p.wait_for_timeout(400)
-    assert abs(await t.ev("scrollY") - 900) < 60, await t.ev("scrollY")
+    await t.ev("scrollTo(0,900)"); await p.wait_for_timeout(300); y0 = await t.ev("scrollY"); await p.reload(); await t.ready(); await p.wait_for_timeout(400)
+    assert y0 > 300 and abs(await t.ev("scrollY") - y0) <= 6, (y0, await t.ev("scrollY"))
     eq(await t.h1(), ev["title"], "after reload")
     await p.locator("[data-aft] a[data-s]").first.wait_for(state="attached")
 

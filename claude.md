@@ -113,12 +113,14 @@ Quick tour: static/ui/tour-main.js, tour-words.js, tour.css, joined by reader_ui
 for a reader who may still see it. Margin note by itself for first-time readers; Spotlight only from Settings. It never
 appears on deaths, violence or abuse (data-sens): quiet_stories.txt is where a person corrects that, one line a story.
 To take it away: remove tourMay() at the end of client.js and the button in V.settings, then export.
-Switches (features.json, read at build time, so a change needs an export): accounts_retired, install_invitation, freshness,
-rotation, instagram are on; analytics and experiment are off and need the owner's word. reader_ui.cut() takes a switched-off part
+Switches (features.json, read at build time, so a change needs an export): accounts_retired, freshness,
+rotation, instagram are on; install_invitation is off until the checks on real phones have passed (owner, 2 Jan 2027); analytics
+and experiment are off and need the owner's word. reader_ui.cut() takes a switched-off part
 out of the code between /*ACC[*/ or /*ANA[*/ marks.
 Returning readers: static/ui/feed.js (the rules; no side, publication or interest is ever read), install.js, engine.js (joins them
 to the page), next.css; reader_feed.py makes /data/ui/feed.json and /data/edition.json and lets nothing through that did not pass
-the publication gate. A story note that contradicts the counts is hidden there, never rewritten. Pins and boosts:
+the publication gate. The edition names one main story ("top" in feed.json), placed before anything that depends on a reader's
+history. When an open page asks for news and what it then does: docs/READER_UPDATES.md. A story note that contradicts the counts is hidden there, never rewritten. Pins and boosts:
 py homepage_pins.py (founder only, they end by themselves). Real later corrections: corrections_public.json.
 Confirmed Instagram posts only: instagram_posts.json. Private desk and counting: founder/README.md, never in _site.
 Account screens only (built when accounts_retired is false): React 18, SELF-HOSTED (static/vendor/), static/app.jsx, Tailwind built by the
