@@ -20,6 +20,7 @@ if /i "%~1"=="backup" goto backup
 if /i "%~1"=="export" goto export
 if /i "%~1"=="cycle" goto cycle
 if /i "%~1"=="live" goto live
+if /i "%~1"=="publish" goto publish
 echo Unknown command: %~1
 goto helpfail
 
@@ -81,11 +82,20 @@ py live.py --once
 goto end
 
 :live
-echo This collects news every 3 hours AND PUBLISHES each result to paksh.news.
+set HOST=%~2
+if "%HOST%"=="" set HOST=vercel
+if /i "%HOST%"=="both" set HOST=vercel,cloudflare
+echo This collects news every 3 hours AND PUBLISHES each result. Hosting: %HOST%
 set ANSWER=
 set /p ANSWER=Type PUBLISH to start, anything else to cancel: 
 if not "%ANSWER%"=="PUBLISH" echo Cancelled. Nothing was started. & endlocal & exit /b 1
-py live.py --deploy --every 180
+py live.py --deploy --every 180 --host "%HOST%"
+goto end
+
+:publish
+if "%~2"=="" py tools\cloudflare\publish.py& goto end
+if /i "%~2"=="go" py tools\cloudflare\publish.py --go& goto end
+py tools\cloudflare\publish.py %2 %3
 goto end
 
 :end
@@ -106,7 +116,14 @@ echo   .\paksh.bat test                    run every automated test on isolated 
 echo   .\paksh.bat export                  rebuild the site files from the database (no publishing)
 echo   .\paksh.bat backup                  take a checked copy of the database
 echo   .\paksh.bat cycle                   one full update, no publishing
-echo   .\paksh.bat live                    keep updating AND publishing every 3 hours (asks first)
+echo   .\paksh.bat live                    keep updating AND publishing every 3 hours (asks first), to Vercel
+echo   .\paksh.bat live cloudflare         the same, to Cloudflare only.   live both = to both
+echo   .\paksh.bat publish                 Cloudflare: build and check the last edition, send nothing
+echo   .\paksh.bat publish go              Cloudflare: the same, then put it on the website
+echo   .\paksh.bat publish status          Cloudflare: what is shown, what waits, how the last attempt went
+echo   .\paksh.bat publish back            Cloudflare: show the edition before this one again
+echo   .\paksh.bat publish old             Cloudflare: earlier uploads that can still be read
+echo   .\paksh.bat publish signin          Cloudflare: sign in once, in the browser
 echo   .\paksh.bat holds                   stories kept off the website, and why
 echo   .\paksh.bat hold 123 "reason"       keep story 123 off the website from the next build
 echo   .\paksh.bat release 123 "note"      put it back from the next build

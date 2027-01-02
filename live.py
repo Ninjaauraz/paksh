@@ -11,6 +11,8 @@ press Ctrl-C to stop.
     py live.py --every 15      # change cadence (minutes)
     py live.py --backfill 10   # upgrade up to N extractive events each cycle
     py live.py --once          # run a single cycle and exit (good for testing)
+    py live.py --deploy --host cloudflare           # publish to Cloudflare only (no GitHub, no Vercel)
+    py live.py --deploy --host vercel,cloudflare    # to both; one failing does not stop the other
 
 The Gemini key must live in your environment (or a .gitignored .env) - NEVER in
 this file or the repo. live.py only inherits whatever PAKSH_LLM_BACKEND /
@@ -36,6 +38,8 @@ import runlocked
 PY = sys.executable
 CYCLE_MIN = 12
 BACKFILL_N = 100
+HOSTS = ("vercel",)        # where --deploy publishes; --host changes it. Without --host all is as it always was
+ALL_HOSTS = ("vercel", "cloudflare")
 
 # Phase 21-fix (2026-09-23): live.py is Paksh's one production launcher (no scheduled
 # task or shortcut starts it - it is always run by hand in a terminal, per this
@@ -103,7 +107,7 @@ FAILURE_TAIL_LINES = 40
 
 
 def _run(args):
-    with timings.span(lambda: args[0].split(".")[0].replace("export_static", "export")) as s:
+    with timings.span(lambda: os.path.basename(args[0]).split(".")[0].replace("export_static", "export")) as s:
         rc = _run_program(args)
         s.exit(rc)
         return rc
@@ -232,6 +236,10 @@ def _deploy():
         return res
     res["commit_ok"] = True
 
+    if "vercel" not in HOSTS:             # the commit stays here: it says which edition this is, and lets an earlier one be found again
+        res["detail"] = "committed on this computer, not sent to GitHub"
+        return res
+
     # Never rewrite local history automatically: just detect whether the remote moved.
     timings.mark("git_compare")
     rc, _o, err = _git(git, ["fetch", "origin", branch], timeout=GIT_NET_TIMEOUT_S)
@@ -352,8 +360,16 @@ def cycle(deploy, backfill_n):
             with timings.span("publish"):
                 d = _deploy()
             timings.published(d)
-            if isinstance(d, dict) and not d.get("remote_ok"):
-                _log(f"  cycle finished WITHOUT a verified deploy ({d.get('detail')}).")
+            bad = []
+            if "vercel" in HOSTS and isinstance(d, dict) and not d.get("remote_ok"):
+                bad.append(f"vercel: {d.get('detail')}")
+            if "cloudflare" in HOSTS:     # its own checks, its own three attempts; whatever happens there, the next cycle goes on
+                if not d.get("commit_ok"):
+                    bad.append(f"cloudflare: not tried, {d.get('detail')}")
+                elif _run(["tools/cloudflare/publish.py", "--go"]) != 0:
+                    bad.append("cloudflare: see the lines above")
+            if bad:
+                _log(f"  cycle finished WITHOUT a verified deploy ({'; '.join(bad)}).")
                 return
         _log(f"  cycle completed in {time.monotonic()-started:.0f}s")
     finally:
@@ -367,6 +383,13 @@ def main():
     every, backfill_n = CYCLE_MIN, BACKFILL_N
     if "--every" in args:
         every = int(args[args.index("--every") + 1])
+    if "--host" in args:
+        global HOSTS
+        i = args.index("--host") + 1
+        HOSTS = tuple(h.strip().lower() for h in (args[i] if i < len(args) else "").split(",") if h.strip())
+        if not HOSTS or set(HOSTS) - set(ALL_HOSTS):
+            print("--host: one of, or both with a comma: " + ", ".join(ALL_HOSTS))
+            sys.exit(2)
     if "--backfill" in args:
         backfill_n = int(args[args.index("--backfill") + 1])
 
@@ -398,7 +421,7 @@ def main():
     backend = os.environ.get("PAKSH_LLM_BACKEND", "ollama")
     emb = os.environ.get("PAKSH_BACKEND", "ollama")
     _log(f"Paksh live: every {every} min | backfill {backfill_n}/cycle | "
-         f"deploy={deploy} | summaries={backend} | embeddings={emb}")
+         f"deploy={deploy}{' to ' + ' + '.join(HOSTS) if deploy else ''} | summaries={backend} | embeddings={emb}")
     if backend == "ollama":
         _log("NOTE: summary backend is OLLAMA (slow, ~80 min/cycle). "
              "Set PAKSH_LLM_BACKEND=pool (Groq/Gemini) for a fast cadence.")
