@@ -64,12 +64,12 @@ async function go(href,o){o=o||{};const u=new URL(href,location.href),rt=route(u
  const me=++gen,ed0=edNow();R.setAttribute('aria-busy','true');let m;
  try{m=await modelFor(rt,u.search)}catch(e){if(me!==gen)return;R.removeAttribute('aria-busy');if(e.status||navigator.onLine)location.assign(href);else{banner();toast(w('offl'))}return}
  if(me!==gen)return;R.removeAttribute('aria-busy');away1();snap();hist[cur.k]=cur;const i=(history.state&&history.state.i||0)+1,k=newKey(),was=cur;
- if(u.hash===HT)u.hash='';history.pushState({k,i},'',u.pathname+u.search+u.hash);cur={k,rt,m,ui:blank(),y:0,ed:ed0,at:Date.now()};if(rt.v==='search')cur.ui.q=u.searchParams.get('q')||'';
+ if(u.hash===HT)u.hash='';history.pushState({k,i},'',u.pathname+u.search+u.hash);cur={k,rt,m,ui:blank(),y:0,ed:rt.v==='home'&&m.b||ed0,at:Date.now()};if(rt.v==='search')cur.ui.q=u.searchParams.get('q')||'';
  morph(()=>{closeSheet(1);draw();scrollTo(0,0);R.classList.remove('sc-hid','sc-on');focusT();if(u.hash)jump(u.hash.slice(1));seen(was)},()=>rt.v==='story'&&was&&nameTile(rt.id));if(ED&&ed0&&ed0!==ED.b)checkE('open')}
 async function restore(st){const me=++gen,was=cur,ed0=edNow();let c=st&&hist[st.k];const rt=route(location.pathname);if(!rt){location.reload();return}
  if(!c){const s=st&&sess.get('paksh:h:'+st.k)||{};c={k:st&&st.k||newKey(),rt,ui:Object.assign(blank(),s.ui),y:s.y||0,r:s.r,f:s.f};if(!st)history.replaceState({k:c.k,i:0},'')}
  if(!c.m||c.m.html){try{c.m=await modelFor(rt,location.search,'back');c.ed=rt.v==='home'?'?'/* the page as it was left: still to be compared */:ed0;c.at=Date.now()}catch(e){if(me===gen)location.reload();return}if(c.ui.n)await fill(c,c.ui.n).catch(()=>{})}
- if(me!==gen)return;away1();if(was)hist[was.k]=was;/* a page kept in memory never shows a story that is known to be gone */if(c.rt.v==='story'&&gone.has(c.rt.id)){c.rt={v:'err'};c.m={code:'na'}}/* an offer the reader walked away from is made again */if(c.due){c.due=0;c.ed='?'}cur=c;const id=was&&was.rt.v==='story'?was.rt.id:0;
+ if(me!==gen)return;away1();if(was)hist[was.k]=was;/* a page kept in memory never shows a story that is known to be gone */if(c.rt.v==='story'&&gone.has(c.rt.id)){c.rt={v:'err'};c.m={code:'na'}}/* an offer the reader walked away from is made again */if(c.due){c.due=0;c.ed='?'}touched=Date.now();/* going back is something the reader does: nothing is exchanged under them */cur=c;const id=was&&was.rt.v==='story'?was.rt.id:0;
  morph(()=>{closeSheet(1);draw();place(c);if(id&&c.rt.v!=='story')nameTile(id);const vis=$$('a[href]',root).filter(z=>z.offsetParent&&(c.f?z.getAttribute('href')===c.f:id&&z.dataset.s==id)),t=vis.find(z=>{const r=z.getBoundingClientRect();return r.top>=-200&&r.top<innerHeight})||vis[0];t?t.focus({preventScroll:true}):focusT();seen(was,1)});if(FX.freshness&&ED&&c.ed!==ED.b)checkE('open')}
 /* leaving a page: what was read is written down */
 const away1=()=>{if(cur.rt.v==='home')leave();else keepPlace();floClear()};
@@ -283,14 +283,16 @@ addEventListener('pagehide',()=>{if(!cur)return;leave();keepPlace();snap()});add
  cur={k:st&&st.k||newKey(),rt:code?{v:'err'}:rt,m:code?{code}:{html:1},ui:Object.assign(blank(),old&&old.ui),y:0};if(!st||!st.k)history.replaceState({k:cur.k,i:0},'');if(rt.v==='search')cur.ui.q=sp.get('q')||'';
  if(sp.get('sent')==='1'&&FK[rt.v]){cur.ui.f={st:'ok'};try{sessionStorage.removeItem('paksh:form')}catch(e){}history.replaceState(history.state,'',location.pathname)}else{const f=sess.get('paksh:form');if(f&&f.v===rt.v&&FK[rt.v]){f.u.st='';cur.ui.f=f.u}}
  const hi=S.lang==='hi',full=hi||['settings','saved','search','privacy','corr','contact','ads'].includes(rt.v)&&!code||old&&(old.ui||{}).n>24||old&&(old.ui||{}).pq||old&&(old.ui||{}).pf;
- const back0=!!old;let ok=true,mine=null;
+ const back0=!!old;let ok=true,mine=null;if(FX.freshness&&fromHost())born=bootAt;
+ /* the homepage brings its edition along: that is an answer, nobody need ask */
+ if(FX.freshness&&rt.v==='home')try{learn(JSON.parse($('.hm',root).dataset.ed||'null'),fromHost())}catch(e){}
  /* a returning reader's homepage: pre.js kept the page hidden and asked for the short list. Too slow, and the page stays as the server made it */
  if(rt.v==='home'&&!code&&turns()&&F.m.f){try{const j=await window.__pf;if(j&&(R.classList.contains('wt')||hi)){mem.set('/data/ui/feed.json',{t:Date.now(),p:Promise.resolve(j)});mine=myHome(j,back0?'back':'open')}}catch(e){}if(mine)cur.m=mine}
  if(full&&!mine){try{const p=window.__pd&&await window.__pd,sub=/^(corr|contact)$/.test(rt.v);cur.m=code?{code,v:'err'}:p&&!sub?model(rt,p):await modelFor(rt,location.search);if(p&&rt.api)mem.set(rt.api,{t:Date.now(),p:Promise.resolve(p)});if(cur.ui.n)await fill(cur,cur.ui.n)}catch(e){ok=false;}}
  clearTimeout(window.__wt);if(mine||full&&ok)draw();else{if(hi&&!ok){S.lang='en';re();toast(X.hi.w('refF'),X.hi.w('retry'),()=>setLang('hi'))}dress()}R.classList.remove('wt','nojs');
  if(old)place(old);else if(location.hash)jump(location.hash.slice(1));$$('img',root).forEach(i=>{if(i.complete&&i.src&&(!i.naturalWidth&&i.offsetParent||poor(i)))bad(i)});
  if(cur.rt.v==='err'){const k=$('[data-keep]');if(k&&/^(404|410|400|403)$/.test(code||'404'))J('/data/ui/home.json').then(h=>{k.innerHTML=x().V.keep(h.rows.slice(0,6))}).catch(()=>{})}
- if(cur.rt.v==='home'){const h=$('.hm',root);if(h){ED0=h.dataset.b||'';cur.ed=back0?'?':ED0;adopt(onPage(),gapsOn(),+h.dataset.cl||0)}}
+ if(cur.rt.v==='home'){const h=$('.hm',root);if(h){ED0=h.dataset.b||'';const e=sh().e;if(e&&e.b===ED0&&e.v)ED=e;cur.ed=back0?'?':ED0;adopt(onPage(),gapsOn(),+h.dataset.cl||0)}}
  if(FX.freshness)setTimeout(()=>checkE('open'),2500);else if(cur.rt.v==='home')J('/data/freshness.json').then(f=>{cur.bt=f.built_at;const t=Date.parse(f.newest_event_at+'Z');if(Date.now()-t>36*36e5){fresh='old';banner()}}).catch(()=>{});
  /*NOANA[*//* counting is off: anything an earlier trial left in this browser is removed, and nothing is sent */['paksh:count','paksh:count:v','paksh:count:q','paksh:count:b','paksh:group'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});/*]NOANA*/start();seen(null,!!old);edT();tourMay()})();
 })();

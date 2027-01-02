@@ -60,6 +60,12 @@ class P:
         if k in s.over:
             o = s.over[k]
             return r.abort() if o == "drop" else r.fulfill(status=o, body="") if isinstance(o, int) else r.fulfill(status=200, body=json.dumps(o), content_type="application/json")
+        if k in ("/data/ui/live.json", "/data/ui/live-older.json"):      # the list of this edition, without the stories this test takes away
+            d = s.get(k)
+            if s.every:                                 # a light copy holds only some stories' files
+                d["ids"] = list(range(1 if "older" in k else d["from"], d["from"] if "older" in k else 60000))
+            no = {int(x[13:-5]) for x, o in s.over.items() if re.fullmatch(r"/data/events/\d+\.json", x) and not isinstance(o, dict)}
+            return r.fulfill(status=200, body=json.dumps({**d, "b": s.over.get("/data/edition.json", d)["b"] if isinstance(s.over.get("/data/edition.json", d), dict) else d["b"], "ids": [i for i in d["ids"] if i not in no]}), content_type="application/json")
         if s.every and re.fullmatch(r"/data/events/\d+\.json", k) and r.request.method == "HEAD":      # a light copy holds only some stories' files
             return r.fulfill(status=200, body="")
         r.continue_()
@@ -109,9 +115,9 @@ class P:
         s.js("([q,n])=>document.querySelectorAll(q)[n].click()", [sel, n])
         return was
 
-    def wake(s):
+    def wake(s, minutes=16):
         """the phone is unlocked after a while: the same events a browser sends"""
-        s.js("""()=>{const o=Date.now;const d=70e3;Date.now=()=>o()+d;document.dispatchEvent(new Event('visibilitychange'))}""")
+        s.js("""()=>{const o=Date.now;const d=""" + str(minutes * 60000) + """;Date.now=()=>o()+d;document.dispatchEvent(new Event('visibilitychange'))}""")
         s.g.wait_for_timeout(900)
 
 
@@ -529,7 +535,7 @@ def network(b):
     p = P(b)
     p.over["/data/edition.json"] = {**P(b).get("/data/edition.json"), "c": "2026-12-31T10:00:00Z", "s": "2026-12-31T10:00:00Z"}
     p.go()
-    p.g.wait_for_timeout(3000)
+    p.wake()
     check("a late edition says so, with its own time", p.js("!!document.querySelector('.ban')&&/\\d/.test(document.querySelector('.ban').textContent)"), p.js("(document.querySelector('.ban')||{}).textContent"))
     p.c.close()
 
@@ -542,11 +548,92 @@ def background(b):
     p.go()
     p.g.wait_for_timeout(3200)
     first = [u for u in n if "/data/" in u]
-    check("a first visit fetches one small file and no story list", [u.split("?")[0] for u in first] == ["/data/edition.json"], first)
+    check("a first visit fetches the page and no data at all", not first, first)
     n.clear()
     p.js("()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});const o=Date.now;Date.now=()=>o()+36e5}")
     p.g.wait_for_timeout(2500)
     check("nothing is asked while hidden", not [u for u in n if "/data/" in u], n)
+    p.c.close()
+
+
+@test
+def few_requests(b):
+    """INF-001: every request counts at the host. What an open page may ask for, and how often"""
+    def watch(g, n):
+        g.on("request", lambda r: n.append(r.url[len(B):].split("?")[0]) if r.url.startswith(B + "/data/") else None)
+    def later(p, g, minutes, event=None):
+        g.evaluate("([d,e])=>{const o=Date.now;Date.now=()=>o()+d;e==='online'?dispatchEvent(new Event(e)):document.dispatchEvent(new Event('visibilitychange'))}", [minutes * 60000, event])
+        g.wait_for_timeout(500)
+    ED = "/data/edition.json"
+    p, n = P(b), []
+    watch(p.g, n)
+    p.go()
+    p.g.wait_for_timeout(2700)
+    for _ in range(3):
+        later(p, p.g, 4)                                # four, eight, twelve minutes
+    later(p, p.g, 1, "online")
+    check("for fifteen minutes an open page asks for nothing, also on return and reconnection", not n, n)
+    later(p, p.g, 4)
+    check("then once; coming back also brings the list the order is made from, once", n == [ED, "/data/ui/feed.json"], n)
+    later(p, p.g, 1)
+    check("and not again a minute later", n.count(ED) == 1 and len(n) == 2, n)
+    q, m = p.page(), []                                 # a second tab, on a story, shares the answer
+    watch(q, m)
+    q.goto(B + "/story/%d" % p.ids()[0])
+    q.wait_for_timeout(2900)
+    later(p, q, 14)
+    check("a story page that has just been opened asks for nothing", ED not in m, m)
+    later(p, q, 8)
+    later(p, p.g, 16)
+    later(p, q, 13)
+    check("two open tabs share one answer", (n + m).count(ED) == 2, (n, m))
+    p.c.close()
+
+    for how, name in ((503, "an error"), ("drop", "no answer")):
+        p, n = P(b), []
+        watch(p.g, n)
+        p.go()
+        p.g.wait_for_timeout(2700)
+        p.over[ED] = how
+        seen = []
+        for minutes in (16, 10, 6, 20, 11, 31, 30):     # due; too early; 15 after it; too early; 30 after it; too early; 60 after it
+            n.clear()
+            later(p, p.g, minutes) if how == 503 else p.js("d=>{const o=Date.now;Date.now=()=>o()+d}", minutes * 60000)
+            if how == 503:
+                seen.append(n.count(ED))
+        if how == 503:
+            check("after %s it asks less often, not more: 15, 30, 60 minutes" % name, seen == [1, 0, 1, 0, 1, 0, 1], seen)
+        else:
+            later(p, p.g, 0)
+            n.clear()
+            p.over.clear()
+            later(p, p.g, 0, "online")
+            check("after %s it asks at once when the connection returns" % name, n.count(ED) == 1, n)
+        check("no errors", not p.errs, p.errs)
+        p.c.close()
+
+    p = P(b).go()                                       # a long list, a new edition: no question for each story
+    p.every = True
+    p.go("/national")
+    for _ in range(3):
+        p.js("document.querySelector('[data-a=more]').click()")
+        p.g.wait_for_timeout(400)
+    L = p.js("[...document.querySelectorAll('main a[data-s]')].map(n=>+n.dataset.s)")
+    n, heads = [], []
+    watch(p.g, n)
+    p.g.on("request", lambda r: heads.append(r.url[len(B):]) if r.method == "HEAD" else None)
+    p.newer()
+    p.over["/data/events/%d.json" % L[40]] = 404
+    p.wake()
+    check("with %d stories on the page a new edition costs at most five requests" % len(L), len(n) <= 5, n)
+    check("only the story that is missing is asked about by itself, and it goes", heads == ["/data/events/%d.json" % L[40]] and L[40] not in p.js("[...document.querySelectorAll('main a[data-s]')].map(n=>+n.dataset.s)"), heads)
+    p.over["/data/ui/live.json"] = 503
+    p.newer()
+    p.over["/data/ui/live.json"] = 503
+    heads.clear()
+    p.wake()
+    check("without that list nothing is taken away and nobody is asked one by one", not heads and len(p.js("[...document.querySelectorAll('main a[data-s]')]")) == len(L) - 1, heads)
+    check("no errors", not p.errs, p.errs)
     p.c.close()
 
 

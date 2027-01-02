@@ -430,6 +430,7 @@ def _feed(R, d, home, order, again, by_id, left, right, lines, lines_row, allowe
     f["b"] = hashlib.sha256(json.dumps([[r["i"], r["t"], r.get("rv"), r["p"], r["n"]] for r in f["rows"]] + [f["t"]], ensure_ascii=False).encode("utf-8")).hexdigest()[:12]
     home.update(b=f["b"], s=f["s"], c=f["c"])
     R.edition = {"b": f["b"], "t": f["t"], "s": f["s"], "c": d.get("collected") or "", "v": R.q}
+    home["ed"] = R.edition      # so that a page that has just arrived need not ask
     return f
 
 

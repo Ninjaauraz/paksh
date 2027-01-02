@@ -823,6 +823,18 @@ def _account_assets(fast=False):
         _build_tailwind()   # -> _site/static/tailwind.css (no cdn.tailwindcss.com at runtime)
 
 
+LIVE_NEWEST = 3000
+
+
+def _write_live_lists(edition):
+    """The numbers of the stories that are really in this website: the newest in one file, the others in a second. An open page looks here
+    which of its stories still exist, instead of asking for each one. It says nothing that the sitemap does not say."""
+    ids = sorted((int(f.stem) for f in (OUT / "data" / "events").glob("*.json") if f.stem.isdigit()), reverse=True)
+    first = ids[:LIVE_NEWEST][-1] if ids else 0
+    for name, part in (("live", ids[:LIVE_NEWEST]), ("live-older", ids[LIVE_NEWEST:])):
+        write_json(OUT / "data" / "ui" / (name + ".json"), {"b": edition, "from": first, "ids": part})
+
+
 def _write_reader_pages(reader, shell, d):
     """Write /data/ui/*.json and every page that is not a story. Also used by tools/ux/build_light.py, which makes a copy
     of the site from its own data files without the database."""
@@ -851,6 +863,7 @@ def _write_reader_pages(reader, shell, d):
     (OUT / "index.html").write_text(reader.page(_home_shell(shell, _hs), "home", made["home"], "/data/ui/home.json"), encoding="utf-8")
     _install_files()
     write_json(OUT / "data" / "edition.json", reader.edition)        # the small file an open page asks for, to know whether there is anything newer
+    _write_live_lists(reader.edition["b"])
     if FEATURES["accounts_retired"]:
         print("  reader pages: home and %d others" % n)
         return _section_list()

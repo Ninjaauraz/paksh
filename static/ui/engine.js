@@ -6,12 +6,12 @@ const LS=(()=>{try{return window.localStorage}catch(e){return null}})(),F=new Fe
 const hit=(k,v)=>{if(FX.analytics&&anl()&&window.PakshCount)window.PakshCount.hit(k,v)};
 /* What is known about a story: 'live' only when this edition's list or its own file said so; gone: its address answered 404 or 410; anything else,
    also every failed request, is 'unknown'. Unknown stories stay where they are and are asked about again: no answer is not a withdrawal. */
-const rows=new Map(),gone=new Map(),lost4=id=>gone.set(+id,ED?ED.b:'');const bootAt=Date.now();let FD=null,ED=null,ED0='',group=/*ANA[*/groupOf({on:FX.experiment,consent:LSg('paksh-consent-count')==='granted',store:(()=>{try{return localStorage}catch(e){return null}})(),ends:FX.exp_ends||0})||/*]ANA*/null,asking=0,touched=Date.now(),scrolled=0;
+const rows=new Map(),gone=new Map(),lost4=id=>{gone.set(+id,ED?ED.b:'');F.by.delete(+id);F.all=F.all.filter(s=>s.id!==+id)};const bootAt=Date.now();let FD=null,ED=null,ED0='',group=/*ANA[*/groupOf({on:FX.experiment,consent:LSg('paksh-consent-count')==='granted',store:(()=>{try{return localStorage}catch(e){return null}})(),ends:FX.exp_ends||0})||/*]ANA*/null,asking=0,touched=Date.now(),scrolled=0;
 const turns=()=>FX.rotation&&!!F.store&&F.m.on&&group!=='stable',ms=t=>t?Date.parse(/(?:Z|[+-]\d\d:\d\d)$/.test(t)?t:t+'Z')||0:0;
 const toS=r=>{const z=r.z||{},p=z.pin;return{id:r.i,state:z.st,im:z.im||0,at:(z.a||0)*6e4,pub:(z.c||0)*6e4,rev:r.rv||0,sec:r.k,world:!!z.wd,line:z.ln||'',gap:r.g,pin:p&&{n:p.n,kind:p.kind,at:p.at*6e4,until:p.until*6e4}}};
 /* what the marks need to know about a story that is not in the list */
 const know=(id,rev,st)=>{const s=F.by.get(id);if(!s)F.by.set(id,{id,rev:rev||0,pub:0,at:0,im:0,state:st||'unknown'});else if(st&&s.state==='unknown')s.state=st};
-function feedSet(j){if(!j||j.v!==1||!Array.isArray(j.rows))throw new Error('feed');FD=j;F.edt=ms(j.t)||Infinity;/* a later edition that lists a story again has the last word */j.rows.forEach(r=>{if(gone.has(r.i)&&gone.get(r.i)!==j.b&&ED&&j.b===ED.b)gone.delete(r.i)});j.rows=j.rows.filter(r=>r.z&&r.z.st==='live'&&!gone.has(r.i));j.rows.forEach(r=>rows.set(r.i,r));F.set(j.rows.map(toS),j.top||0);return j}
+function feedSet(j){if(!j||j.v!==1||!Array.isArray(j.rows))throw new Error('feed');FD=j;learn({b:j.b,t:j.t,s:j.s});F.edt=ms(j.t)||Infinity;/* a later edition that lists a story again has the last word */j.rows.forEach(r=>{if(gone.has(r.i)&&gone.get(r.i)!==j.b&&ED&&j.b===ED.b)gone.delete(r.i)});j.rows=j.rows.filter(r=>r.z&&r.z.st==='live'&&!gone.has(r.i));j.rows.forEach(r=>rows.set(r.i,r));F.set(j.rows.map(toS),j.top||0);return j}
 const loadFeed=o=>J('/data/ui/feed.json',o).then(feedSet);
 function homeM(v){const pick=L=>L.map(i=>rows.get(i)).filter(r=>r&&!gone.has(r.i)),R=pick(v.ids),ln=new Set(R.map(r=>(r.z||{}).ln));return{v:'home',rows:R,gaps:pick(v.gaps),lines:FD.lines.filter(l=>!ln.has(l.i)).slice(0,3),lead:R[0]&&R[0].i===FD.ld?FD.lead:undefined,more:1,b:FD.b,s:FD.s,c:FD.c}}
 /* the page as the server made it becomes this reader's page: nothing moves on a first visit */
@@ -50,25 +50,43 @@ function under(){const b=$$('.top,.t0,.tb').map(n=>n.getBoundingClientRect()).fi
 const floClear=()=>{fl={};floD()};
 
 /* ---- is there a newer edition? One small file is asked for; the long ones only when it says so ----
-   Checked when a page opens, every five minutes while it is visible, when the reader comes back to it, and when the connection returns.
+   Every request counts at the host, so as few as possible: a page that has just come from the host is itself the answer; after that every fifteen
+   minutes while it is visible, or on return and reconnection when the last answer is older than that. All tabs share one answer (paksh:ed).
+   After a failure 15, 30, then 60 minutes; sooner only when the connection returns and the failed request never reached the host.
    c.ed is the edition a page has really been compared with. It is set only after the comparison has finished; until then the same edition is tried
-   again (after one minute, then two, up to five; at once when the reader returns or the connection does). */
-const WAIT={tick:3e5,back:6e4,online:0,open:0};let checked=Date.now(),newSite=false,checking=null,tries=0,edSeen='';
+   again, by the same rule. */
+const WAIT=9e5,LATER=[15,30,60];let born=0,newSite=false,checking=null,edSeen='',shM={};
+const sh=()=>{let s=shM;try{s=JSON.parse(localStorage.getItem('paksh:ed')||'null')||shM}catch(e){}const t=Date.now();return s.at>t||s.tr>t?{e:s.e}:s};
+const shSet=o=>{shM=Object.assign({},sh(),o);try{localStorage.setItem('paksh:ed',JSON.stringify(shM))}catch(e){}};
+/* this edition was seen somewhere: in the page, in the list, or asked for. An older one never replaces a newer one */
+const learn=(e,now)=>{const s=sh();if(!e||!e.b)return;if(!s.e||e.b===s.e.b||ms(e.t)>=ms(s.e.t))shSet(Object.assign({e:Object.assign({},s.e&&s.e.b===e.b?s.e:{},e)},now?{at:Date.now(),n:0,busy:0}:{}))};
+const again=(f,why)=>{const d=Date.now()-f.tr;return d>=LATER[Math.min(f.n,3)-1]*6e4||!!f.na&&(why==='online'||why==='back'&&d>=6e4)};
+const due=(s,why)=>s.busy&&Date.now()-s.tr<15e3?false:s.n?again(s,why):Date.now()-Math.max(s.at||0,born)>=WAIT;
 const edNow=()=>ED?ED.b:ED0;
+/* was this page just fetched or confirmed by the host, not taken from the browser's own store? Where a browser does not tell: no */
+const fromHost=()=>{try{const n=performance.getEntriesByType('navigation')[0];return!!n&&n.type!=='back_forward'&&n.transferSize>0}catch(e){return false}};
 const idle=()=>scrollY<40&&!sheet&&!busy()&&Date.now()-touched>3000;
 const busy=()=>{const a=document.activeElement;return!!(tour&&tour.on)||!!(a&&a.matches&&a.matches('input,textarea,select'))};
-const pend=()=>tries>0||!!(ED&&cur.ed&&cur.ed!==ED.b);
 function checkE(why){if(!cur||!FX.freshness||document.hidden||!navigator.onLine)return Promise.resolve();if(checking)return checking;
- if(Date.now()-checked<(pend()?why==='tick'?Math.min(WAIT.tick,55e3*Math.max(1,tries)):0:WAIT[why]))return Promise.resolve();checked=Date.now();const c=cur;
- return checking=look().then(()=>{tries=0;hit('ask',1)},()=>{hit('ask',0);tries=Math.min(5,tries+1);/* quiet: nothing on the page is wrong, and it is tried again */}).finally(()=>{checking=null;if(cur!==c&&ED&&cur.ed!==ED.b)checkE('open')})}
+ const c=cur,s=sh(),e=s.e,q1=due(s,why),q2=!!e&&(c.ed?c.ed!==e.b:(s.at||0)>(c.at||bootAt)+3e4)&&(!c.cf||c.cf.b!==e.b||again(c.cf,why));
+ if(!q1&&!q2){if(e&&e.b!==edNow()){newest(e);edT();banner()}return Promise.resolve()}
+ return checking=look(q1).catch(()=>{/* quiet: nothing on the page is wrong, and it is tried again */}).finally(()=>{checking=null;if(cur!==c&&ED&&cur.ed&&cur.ed!==ED.b)checkE('open')})}
+const noAns=x=>!x.status&&(x.name==='TypeError'||x.name==='AbortError');
 /* this edition exists. That says nothing yet about the page that is open */
 function newest(e){const first=!edSeen;ED=e;if(e.v&&q&&e.v!==q)newSite=true;if(edSeen!==e.b){edSeen=e.b;if(!first||Date.now()-bootAt>3e4||ED0&&ED0!==e.b){mem.clear();if(window.PakshSearch&&PakshSearch.reset)PakshSearch.reset();hit('edition')}}}
-async function look(){const c=cur;if(!c.ed&&Date.now()-(c.at||bootAt)>3e4)c.ed='?';/* a page that was opened a while ago and does not know its edition is compared */
- const e=await J('/data/edition.json',{fresh:1,peek:1});if(!e||!e.b)throw new Error('edition');if(!c.ed)c.ed=e.b;newest(e);edT();banner();if(cur!==c||c.ed===e.b)return;if(await renew(c,e)!==false)c.ed=e.b}
+async function look(q1){const c=cur;if(!c.ed&&Date.now()-(c.at||bootAt)>3e4)c.ed='?';/* a page that was opened a while ago and does not know its edition is compared */
+ if(q1){shSet({tr:Date.now(),busy:1});try{const e=await J('/data/edition.json',{fresh:1,peek:1});if(!e||!e.b)throw new Error('edition');learn(e,1);hit('ask',1)}catch(x){shSet({busy:0,n:(sh().n||0)+1,na:noAns(x)?1:0});hit('ask',0);if(!sh().e)throw x}}
+ const e=sh().e;if(!c.ed)c.ed=e.b;newest(e);edT();banner();if(cur!==c||c.ed===e.b)return;
+ try{if(await renew(c,e)!==false){c.ed=e.b;c.cf=0}}catch(x){c.cf={b:e.b,n:(c.cf&&c.cf.b===e.b?c.cf.n:0)+1,tr:Date.now(),na:noAns(x)||x.na?1:0};throw x}}
 const edT=()=>{const n=$('[data-edt]',root),s=ms((cur.m&&cur.m.s)||($('.hm',root)||{dataset:{}}).dataset.e);if(n)n.textContent=s?w('edn').replace('{t}',clock(s)):''};
 /* which of these stories are really gone? Asked one by one, twelve at a time, so no list of withdrawn stories has to be published. sure: every one answered */
 async function ask1(i){try{const r=await fetch('/data/events/'+i+'.json',{method:'HEAD',cache:'no-cache',signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});return r.ok?'live':r.status===404||r.status===410?'gone':'unknown'}catch(e){return'unknown'}}
-async function goneOf(L){const G=[];let sure=true;L=[...new Set(L)];for(let n=0;n<L.length;n+=12){const a=L.slice(n,n+12),s=await Promise.all(a.map(ask1));a.forEach((i,k)=>{if(s[k]==='gone'){lost4(i);G.push(i)}else{know(i,0,s[k]);if(s[k]!=='live')sure=false}});if(s.every(z=>z==='unknown')){L.slice(n+12).forEach(i=>know(i,0));return{G,sure:false}}}return{G,sure}}
+/* which stories exist in this edition: the newest 3,000 in one file, older ones in a second that is fetched only when such a story is on the page.
+   Only a story that is missing there is asked about at its own address, and only 404 or 410 from there takes it away. */
+const LV={};
+async function exist(k){if(LV[k]&&ED&&LV[k].b===ED.b)return LV[k];const j=await J('/data/ui/'+k+'.json',{fresh:1,peek:1});if(!j||!Array.isArray(j.ids)||ED&&j.b!==ED.b)throw new Error('not this edition');return LV[k]={b:j.b,from:j.from,s:new Set(j.ids)}}
+async function goneOf(L){const G=[];let sure=true,na=0;L=[...new Set(L)];if(!L.length)return{G,sure};let A;try{const n=await exist('live'),o=L.some(i=>i<n.from)?await exist('live-older'):null;A=L.filter(i=>!(i<n.from?o:n).s.has(i))}catch(x){L.forEach(i=>know(i,0));return{G,sure:false,na:noAns(x)}}
+ L.forEach(i=>A.includes(i)||know(i,0,'live'));for(let n=0;n<A.length;n+=12){const a=A.slice(n,n+12),s=await Promise.all(a.map(ask1));a.forEach((i,k)=>{if(s[k]==='gone'){lost4(i);G.push(i)}else{know(i,0,s[k]);if(s[k]!=='live')sure=false}});if(s.every(z=>z==='unknown')){A.slice(n+12).forEach(i=>know(i,0));return{G,sure:false}}}return{G,sure}}
 /* rows of stories that are gone are never drawn from memory. On the two storyline pages the numbers belong to storylines, and Saved says itself that one is gone */
 const sieve=m=>{if(m&&gone.size&&!['lines','saved'].includes(m.v))['rows','left','right','lim','gaps','lead','e'].forEach(k=>{if(Array.isArray(m[k])&&m[k].some(r=>r&&gone.has(r.i)))m[k]=m[k].filter(r=>!r||!gone.has(r.i))});return m};
 const sorry=()=>{throw new Error('not every answer came')},tiles=()=>$$('a[data-s]',root).map(n=>+n.dataset.s);
@@ -76,11 +94,11 @@ const sorry=()=>{throw new Error('not every answer came')},tiles=()=>$$('a[data-
 async function rowsFor(L){await Promise.all(L.filter(i=>!rows.has(i)&&!gone.has(i)).map(i=>J('/data/events/'+i+'.json').then(j=>rows.set(i,rowOf(j)),()=>{})));return L.every(i=>rows.has(i)||gone.has(i))}
 const offer=(c,t,f)=>{c.due=1;note('nab',{t,f})};
 /* compares the open page with this edition. Resolves when that is done, false when the reader has gone elsewhere, and fails when it could not be finished */
-async function renew(c,e){const v=c.rt.v;if(v==='home')return renewHome(c,e);if(v==='story')return renewStory(c);if(v==='saved')return savedPage();if(v==='err')return;
- const here=tiles();if(!here.length)return;let j=null;if(c.rt.api&&['nat','inl','sec','topic','pub','gaps','line'].includes(v)){j=model(c.rt,await J(c.rt.api,{fresh:1}));if(cur!==c)return false}
+async function renew(c,e){const v=c.rt.v;if(v==='home')return renewHome(c,e);if(v==='story')return renewStory(c);if(v==='err')return;
+ const here=tiles();if(!here.length)return;if(v==='saved'){const{G,sure}=await goneOf(here);if(cur!==c)return false;if(G.length){G.forEach(i=>mem.delete('/data/events/'+i+'.json'));await savedPage()}if(!sure)sorry();return}let j=null;if(c.rt.api&&['nat','inl','sec','topic','pub','gaps','line'].includes(v)){j=model(c.rt,await J(c.rt.api,{fresh:1}));if(cur!==c)return false}
  const now=j?['rows','left','right','lim','e'].flatMap(k=>(j[k]||[]).map(r=>r.i)):[],{G,sure}=await goneOf(here.filter(i=>!now.includes(i)));if(cur!==c)return false;
  if(G.length)hold(()=>$$('a[data-s]',root).forEach(n=>G.includes(+n.dataset.s)&&(n.closest('li')||n).remove()));sieve(c.m);if(now.some(i=>!here.includes(i)&&!gone.has(i)))offer(c,w('upd'),()=>{refresh().then(()=>scrollTo(0,0))});if(!sure)sorry()}
-async function renewHome(c,e){const shown=onPage(),gs=gapsOn(),rvs=new Map($$('.hm [data-s]',root).map(n=>[+n.dataset.s,[n.dataset.rv||'',($('.hd',n)||n).textContent]])),j=await loadFeed({fresh:1});if(cur!==c)return false;if(e&&j.b!==e.b)throw new Error('the list is of another edition');
+async function renewHome(c,e){const shown=onPage(),gs=gapsOn(),rvs=new Map($$('.hm [data-s]',root).map(n=>[+n.dataset.s,[n.dataset.rv||'',($('.hd',n)||n).textContent]])),j=FD&&e&&FD.b===e.b?FD:await loadFeed({fresh:1});if(cur!==c)return false;if(e&&j.b!==e.b)throw new Error('the list is of another edition');
  const miss=[...shown,...gs].filter(i=>!FD.rows.some(r=>r.i===i)),{G,sure}=await goneOf(miss);if(cur!==c)return false;
  if(!turns()||!F.m.f){/* the editorial order for everybody */const m=await J('/data/ui/home.json',{fresh:1});if(cur!==c)return false;if(e&&m.b!==e.b)throw new Error('the page is of another edition');sieve(m);if(G.length||idle()){const now=idle();if(now){c.m=Object.assign({v:'home'},m);draw()}else{c.m=Object.assign({v:'home'},m);const by=new Map(m.rows.map(r=>[r.i,r])),more=m.rows.filter(r=>!shown.includes(r.i));c.m.rows=shown.map(i=>G.includes(i)?more.shift():by.get(i)||rows.get(i)).filter(Boolean);if(c.m.rows.length>=shown.length-G.length)hold(draw)}}if(onPage().join()!==m.rows.map(r=>r.i).join()&&(m.rows.some(r=>!onPage().includes(r.i))||onPage()[0]!==m.rows[0].i))offer(c,w('upd'),()=>{refresh().then(()=>scrollTo(0,0))});if(!sure)sorry();return}
  F.m.f.ids=shown.length?shown:F.m.f.ids;F.m.f.gaps=gs;let ids=shown,gaps=gs;if(G.length){gaps=gs.some(i=>G.includes(i))?F.gaps(gs.filter(i=>!G.includes(i)),true):gs;ids=F.repair([...shown],gaps);if(G.includes(shown[0]))ids=F.lead(ids,gaps)}
@@ -97,7 +115,7 @@ async function renewStory(c){const a=$('.art',root);if(!a)return;let j;try{j=awa
 let fl0='';
 function withdraw(c,st){mem.clear();floClear();closeSheet(1);delete places.m[c.rt.id];c.rt={v:'err'};c.m={code:st===410?'wd':'na'};draw();scrollTo(0,0);focusT();hit('gone')}
 /* the reader asked: the button at the end, the Home link at the top of the page, or pulling down. Resolves to what was found */
-async function ask(quiet){if(asking)return{kind:'busy'};asking=1;const c=cur;let st=navigator.onLine?'ok':'offline',whole=false;fl.nab=0;floD();try{if(st==='ok')try{const e=await J('/data/edition.json',{fresh:1,peek:1});newest(e);checked=Date.now();whole=(await loadFeed({fresh:1})).b===e.b}catch(e){st=navigator.onLine?'fail':'offline'}
+async function ask(quiet){if(asking)return{kind:'busy'};asking=1;const c=cur;let st=navigator.onLine?'ok':'offline',whole=false;fl.nab=0;floD();try{if(st==='ok')try{const e=await J('/data/edition.json',{fresh:1,peek:1});learn(e,1);newest(e);whole=(FD&&FD.b===e.b?FD:await loadFeed({fresh:1})).b===e.b}catch(e){st=navigator.onLine?'fail':'offline'}
   if(cur!==c)return{kind:'none'};if(st!=='ok'){if(!quiet)toast(w(st));return{kind:st}}
   if(!turns()||!F.m.f){const was=onPage().join(),m=await J('/data/ui/home.json',{fresh:1});if(cur!==c)return{kind:'none'};c.m=Object.assign({v:'home'},m);if(ED&&m.b===ED.b)c.ed=ED.b;c.due=0;const ch=m.rows.map(r=>r.i).join()!==was;if(ch){draw();scrollTo(0,0)}if(!quiet)toast(ch?w('tRef'):w('none').replace('{t}',clock(Date.now())));return{kind:ch?'updated':'none'}}
   const miss=[...onPage(),...gapsOn()].filter(i=>!FD.rows.some(r=>r.i===i));if(miss.length&&!(await goneOf(miss)).sure)whole=false;if(cur!==c)return{kind:'none'};await rowsFor([...onPage(),...gapsOn()]);if(cur!==c)return{kind:'none'};

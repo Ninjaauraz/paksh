@@ -60,7 +60,7 @@ const foot=v=>`<footer class="ft"><p class="hd">${W('foot')}</p><div class="fg">
 const V={};
 /* ---- homepage ---- */
 V.home=m=>{const R=m.rows,S=(...n)=>n.map(i=>R[i]?uc(R[i],i,'s'+i,{first:i===0}):'').join(''),G=m.gaps||[],gE=!G.length;
-return `<main class="hm" id="main"${m.b?` data-b="${esc(m.b)}" data-e="${esc(m.s||'')}" data-cl="${esc(m.c||'')}"`:''}><div class="g1"><h1 class="logo" tabindex="-1" data-focus>${W('paksh')}</h1>${S(0,1,2,3)}</div>${m.lead?`<div class="mj" data-l="${R[0]?R[0].i:0}">${m.lead.map(ent).join('')}</div>`:''}${R.length>4?rail('g2',S(4,5,6,7),'g2','',0):''}
+return `<main class="hm" id="main"${m.b?` data-b="${esc(m.b)}" data-e="${esc(m.s||'')}" data-cl="${esc(m.c||'')}"${m.ed?` data-ed="${esc(JSON.stringify(m.ed))}"`:''}`:''}><div class="g1"><h1 class="logo" tabindex="-1" data-focus>${W('paksh')}</h1>${S(0,1,2,3)}</div>${m.lead?`<div class="mj" data-l="${R[0]?R[0].i:0}">${m.lead.map(ent).join('')}</div>`:''}${R.length>4?rail('g2',S(4,5,6,7),'g2','',0):''}
 ${gE?`<section class="gs gs0"><div class="hx"><h2 class="hd">${W('gaps')}</h2><p>${W('eGap')}</p></div></section>`:`<section class="gs"><div class="hx"><h2 class="hd">${W('gaps')}</h2><p>${W('gapsX')}</p>${inf}</div><div class="g5">${G.map((r,i)=>gp(r,i?6:4,i?'':'lo')).join('')}</div><a class="all" href="/blindspot">${W('allG')}</a></section>`}
 ${m.lines&&m.lines.length?rail('dev',m.lines.map(dv).join(''),'dvr',w('lines')):''}<div class="g3">${S(8,9,10,11)}</div>
 ${rail('secs',tabs('home'),'scr',w('secs'))}
