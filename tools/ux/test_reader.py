@@ -350,7 +350,7 @@ async def search_and_restore(t):
     n = await p.locator(".srl a").nth(2).get_attribute("href"); await p.locator(".srl a").nth(2).click()
     await t.until("location.pathname.startsWith('/story/')"); await p.wait_for_timeout(300)
     await p.go_back(); await p.locator(".srl a").nth(2).wait_for()
-    eq(await p.input_value(".sq input"), "supreme court", "words kept"); eq(await p.locator(".srl a").nth(2).get_attribute("href"), n, "same results")
+    eq(await p.input_value(".sq input"), "supreme court", "words kept"); await t.until("(document.querySelectorAll('.srl a')[2]||{getAttribute(){}}).getAttribute('href')==='%s'" % n, timeout=5000)      # same results, once the older half of the list has come too
     await p.fill(".sq input", "zzqqxxyy"); await p.locator("[data-results] .em").wait_for()
 
 
