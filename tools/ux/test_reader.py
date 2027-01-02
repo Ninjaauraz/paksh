@@ -288,13 +288,15 @@ async def open_story_and_back(t):
     y = await t.ev("(()=>{const n=[...document.querySelectorAll('main a[data-s]')].filter(z=>z.offsetParent)[5];n.scrollIntoView({block:'center'});return 0})()")
     await p.wait_for_timeout(400); y = await t.ev("scrollY")
     i = await t.ev("[...document.querySelectorAll('main a[data-s]')].filter(z=>z.offsetParent)[5].dataset.s")
-    await t.ev("addEventListener('click',()=>{window.__y=scrollY},{capture:true,once:true})")      # where the reader is when they leave
-    await t.tap("/story/%s" % i); y = await t.ev("window.__y")
+    top = "[...document.querySelectorAll('main a[data-s]')].filter(z=>z.offsetParent)[5].getBoundingClientRect().top"
+    await t.ev("addEventListener('click',()=>{window.__y=scrollY;window.__t=%s},{capture:true,once:true})" % top)      # where the reader is at the moment they leave
+    await t.tap("/story/%s" % i); y = await t.ev("window.__y"); at = await t.ev("window.__t")
     ev = json.loads(get("/data/events/%s.json" % i)[1])
     eq(await t.h1(), ev["title"], "headline"); assert ev["title"] in await p.title()
     eq(await t.ev("scrollY"), 0, "starts at the top"); assert await t.ev("document.activeElement.tagName") == "H1"
     await p.go_back(); await t.until("location.pathname==='/'"); await p.wait_for_timeout(500)
-    d = abs(await t.ev("scrollY") - y); assert d < 60, "position after Back is off by %d" % d
+    d = abs(await t.ev("scrollY") - y); assert y > 100 and d <= 6, "position after Back is off by %d (was %d)" % (d, y)
+    assert abs(await t.ev(top) - at) <= 6, "the story is at another height after Back"
     eq(await t.ev("document.activeElement.dataset.s"), str(i), "focus back on the story")
     await p.go_forward(); await t.until("location.pathname.startsWith('/story/')"); await p.wait_for_timeout(300)
     eq(await t.h1(), ev["title"], "Forward")
@@ -308,8 +310,8 @@ async def direct_story_and_reload(t):
     label = await p.locator(".bars").first.get_attribute("aria-label")
     for n, s in ((lc["left"], "Left"), (lc["center"], "Centre"), (lc["right"], "Right")):
         assert "%d %s" % (n, s) in label, label
-    await t.ev("scrollTo(0,900)"); await p.wait_for_timeout(300); await p.reload(); await t.ready(); await p.wait_for_timeout(400)
-    assert abs(await t.ev("scrollY") - 900) < 60, await t.ev("scrollY")
+    await t.ev("scrollTo(0,900)"); await p.wait_for_timeout(300); y0 = await t.ev("scrollY"); await p.reload(); await t.ready(); await p.wait_for_timeout(400)
+    assert y0 > 300 and abs(await t.ev("scrollY") - y0) <= 6, (y0, await t.ev("scrollY"))
     eq(await t.h1(), ev["title"], "after reload")
     await p.locator("[data-aft] a[data-s]").first.wait_for(state="attached")
 
@@ -348,7 +350,7 @@ async def search_and_restore(t):
     n = await p.locator(".srl a").nth(2).get_attribute("href"); await p.locator(".srl a").nth(2).click()
     await t.until("location.pathname.startsWith('/story/')"); await p.wait_for_timeout(300)
     await p.go_back(); await p.locator(".srl a").nth(2).wait_for()
-    eq(await p.input_value(".sq input"), "supreme court", "words kept"); eq(await p.locator(".srl a").nth(2).get_attribute("href"), n, "same results")
+    eq(await p.input_value(".sq input"), "supreme court", "words kept"); await t.until("(document.querySelectorAll('.srl a')[2]||{getAttribute(){}}).getAttribute('href')==='%s'" % n, timeout=5000)      # same results, once the older half of the list has come too
     await p.fill(".sq input", "zzqqxxyy"); await p.locator("[data-results] .em").wait_for()
 
 
@@ -625,12 +627,13 @@ async def paksh_as_an_app(t):
     eq([x["@type"] for x in ld["@graph"]], ["WebSite", "NewsMediaOrganization"], "names for search engines")
     for lang in ("en", "hi"):
         p = await t.open("/settings", w=390, store={"lang": lang})
-        n = "document.querySelector('.insN').textContent"
-        eq(await t.ev(n), "", "nothing said before it is asked")
-        await p.locator("[data-a=install]").click(); await t.until(n + "!==''")
+        eq(await p.locator(".ins0").count(), 0, "nothing said before it is asked")
+        await p.locator('[data-a=sheet][data-x=inst]:visible').click(); await p.locator(".sheet p" if p.context.browser.browser_type.name == "firefox" else ".sheet .ins0 li").first.wait_for()       # Firefox on a computer cannot install a site, and the sheet says so
+    if p.context.browser.browser_type.name != "chromium":       # only Chromium browsers give a page this question; the others get steps, seen above
+        return
     # a browser that can install: the button opens the browser's own question, once, and nothing opens by itself
     await t.ev("()=>{window.asked=0;const e=new Event('beforeinstallprompt',{cancelable:true});e.prompt=async()=>{asked++};e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e);window.stopped=e.defaultPrevented}")
-    eq(await t.ev("[asked,stopped]"), [0, True], "not by itself"); await p.locator("[data-a=install]").click(); await t.until("asked===1")
+    eq(await t.ev("[asked,stopped]"), [0, True], "not by itself"); await p.keyboard.press("Escape"); await p.locator('[data-a=sheet][data-x=inst]:visible').click(); await p.locator(".sheet [data-a=install]").click(); await t.until("asked===1")
 
 
 @check
@@ -823,8 +826,10 @@ async def holds_unknown_and_old_addresses(t):
         for i in HELD:
             eq(get("/story/%d" % i)[0], 404, "held story %d" % i); eq(get("/data/events/%d.json" % i)[0], 404)
         for u in ("/", "/national", "/international", "/topics", "/section/economy", "/topic/Politics", "/topic/Crime%20%26%20Law", "/all-topics", "/story/%d" % PHOTO, "/storylines", "/blindspot", "/search?q=x",
-                  "/saved", "/sources", "/sources/The%20Hindu", "/sources/The%20Telegraph%20(India)", "/sources/The%20Telegraph%20%28India%29", "/about", "/method", "/corrections", "/contact", "/privacy", "/support", "/advertise", "/settings", "/login", "/lens", "/my-paksh"):
+                  "/saved", "/sources", "/sources/The%20Hindu", "/sources/The%20Telegraph%20(India)", "/sources/The%20Telegraph%20%28India%29", "/about", "/method", "/corrections", "/contact", "/privacy", "/support", "/advertise", "/settings", *(("/instagram",) if get("/data/ui/instagram.json")[0] == 200 else ())):
             eq(get(u)[0], 200, u)
+        for u in ("/login", "/account", "/lens", "/my-paksh"):
+            eq(get(u)[0], 200 if get("/account.html")[0] == 200 else 410, u)
     for u in ("/nothing-here", "/story/999999999", "/story/%d" % HELD[0], "/sources/Nobody", "/section/nope", "/topic/Nope"):
         eq(get(u)[0], 404, u)
     r = await p.goto(B + "/story/%d" % HELD[0]); eq(r.status, 404); await t.ready(); eq(await p.locator(".erv h1").count(), 1, "error page"); assert "noindex" in (await p.locator('meta[name="robots"]').get_attribute("content"))
@@ -855,6 +860,11 @@ async def measurement(t):
     asked = []
     p = await t.open("/"); p.on("request", lambda r: asked.append(r.url))
     await t.tap("/story/%d" % SID); assert not [u for u in asked if "_vercel" in u] and not await t.ev("!!window.va"), "nothing before consent"
+    if '"analytics":true' not in await t.ev("fetch('/static/app.js').then(r=>r.text())"):      # counting is off: no switch, and an old yes counts for nothing
+        await t.ev("localStorage.setItem('paksh-consent','granted')"); await p.reload(); await t.go("/privacy"); await p.wait_for_timeout(300)
+        assert not await p.locator("[data-a=consent][data-x=a]").count(), "no switch for something that is off"
+        await t.tap("/", "#root"); await p.wait_for_timeout(1000)
+        assert not [u for u in asked if "_vercel" in u] and not await t.ev("!!window.va"), "an old yes counts for nothing"; return
     await t.go("/privacy"); await t.act("consent", "a"); await t.ev("window.__pt=[]"); await p.wait_for_timeout(200)
     assert [u for u in asked if "_vercel/insights" in u], "loads after consent"
     new = HOME["rows"][1]["i"]; await t.tap("/", "#root"); await t.tap("/story/%d" % new); await p.wait_for_timeout(1500)

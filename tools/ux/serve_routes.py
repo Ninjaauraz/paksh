@@ -31,7 +31,8 @@ def rules():
     R += [{"src": "/%s/?$" % s, "dest": "/%s.html" % s, "check": True} for s in X.HUB_PAGES]
     R += [{"src": "/section/([^/]+)/?$", "dest": "/section/$1.html", "check": True}, *reader_ui.publication_routes(X.SOURCES),
           {"src": "/storyline/([^/]+)/?$", "dest": "/storyline/$1.html", "check": True}, {"src": "/(%s)/?$" % "|".join(X.PRIVATE_PAGES), "dest": "/$1.html"},
-          {"src": "/(%s)/?$" % "|".join(X.APP_ONLY_ROUTES), "dest": "/account.html"}, {"src": "/(.*)", "status": 404, "dest": "/404.html"}]
+          *([{"src": "/(%s)/?$" % "|".join(X.APP_ONLY_ROUTES), "dest": "/account.html"}] if X.APP_ONLY_ROUTES else []),
+          *([{"src": "/(%s)/?$" % "|".join(X.RETIRED_ROUTES), "status": 410, "dest": "/retired.html"}] if X.RETIRED_ROUTES else []), {"src": "/(.*)", "status": 404, "dest": "/404.html"}]
     return R
 
 
