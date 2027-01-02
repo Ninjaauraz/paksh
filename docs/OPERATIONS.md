@@ -60,7 +60,8 @@ publishing* means: the checks in `publish_guard.py` found nothing in that minute
 Ordinary updates need no permission: a new website built by the unchanged public program, with the present editors' lists. More blocked
 pictures, quiet stories or holds need none either. Everything else waits for the owner: program, settings (`features.json`), instructions,
 merges, and a line taken out of a list. `live.py` asks `publish_guard.py` before each commit and each push; when it refuses, `live_log.txt`
-says `NOT PUBLISHED` and why, and the website stays as it was. Also refused: GitHub not reachable, the public hold list not readable, a hold
+says `NOT PUBLISHED` and why, and the website stays as it was. The same rules hold for Cloudflare (`docs/CLOUDFLARE.md`). Also refused: a host that
+does not say what it shows, the public hold list not readable, a hold
 that vanished, a held story anywhere in the site, a site that is unfinished, changed after its export or built from another program.
 
 ### Releasing a change of the program (the only way)
@@ -69,10 +70,11 @@ that vanished, a held story anywhere in the site, a site that is unfinished, cha
 3. After a finished update press Ctrl+C in the loop's window. Nothing may run: `.\paksh.bat status`.
 4. Merge the branch into `main` on this computer. **Do not push.**
 5. `.\paksh.bat approve-release`. Read the list of commits; type PUBLISH.
-6. `py live.py --publish`: one export, all checks, one push with program and website together. So readers never see half a release.
-7. Look at paksh.news. Then start the loop again: `.\paksh.bat live`, and watch one whole update.
+6. `.\paksh.bat publish release`: one export, all checks, one upload to Cloudflare. So readers never see half a release.
+   (For Vercel instead: `py publish_guard.py approve vercel`, then `py live.py --publish`.)
+7. Look at www.paksh.news. Then start the loop again: `.\paksh.bat live cloudflare`, and watch one whole update.
 
-An approval is for that version on top of that public version. Any later commit, a day gone by, or its use ends it.
+An approval is for that version on top of what Cloudflare shows at that moment. Any later commit, a day gone by, or its use ends it.
 Never push by hand or from GitHub Desktop: that goes past every check here.
 **Going back:** first a switch in `features.json`; otherwise `git revert` on `main` (for a merge: `git revert -m 1 COMMIT`). Then steps 5 to 7.
 Never an old `_site` and never Vercel's Instant Rollback: they bring back withdrawn stories and uncorrected texts.
