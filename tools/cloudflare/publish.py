@@ -522,8 +522,14 @@ def back(names=False):
         f = BACK / "data/host.json"
         f.unlink()                                            # a second name for the same file exists; do not write into it
         f.write_text(json.dumps(mark), encoding="utf-8")
+        # open pages believe only an edition with a later time; without this they would stay on the one that is taken back
+        f, again = BACK / "data/edition.json", ""
+        if f.is_file():
+            again, e = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), json.loads(f.read_text(encoding="utf-8"))
+            f.unlink()
+            f.write_text(json.dumps(dict(e, t=again)), encoding="utf-8")
         seal = guard.site_state(BACK)
-        run(HERE / "check.py", SITE, BACK, PAKSH_EDITION=mark["edition"], PAKSH_WITHOUT=",".join(map(str, sorted(r["out"]))))
+        run(HERE / "check.py", SITE, BACK, PAKSH_AGAIN=again, PAKSH_EDITION=mark["edition"], PAKSH_WITHOUT=",".join(map(str, sorted(r["out"]))))
         run(HERE / "private_check.py", BACK)
         if on_hold() - ids or guard.site_state(BACK) != seal:
             raise Stop("a new hold arrived, or the prepared files were changed; start again")

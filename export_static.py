@@ -1484,7 +1484,7 @@ def _export():
         raise SystemExit(f"[FATAL] {e}")
 
     (ROOT / publish_guard.RECEIPT).unlink(missing_ok=True)      # until this build is finished and in place, nothing may be published
-    source = _source_state()
+    source, lists = _source_state(), publish_guard.lists_state(ROOT)
     init_db()
 
     # Build into a scratch directory, never the live `_site`, so a failure at ANY stage
@@ -2088,7 +2088,7 @@ def _export():
     if _source_state() != source:
         print("  ! the program was changed while the site was being built: the site is in place, but will not be published. Export again.")
         source = None
-    publish_guard.write_receipt(ROOT, source, OUT.name)
+    publish_guard.write_receipt(ROOT, source, OUT.name, lists)
     timings.mark(None)
     timings.count("export.stories", lambda: len(events))
 

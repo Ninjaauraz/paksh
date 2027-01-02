@@ -190,7 +190,7 @@ def main(site, out):
     # 3) addresses: what the host's rules say, for the few that are not plain files
     sec = next(r["headers"] for r in routes if r["src"] == "/(.*)" and r.get("continue"))
     cache = [(r["src"], r["headers"]) for r in routes if r.get("continue") and r["src"].startswith("/static/") and not r.get("has")]
-    table = []
+    table, ended = [], []
     for r in routes[next(i for i, r in enumerate(routes) if r.get("handle") == "filesystem") + 1:]:
         s = r["src"]
         if s.startswith("/topic/"):
@@ -202,6 +202,11 @@ def main(site, out):
             table.append([s, r["dest"][:-5], 200, ""])
         elif s.startswith("/source/"):
             table.append([s, "", r["status"], r["headers"]["Location"]])
+        elif r.get("status") == 410:          # reader accounts ended: one short page that says so, never the old account program
+            if not (site / r["dest"].lstrip("/")).is_file():
+                stop("the page for ended addresses is missing: " + r["dest"])
+            table.append([s, r["dest"][:-5], 410, ""])
+            ended = re.search(r"\(([^)]*)\)", s)[1].split("|")
         elif s.startswith("/(login"):
             for a in re.search(r"\(([^)]*)\)", s)[1].split("|"):
                 if a != "account":
@@ -213,7 +218,7 @@ def main(site, out):
             stop("worker.js changed: " + slot)
         w = w.replace(a, json.dumps(v, ensure_ascii=False))
     (tmp / "_worker.js").write_text(w, encoding="utf-8", newline="\n")
-    (tmp / "_routes.json").write_text(json.dumps({"version": 1, "exclude": [a + str(n) + "*" for n in near for a in ("/story/", "/data/events/")], "include": ["/story/*", "/data/events/*", "/topic/*", "/sources/*", "/source/*", "/robots.txt"] + sorted(big)}), encoding="utf-8", newline="\n")
+    (tmp / "_routes.json").write_text(json.dumps({"version": 1, "exclude": [a + str(n) + "*" for n in near for a in ("/story/", "/data/events/")], "include": ["/story/*", "/data/events/*", "/topic/*", "/sources/*", "/source/*", "/robots.txt"] + [a for e in ended for a in ("/" + e, "/" + e + "/")] + sorted(big)}), encoding="utf-8", newline="\n")
     home = sorted((site / "static/og/v3").glob("home-*.jpg"))
     if len(home) != 1:
         stop("the branded card was not found")

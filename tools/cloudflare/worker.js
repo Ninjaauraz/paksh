@@ -88,7 +88,7 @@ async function answer(req, env) {
     if (location) return new Response(null, { status, headers: head(url, { Location: location }) });
     if (!dest) return status === 404 ? missing(req, env, url) : new Response(null, { status, headers: head(url, {}) });
     const r = await file(env, url, dest);
-    if (r) return new Response(req.method === 'HEAD' ? null : await r.arrayBuffer(), { headers: head(url, { 'Content-Type': TYPES.html, ETag: r.headers.get('ETag') || '' }) });
+    if (r) return new Response(req.method === 'HEAD' ? null : await r.arrayBuffer(), { status, headers: head(url, { 'Content-Type': TYPES.html, ...(status === 200 ? { ETag: r.headers.get('ETag') || '' } : {}) }) });
   }
   return missing(req, env, url);
 }

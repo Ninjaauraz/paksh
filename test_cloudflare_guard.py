@@ -147,6 +147,7 @@ def main():
     put(".gitignore", ".release-approved\n.release-history.jsonl\n.site-receipt.json*\n.holds-known.json*\n.pipeline.lock*\n")
     for n in ("404.html", "account.html", "robots.txt", "sitemap.xml", "static/app.js", "static/og/v3/home-1.jpg", "static/og/v3/30050-ab.jpg"):
         put("_site/" + n, "content of " + n)
+    put("_site/data/edition.json", json.dumps({"b": "abc", "t": "2026-01-01T00:00:00Z", "v": "1"}))
     put("_site/vercel.json", json.dumps({"routes": [{"src": "/(.*)", "headers": {"X-Frame-Options": "DENY"}, "continue": True}, {"handle": "filesystem"}]}))
     holds([29506])
     commit("program")
@@ -271,6 +272,8 @@ def going_back(first):
     check("two good editions are kept", update() == 0 and P.BEFORE.exists())
     was = P.read(P.BEFORE / "data/host.json")["edition"]
     check("nothing left, nothing changed: the edition before is shown", go("back") == 0 and P.shown()["edition"] == was, lines)
+    e = P.read(P.BACK / "data/edition.json") or P.read(P.SHOWN / "data/edition.json")
+    check("open pages can believe it: the same edition with the time of today", e.get("b") == "abc" and e.get("t", "") > "2026-12", [str(e)])
     check("then the next update goes on without a question", update() == 0 and P.shown()["edition"] == git("rev-parse", "HEAD"), lines)
     del STORIES[30050]
     STORIES[30051] = "Story with a corrected headline"

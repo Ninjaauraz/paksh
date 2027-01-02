@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 from build import MAX_FILES, held_now, name      # noqa: E402
 from publish_guard import own_file      # noqa: E402
 EDITION = os.environ.get("PAKSH_EDITION") or "HEAD"
+AGAIN = os.environ.get("PAKSH_AGAIN") or ""
 WITHOUT = {int(i) for i in os.environ.get("PAKSH_WITHOUT", "").split(",") if i}
 MADE = {"_worker.js", "_headers", "_redirects", "_routes.json", "data/host.json"}      # written by build.py and publish.py themselves
 HELD = held_now(SITE)
@@ -67,6 +68,9 @@ def others(files):
         p = here.get(n) or here.get(big)
         raw = None if p is None else p.read_bytes() if n in here else gzip.decompress(p.read_bytes())
         used.add(n if n in here else big)
+        if raw is not None and src == "data/edition.json" and AGAIN:      # going back: only its time may be another (publish.py, back)
+            was = subprocess.run(["git", "--no-optional-locks", "-C", str(SITE), "cat-file", "blob", git[src]], capture_output=True).stdout if git[src] else (SITE / src).read_bytes()
+            return None if json.loads(raw) == dict(json.loads(was), t=AGAIN) else "%s differs" % src
         return "%s is missing" % src if raw is None else None if same(raw, src, None if git[src] is None else git) else "%s differs" % src
     used = set()
     with ThreadPoolExecutor(8) as ex:
@@ -197,7 +201,7 @@ def served(ids):
     for p in (SITE / "storyline").glob("*.html"):
         L.append(("/storyline/" + p.stem, "storyline/" + p.name))
     L += [("/" if p.stem == "index" else "/" + p.stem, p.name) for p in SITE.glob("*.html") if p.stem != "404"]
-    L += [("/" + a, "account.html") for a in ("login", "lens", "my-paksh")] + [("/" + p.name, p.name) for p in SITE.iterdir() if p.suffix in (".xml", ".txt", ".ico", ".webmanifest")]
+    L += [("/" + a, "account.html") for a in ("login", "lens", "my-paksh") if (SITE / "account.html").is_file()] + [("/" + p.name, p.name) for p in SITE.iterdir() if p.suffix in (".xml", ".txt", ".ico", ".webmanifest")]
     L += [("/" + p.relative_to(SITE).as_posix(), p.relative_to(SITE).as_posix()) for d in ("data", "data/ui", "data/topics", "data/storylines", "rss") for p in (SITE / d).iterdir() if p.is_file()]
     gone = ["/story/999999999", "/story/abc", "/story/0", "/story/01", "/data/events/999999999.json", "/nothing-here", "/section/nope", "/topic/Nope", "/sources/Nobody", "/storyline/nope", "/api/events", "/_worker.js"] + ["/story/" + h for h in HELD] + ["/data/events/%s.json" % h for h in HELD]
     with ThreadPoolExecutor(8) as ex:

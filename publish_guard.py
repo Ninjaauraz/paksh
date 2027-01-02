@@ -330,9 +330,18 @@ def site_state(site):
     return {"files": n, "digest": h.hexdigest()}
 
 
-def write_receipt(root=ROOT, source=None, site="_site"):
-    """The last thing a finished export does. `source` is what source_state() said when the export began."""
-    d = dict(site_state(Path(root) / site), source=source, at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+def lists_state(root=ROOT):
+    """The editors' lists that change what readers see. Line ends do not count."""
+    h = hashlib.sha256()
+    for n in ("editorial_holds.json", "photos_blocked.txt", "photos_checked.txt", "quiet_stories.txt"):
+        p = Path(root) / n
+        h.update(n.encode() + b"\0" + (p.read_bytes().replace(b"\r\n", b"\n") if p.exists() else b"none") + b"\0")
+    return h.hexdigest()
+
+
+def write_receipt(root=ROOT, source=None, site="_site", lists=None):
+    """The last thing a finished export does. `source` is what source_state() said when the export began, `lists` what lists_state() said then."""
+    d = dict(site_state(Path(root) / site), source=source, lists=lists or lists_state(root), at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
     t = Path(root) / (RECEIPT + ".new")
     t.write_text(json.dumps(d), encoding="utf-8")
     t.replace(Path(root) / RECEIPT)
@@ -344,13 +353,15 @@ def receipt_problems(root=ROOT):
         return ["the website folder is only partly replaced; the next export puts it right"]
     try:
         d = json.loads((root / RECEIPT).read_text(encoding="utf-8"))
-        files, digest, source = d["files"], d["digest"], d["source"]
+        files, digest, source, lists = d["files"], d["digest"], d["source"], d["lists"]
     except (OSError, ValueError, KeyError, TypeError):
         return ["there is no record of a finished export of this website; export again"]
     if not (root / "_site").is_dir() or site_state(root / "_site") != {"files": files, "digest": digest}:
         return ["the website folder was changed after the export that finished it; export again"]
     if source != source_state(root):
         return ["the website was built from another version of the program; export again"]
+    if lists != lists_state(root):
+        return ["a hold, a blocked picture or another editor's list was changed after the website was built; export again"]
     return []
 
 
