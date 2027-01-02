@@ -35,4 +35,9 @@ for (const [name, top] of [['the edition names its main story', 3], ['it does no
 { const L = [...plain(), mk(50, .5, { pin: { n: 1, kind: 'breaking', at: T0 - H, until: T0 + H } })]; check('an editor’s pin leads for everybody', [[], [50], [1, 2]].every(o => { const s = mem(); visit(L, s, T0, o); return visit(L, s, T0 + 20 * 6e4, []).ids[0] === 50; }));
   const st = mem(); visit(plain(), st, T0, []); const M = plain().slice(1), r = visit(M, st, T0 + 2 * 6e4, [], 'open', 1); check('a main story that is no longer listed is replaced by the next, for everybody', r.ids[0] === 2 && visit(M, mem(), T0 + 2 * 6e4, [], 'open', 1).ids[0] === 2 && !r.ids.includes(1), r.ids);
   const U = plain(); U[0].state = 'unknown'; check('a story nobody can vouch for never leads', visit(U, mem(), T0, [], 'open', 1).ids[0] === 2); }
+/* 5. the promise about turns: after 15, 30 and 60 minutes at most 20, 35 and 60 per cent of the eleven places below the main story change */
+for (const [min, most] of [[16, 2], [31, 4], [70, 7]]) { let worst = 0, some = 0;
+  for (let w = 0; w < 200; w++) { const L = [...Array(45)].map((_, i) => mk(i + 1, .42 + .45 * rnd(), { gap: [0, 2, 1, 1][i % 4], sec: 's' + Math.floor(rnd() * 6), world: rnd() < .3 })), st = mem(), a = visit(L, st, T0, L.filter(() => rnd() < .25).map(s => s.id)).ids, b = visit(L, st, T0 + min * 6e4, []).ids;
+    const ch = a.filter((x, i) => x !== b[i]).length; worst = Math.max(worst, ch); some += ch > 0; }
+  check(`${min} minutes away: never more than ${most} places change, and usually some do`, worst <= most && some > 100, [worst, some]); }
 console.log(`${n} checks, ${bad} failed`); process.exit(bad ? 1 : 0);

@@ -114,7 +114,8 @@ class Feed {
     const order = ids.map((id, slot) => ({ id, slot, s: S(id) })).slice(1).filter(x => x.s && !this.pin(x.s) && this.state(x.id).seen && !this.isTop(x.s)).sort((a, b) => this.novelty(a.s) - this.novelty(b.s) || a.slot - b.slot);
     for (const x of order) {
       if (n >= k) break; if (moved.has(x.id)) continue; const slot = ids.indexOf(x.id), c = pick(x.s, slot); if (!c) continue; const from = ids.indexOf(c.id), t = this.state(c.id);
-      const sp = from < 0 && stays(x.s) ? spare(x.s) : null; ids[slot] = c.id; if (sp) { ids[sp.slot] = x.id; n++; moved.add(sp.id); this.why(x.id, sp.slot, 'moved down, still on the page'); }
+      const sp = from < 0 && stays(x.s) ? spare(x.s) : null; if ((from >= 0 || sp) && n + 2 > k) continue;      // an exchange changes two places, and both count
+      ids[slot] = c.id; if (sp) { ids[sp.slot] = x.id; n++; moved.add(sp.id); this.why(x.id, sp.slot, 'moved down, still on the page'); }
       if (from >= 0) { ids[from] = x.id; n++; this.why(x.id, from, 'moved down for an unseen story'); } n++; moved.add(c.id); moved.add(x.id); this.why(c.id, slot, t.isNew ? 'new' : t.updated ? 'updated since opened' : 'not seen yet');
     }
     return ids;
@@ -157,7 +158,7 @@ class Feed {
     else {
       const s = this.share(away); gaps = s >= .4 ? this.gaps(f.gaps) : this.gaps(f.gaps, true); ids = this.repair([...f.ids], gaps);
       ids = this.lead(ids, gaps); if (s >= 1) { this.log = []; ids = this.fresh(gaps, .08); mode = 'recomposed'; }
-      else if (s) { ids = this.raise(ids, gaps); ids = this.rotate(ids, gaps, Math.round(s * (this.places - 1))); mode = 'rotated'; } else mode = 'same';
+      else if (s) { ids = this.raise(ids, gaps); ids = this.rotate(ids, gaps, Math.max(0, Math.round(s * (this.places - 1)) - ids.filter((id, i) => id !== before[i]).length)); /* places that changed for another reason count too */ mode = 'rotated'; } else mode = 'same';
     }
     return this.done(ids, gaps, mode, '', f, before);
   }

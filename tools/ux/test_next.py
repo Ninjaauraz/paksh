@@ -151,7 +151,7 @@ def returning(b):
         p.again(70)
         c = p.ids()
         ch = sum(x != y for x, y in zip(a, c))
-        check("70 minutes later part of the page is different, the lead is not (%s %s: %d of 12)" % (v, l, ch), 4 <= ch <= 8 and c[0] == a[0] and len(set(c)) == 12, (a, c))
+        check("70 minutes later part of the page is different, the lead is not (%s %s: %d of 12)" % (v, l, ch), 3 <= ch <= 7 and c[0] == a[0] and len(set(c)) == 12, (a, c))
         check("no story twice, the gaps included", len(set(c + p.js("[...document.querySelectorAll('.hm .gp')].map(n=>+n.dataset.s)"))) == 14)
         p.g.reload()
         p.g.wait_for_timeout(500)
