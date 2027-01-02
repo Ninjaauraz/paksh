@@ -30,10 +30,11 @@ class Places{
 const digits=s=>String(s).replace(/[०-९]/g,c=>'०१२३४५६७८९'.indexOf(c));
 function parseQ(q){const raw=digits(String(q||'')).trim();if(!raw)return{kind:'none'};
  if(/^(?:https?:)?\/\//i.test(raw)||/^[\w-]+(?:\.[\w-]+)*\.(?:news|com|in|org|net|app|co)(?:[\/?#:]|$)/i.test(raw)){
-  const m=raw.replace(/^https?:/i,'').replace(/^\/\//,'').match(/^([^\/?#\s]+)([^?#\s]*)/)||[],host=(m[1]||'').toLowerCase().replace(/^www\./,'').replace(/:\d+$/,''),id=(m[2]||'').match(/^\/(?:hi\/|en\/)?story\/0*(\d{1,9})(?=$|[\/).,;!]|-)/);
+  const m=raw.replace(/^https?:/i,'').replace(/^\/\//,'').match(/^([^\/?#\s]+)([^?#\s]*)/)||[],host=(m[1]||'').toLowerCase().replace(/^www\./,'').replace(/:\d+$/,''),id=(m[2]||'').match(/^\/(?:hi\/|en\/)?story\/0*([1-9]\d{0,8})(?=$|[\/).,;!]|-)/);
   return host!=='paksh.news'?{kind:'badurl',why:'other'}:id?{kind:'id',id:+id[1],url:true}:{kind:'badurl',why:'notstory'}}
- const n=raw.match(/^(?:(?:story|article|paksh|खबर|ख़बर|पक्ष)\s*(?:no\.?|number|id|नंबर|संख्या)?\s*[:#]?\s*|no\.?\s*|#\s*)?0*(\d{3,9})[.,]?$/i);
- return n?{kind:'id',id:+n[1],words:/^\d+$/.test(raw)}:{kind:'words',q:raw}}
+ /* the first stories have numbers of one and two digits. A bare number, or "No 1", may also be a word of a headline: then both are looked up */
+ const n=raw.match(/^((?:story|article|paksh|खबर|ख़बर|पक्ष)\s*(?:no\.?|number|id|नंबर|संख्या)?\s*[:#]?\s*|no\.?\s*|#\s*)?0*([1-9]\d{0,8})[.,]?$/i);
+ return n?{kind:'id',id:+n[2],words:!n[1]||/^no/i.test(n[1])}:{kind:'words',q:raw}}
 /* An edition is late after three times the usual gap. Updates start every 180 minutes */
 const GAP_MIN=180,isLate=(collected,now)=>collected>0&&now-collected>GAP_MIN*3*6e4;
 /* The comparison group of the homepage experiment. null: not taking part */

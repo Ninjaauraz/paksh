@@ -47,12 +47,17 @@ N = dict(one=1, two=2, both=2, three=3, four=4, five=5, six=6, seven=7, eight=8,
 NH = {"एक": 1, "दो": 2, "दोनों": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10}
 OUTLET = r"(?:outlets?|publications?|newspapers?|sources?|portals?|channels?)"
 OUTLET_HI = r"(?:प्रकाशन(?:ों)?|आउटलेट(?:्स)?|स्रोत(?:ों)?|अखबार(?:ों)?|अख़बार(?:ों)?)"
+OUTLETS = r"(?:outlets|publications|newspapers|sources|portals|channels)"      # a number above one takes the plural: "all 14 portal beams" counts beams
 KIND = r"(?:(?:rated|left|right|centre|center|centrist|leaning|left-leaning|right-leaning|centre-leaning|center-leaning)\s+)*"
 SOLE = re.compile(r"(?:sole|only|single|lone)\s+(?:[A-Za-z0-9_-]+\s+){0,2}?" + OUTLET, re.I)
-MANY = re.compile(r"(one|two|both|three|four|five|six|seven|eight|nine|ten|[0-9]{1,2})\s+(?:of the\s+)?" + KIND + OUTLET, re.I)
-NONE = re.compile(r"no\s+" + KIND + OUTLET, re.I)
+MANY = re.compile(r"(one|two|both|three|four|five|six|seven|eight|nine|ten|[0-9]{1,2})\s+(?:of the\s+)?" + KIND + "(?:" + OUTLETS + r"|(?<=\bone )" + OUTLET + ")", re.I)
+# only "no outlet reported it" speaks of the count. "No outlet framed it as a threat" says how they wrote, and may well be right
+NONE = re.compile(r"no\s+" + KIND + OUTLET + r"\s+(?:(?:has|have|had)\s+)?(?:covered|reported|carried|published)(?:\s+(?:it|this|the (?:story|event|news)))?(?=\s*(?:[.,;]|$))", re.I)
 SOLE_HI = re.compile(r"(?:एकमात्र|इकलौत[ाे]|(?:केवल|सिर्फ|सिर्फ़)\s+एक)\s+(?:\S+\s+){0,2}?" + OUTLET_HI)
-MANY_HI = re.compile(r"(एक|दोनों|दो|तीन|चार|पांच|पाँच|छह|सात|आठ|नौ|दस|[0-9]{1,2})\s+(?:\S+\s+)?" + OUTLET_HI)
+# the word between the number and "outlets" must say which kind of outlet it is, as in English: three Domino's outlets are shops. And an
+# outlet that something was sent or done TO (...को, ...पर) is part of the news itself, not one of those reporting it (story 28839)
+KIND_HI = r"(?:(?:रेटेड|अलग|अन्य|ही|मीडिया|समाचार|लेफ्ट|राइट|सेंटर|सेंट्रिस्ट|वाम\S*|दक्षिण\S*|बाएं|बाएँ|बाईं|दाएं|दाएँ|दाईं|मध्य\S*|केंद्र\S*|केन्द्र\S*|झुकाव|वाले)\s+){0,4}"
+MANY_HI = re.compile(r"(एक|दोनों|दो|तीन|चार|पांच|पाँच|छह|सात|आठ|नौ|दस|[0-9]{1,2})\s+" + KIND_HI + OUTLET_HI + r"(?!\s+(?:को|पर)(?:\s|$))")
 NONE_HI = re.compile(r"कोई\s+(?:\S+\s+)?(?:प्रकाशन|आउटलेट|स्रोत)\s+नहीं")
 
 
@@ -118,31 +123,26 @@ def clean_headline(t):
 def story_notes(full):
     """Take contradicting notes out of the story's public copy. Returns how many were hidden. Nothing is rewritten, no count changes."""
     hidden = 0
-    for k in ("framing", "framing_hi"):
-        fr = full.get(k)
-        if not isinstance(fr, dict):
-            continue
-        new = dict(fr)
-        for s in SIDES:
-            notes = fr.get(s)
-            if not notes:
-                continue
-            n = (full.get("lean_counts") or {}).get(s, 0)
-            named = len((((full.get("coverage") or {}).get(s) or {}).get("sources")) or []) or n
-            keep = [t for t in notes if not contradicts(str(t), n, named)]
-            if len(keep) != len(notes):
-                new[s] = keep
-                if n:
-                    hidden += len(notes) - len(keep)
-        full[k] = new
-    # a note hidden in one language and not in the other would show the wrong one again after a tap on हिन्दी
     en, hi = full.get("framing"), full.get("framing_hi")
-    if hidden and isinstance(en, dict) and isinstance(hi, dict):
-        for s in SIDES:
-            if not en.get(s) or not hi.get(s):
-                if en.get(s) or hi.get(s):
-                    hidden += 1
-                en[s], hi[s] = [], []
+    new = {k: dict(f) for k, f in (("framing", en), ("framing_hi", hi)) if isinstance(f, dict)}
+    for s in SIDES:
+        n = (full.get("lean_counts") or {}).get(s, 0)
+        named = len((((full.get("coverage") or {}).get(s) or {}).get("sources")) or []) or n
+        notes = {k: list(f.get(s) or []) for k, f in new.items()}
+        out = {k: {i for i, t in enumerate(v) if contradicts(str(t), n, named)} for k, v in notes.items()}
+        # the same note in the two languages stands at the same place: what is hidden in one is hidden in the other
+        if len(notes) == 2 and len(notes["framing"]) == len(notes["framing_hi"]):
+            out = dict.fromkeys(out, out["framing"] | out["framing_hi"])
+        for k, v in notes.items():
+            if out[k]:
+                new[k][s] = [t for i, t in enumerate(v) if i not in out[k]]
+                if n:
+                    hidden += len(out[k])
+        # a side that would be empty in one language only would show the other language's text in its place
+        if len(notes) == 2 and any(out.values()) and any(notes.values()) and not (new["framing"].get(s) and new["framing_hi"].get(s)):
+            hidden += sum(1 for k in new if new[k].get(s)) if n else 0
+            new["framing"][s], new["framing_hi"][s] = [], []
+    full.update(new)
     if hidden:
         full["notes_held"] = 1
     return hidden
