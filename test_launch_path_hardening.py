@@ -119,12 +119,12 @@ class FakeGit:
 
 
 TREE = ["1" * 40]                                 # the guard has its own test with real Git: test_publish_guard.py
-live.publish_guard.baseline = lambda root, branch="main": "b" * 40
+live.publish_guard.baseline = lambda root, branch="main", **k: "b" * 40
 live.publish_guard.hold_list_problems = lambda root, base: (set(), [])
 live.publish_guard.source_problems = lambda root, base: []
 live.publish_guard.receipt_problems = lambda root: []
 live.publish_guard.make_tree = lambda root: TREE[0]
-live.publish_guard.tree_problems = lambda root, tree, held, base: []
+live.publish_guard.tree_problems = lambda root, tree, held, *a: []
 live.publish_guard.consume = lambda root, sha: False
 
 
