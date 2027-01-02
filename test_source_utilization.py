@@ -317,7 +317,7 @@ g.METRICS_PATH = os.path.join(tempfile.mkdtemp(), "test_gdelt_metrics.jsonl")  #
 
 class FakeResp:
     def __init__(self, body): self._b = body
-    def read(self): return self._b
+    def read(self, n=-1): return self._b
     def __enter__(self): return self
     def __exit__(self, *a): return False
 

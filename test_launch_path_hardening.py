@@ -110,8 +110,22 @@ class FakeGit:
         if sub == "rev-parse" and "--abbrev-ref" in args:
             return self.resp.get("branch", (0, "main\n", ""))
         if sub == "rev-parse":
-            return self.resp.get("head", (0, self.head + "\n", ""))
+            return (0, "0" * 40 + "\n", "") if args[-1].endswith("^{tree}") else self.resp.get("head", (0, "9" * 40 + "\n", ""))
+        if sub == "commit-tree" and "commit" not in self.resp:
+            return 0, self.head + "\n", ""
+        if sub == "commit-tree":
+            return (0, self.head + "\n", "") if self.resp["commit"][0] == 0 else self.resp["commit"]
         return self.resp.get(sub, (0, "", ""))
+
+
+TREE = ["1" * 40]                                 # the guard has its own test with real Git: test_publish_guard.py
+live.publish_guard.baseline = lambda root, branch="main": "b" * 40
+live.publish_guard.hold_list_problems = lambda root, base: (set(), [])
+live.publish_guard.source_problems = lambda root, base: []
+live.publish_guard.receipt_problems = lambda root: []
+live.publish_guard.make_tree = lambda root: TREE[0]
+live.publish_guard.tree_problems = lambda root, tree, held, base: []
+live.publish_guard.consume = lambda root, sha: False
 
 
 def run_deploy(**resp):
@@ -138,8 +152,10 @@ check("happy path: no pull / rebase / stash / autostash ever issued",
       not any(s in ("pull", "rebase", "stash") for s in subs) and not any("--autostash" in c[2] for c in g.calls))
 check("every network git call carries an explicit timeout",
       all(t > 0 for s, t, a in g.calls if s in ("fetch", "push", "ls-remote")))
-check("only _site is added/committed", ["add", "--", "_site"] in [c[2] for c in g.calls]
-      and ["commit", "-m", g.calls[[c[0] for c in g.calls].index("commit")][2][2], "--", "_site"] in [c[2] for c in g.calls])
+check("the commit is the prepared contents, and exactly that commit is pushed", [c[2][1] for c in g.calls if c[0] == "commit-tree"] == [TREE[0]]
+      and [c[2] for c in g.calls if c[0] == "push"] == [["push", "origin", "a" * 40 + ":refs/heads/main"]])
+check("only _site is ever staged, and only after the commit", [c[2] for c in g.calls if c[0] == "add"] == [["add", "-A", "--", "_site"]]
+      and subs.index("commit-tree") < subs.index("add") and "commit" not in subs)
 
 r, g = run_deploy(fetch=(-1, "", "timeout after 300s"))
 check("fetch timeout -> stopped, no push attempted", r["remote_ok"] is False and "push" not in [c[0] for c in g.calls])
@@ -162,11 +178,13 @@ r, g = run_deploy(commit=(0, "ok", ""), **{"rev-list": (0, "1\t0\n", "")}, push=
                   **{"ls-remote": (-1, "", "timeout")})
 check("read-back failure -> not reported as deployed", r["remote_ok"] is False)
 
-r, g = run_deploy(commit=(1, "nothing to commit, working tree clean", ""), **{"rev-list": (0, "0\t0\n", "")})
+TREE[0] = "0" * 40
+r, g = run_deploy(**{"rev-list": (0, "0\t0\n", "")})
 check("nothing new and in sync -> no push", "push" not in [c[0] for c in g.calls] and r["remote_ok"] is True)
 
-r, g = run_deploy(commit=(1, "", "fatal: cannot lock ref"))
-check("commit failure -> stopped, no fetch/push", r["remote_ok"] is False and "push" not in [c[0] for c in g.calls])
+TREE[0] = "1" * 40
+r, g = run_deploy(commit=(1, "", "fatal: cannot lock ref"), **{"rev-list": (0, "0\t0\n", "")})
+check("commit failure -> stopped, no push", r["remote_ok"] is False and "push" not in [c[0] for c in g.calls])
 
 # ------------------------------------------------------------------ live.cycle
 print("\nlive.cycle: export failure must not deploy; success must verify")

@@ -22,7 +22,7 @@ Stages
   language:xx  when articles in each language last arrived
   coverage     how many publications delivered in the last 24h of feed activity, against the days before
   pipeline     consecutive failed cycles in live_log.txt
-  backup       age of the newest usable database backup
+  backup       age of the newest database backup that looks complete (not a proof that it can be restored)
 
 States: HEALTHY, INTENTIONALLY_PAUSED, DELAYED, DEGRADED, FAILED, RECOVERING, UNKNOWN.
 Limits live in feed_health_config.json; delete a line there to fall back to the default below.
@@ -128,10 +128,10 @@ def failed_streak(log_text):
 def newest_backup(folder):
     best = None
     try:
+        import backup_db
         for f in Path(folder).glob("*.db"):
-            st = f.stat()
-            if st.st_size > 0:                       # a 0-byte file is a failed backup, not a backup
-                best = max(best or 0, st.st_mtime)
+            if backup_db.state(f) not in ("unusable", "failed"):      # an age only. What was proved about it: py backup_db.py --status
+                best = max(best or 0, f.stat().st_mtime)
     except OSError:
         return None
     return datetime.fromtimestamp(best, timezone.utc).replace(tzinfo=None) if best else None

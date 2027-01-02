@@ -72,28 +72,80 @@ try:
     ok3, detail3 = backup_db.verify_backup(empty_db)
     check("3: verify_backup() returns False for an empty-but-valid database", ok3 is False)
 
-    print("\nTEST 4: apply_retention() keeps only the newest N of THIS script's own backups, "
-          "and never touches a differently-named (unmanaged/ad-hoc) file")
-    dest.unlink()   # remove TEST 1's own backup first - test 4 wants exact control over
-                     # exactly which files are present, not TEST 1's leftover real one
-    for i in range(5):
-        f = backup_db.BACKUP_DIR / f"paksh_backup_2026010{i+1}_000000.db"
-        f.write_text("x")
-    adhoc = backup_db.BACKUP_DIR / "paksh_pre_something_ad_hoc.db"
-    adhoc.write_text("do not touch me")
-    failed_marker = backup_db.BACKUP_DIR / "paksh_backup_20260106_000000.FAILED.db"
-    failed_marker.write_text("a failed-verification backup")
-    backup_db.apply_retention(keep=2)
-    remaining = sorted(p.name for p in backup_db.BACKUP_DIR.glob("paksh_backup_*.db"))
-    check("4a: exactly 2 of the 5 managed backups remain (the 2 newest by name/timestamp)",
-          len([n for n in remaining if not n.endswith("FAILED.db")]) == 2)
-    check("4b: the 2 remaining are the chronologically newest",
-          "paksh_backup_20260105_000000.db" in remaining and "paksh_backup_20260104_000000.db" in remaining)
-    check("4c: the unmanaged ad-hoc file was never touched", adhoc.exists())
-    check("4d: a .FAILED.db backup is a different name pattern and untouched by this glob "
-          "(retention only manages successfully-named backups; failed ones are left for "
-          "forensic inspection, matching backup_db.py's own documented behavior)",
-          failed_marker.exists())
+    print("\nTEST 4: what a backup is called, and what retention may delete")
+    dest.unlink()
+    B = backup_db.BACKUP_DIR
+    source = sqlite3.connect(fixture_db)
+
+    def copy(day, checked=True):
+        p = B / f"paksh_backup_202601{day:02d}_000000.db"
+        d = sqlite3.connect(p); source.backup(d); d.execute("PRAGMA journal_mode=DELETE"); d.close()
+        if checked:
+            backup_db.verify_and_record(p)
+        return p
+
+    def there():
+        return sorted(int(p.name[19:21]) for p in B.glob("paksh_backup_*_000000.db"))
+
+    old = [copy(d) for d in range(1, 7)]
+    plain = copy(7, checked=False)
+    empty = B / "paksh_backup_20260108_000000.db"; empty.write_bytes(b"")
+    zeros = B / "paksh_backup_20260109_000000.db"; zeros.write_bytes(bytes(9000))
+    header = B / "paksh_backup_20260110_000000.db"
+    header.write_bytes(b"SQLite format 3\0" + (4096).to_bytes(2, "big") + bytes(10) + (1).to_bytes(4, "big") + bytes(4064))
+    others = [B / "paksh_pre_something_ad_hoc.db", B / "paksh_backup_20260111_000000.FAILED.db", B / "paksh_backup_20260112_000000.db.partial"]
+    for p in others:
+        p.write_text("leave me")
+    every = there()
+    check("4a: verified, plausible and unusable are told apart", [backup_db.state(p) for p in (old[0], plain, empty, zeros, header, others[1])]
+          == ["verified", "plausible", "unusable", "unusable", "plausible", "failed"])
+    check("4b: a made-up file with a good header is never called verified, and checking it says damaged",
+          backup_db.verify_and_record(header)[0] is False and backup_db.state(header) == "failed")
+    check("4c: retention is off: nothing goes", backup_db.RETENTION_ON is False and backup_db.apply_retention(3, old[-1]) == [] and there() == every)
+
+    backup_db.RETENTION_ON = True
+    for n in (0, -1, 1, 2, "x", None, 5000):
+        try:
+            backup_db.apply_retention(n, old[-1]); took = True
+        except backup_db.argparse.ArgumentTypeError:
+            took = False
+        check(f"4d: keep={n} is refused and deletes nothing", not took and there() == every)
+    check("4e: after an unchecked copy nothing goes", backup_db.apply_retention(3, plain) == [] and there() == every)
+    check("4f: after a run that made no copy nothing goes", backup_db.apply_retention(3, None) == [] and backup_db.apply_retention(3, empty) == [] and there() == every)
+    check("4g: too few verified ones: nothing goes", backup_db.apply_retention(6, old[-1]) == [] and there() == every)
+    hurt = old[4]; whole = hurt.read_bytes(); st = hurt.stat()
+    hurt.write_bytes(whole[:4096] + b"\xff" * 4096 + whole[8192:]); backup_db.os.utime(hurt, (st.st_atime, st.st_mtime))      # same size, same time: only reading finds it
+    check("4h: one of those to keep has gone bad since: nothing goes", backup_db.apply_retention(3, old[-1]) == [] and there() == every)
+    hurt.write_bytes(whole); backup_db.verify_and_record(hurt)
+    backup_db.write_record(old[1], restored={"passed": True, "at": "2026-01-02 00:00:00", "computer": "t"})
+    gone = backup_db.apply_retention(3, old[-1])
+    check("4i: then only older verified ones go, never the one that was really restored", gone == [old[0], old[2]] or sorted(gone) == [old[0], old[2]])
+    check("4j: unchecked, damaged, unfinished and foreign files are all still there", there() == [2, 4, 5, 6, 7, 8, 9, 10] and all(p.exists() for p in others))
+    backup_db.RETENTION_ON = False
+
+    print("\nTEST 5: the program from the command line, with historical copies present")
+    import sys
+    before = {p.name: p.read_bytes() for p in B.glob("*.db")}
+    def run(*a):
+        sys.argv = ["backup_db.py", *a]
+        try:
+            backup_db.main()
+        except SystemExit as e:
+            return e.code
+    check("5a: --keep 0 stops before anything is made", run("--keep", "0") == 2 and {p.name for p in B.glob("*.db")} == set(before))
+    check("5b: an unchecked copy is made and stays unchecked", run("--no-verify") == 0 and backup_db.state(backup_db.managed()[0]) == "plausible")
+    real_backup = backup_db.take_backup
+    def cut():
+        raise OSError("card pulled out")
+    backup_db.take_backup = cut
+    check("5c: a run that breaks off reports failure", run("--keep", "3") == 1)
+    backup_db.take_backup = real_backup
+    import time
+    time.sleep(1.1)
+    check("5d: an ordinary run makes a verified one", run("--keep", "3") == 0 and backup_db.state(backup_db.managed()[0]) == "verified")
+    check("5e: every historical copy is untouched", all((B / n).read_bytes() == b for n, b in before.items()))
+    check("5f: --status changes nothing and succeeds", run("--status") == 0)
+    source.close()
 
     backup_db.DB_PATH, backup_db.BACKUP_DIR, backup_db.LOG_PATH = orig_db, orig_dir, orig_log
 

@@ -33,6 +33,7 @@ import cycle_timings as timings
 from database import init_db, insert_article, count_articles, ArticleWriter
 from sources import SOURCES, get_source
 from feeds import FEEDS, VERIFIED
+import net_guard
 
 USER_AGENT = "Mozilla/5.0 (compatible; PakshBot/0.3; +news transparency research)"
 REQUEST_HEADERS = {"Accept": "application/rss+xml, application/xml;q=0.9, */*;q=0.8"}
@@ -200,7 +201,7 @@ def normalize_entry(entry, source: dict):
     """Turn a raw feed entry into the record shape the DB expects, or None."""
     title = tidy_title(clean_text(entry.get("title", "")), source.get("name", ""))
     link = canonical_url(entry.get("link", ""))
-    if not title or not link or is_junk(title):
+    if not title or not net_guard.web_url(link) or is_junk(title):      # only ordinary http(s) addresses are ever stored
         return None
     summary = clean_text(entry.get("summary", "") or entry.get("description", ""))[:SUMMARY_MAX]
     return {
@@ -209,7 +210,7 @@ def normalize_entry(entry, source: dict):
         "title": title,
         "url": link,
         "summary": summary,
-        "image_url": extract_image(entry),
+        "image_url": net_guard.web_url(extract_image(entry)),
         "published": parse_date(entry),
     }
 
@@ -220,7 +221,7 @@ def normalize_entry(entry, source: dict):
 def fetch_feed(feed_url: str):
     """Parse one feed URL. Returns feedparser result or None on hard failure."""
     try:
-        return feedparser.parse(feed_url, agent=USER_AGENT, request_headers=REQUEST_HEADERS)
+        return feedparser.parse(feed_url, agent=USER_AGENT, request_headers=REQUEST_HEADERS, handlers=net_guard.FeedLimits())
     except Exception as e:
         print(f"      ! fetch error: {e}")
         timings.feed(error=e)
@@ -291,8 +292,7 @@ def discover_feeds(site_url: str):
     print(f"\nDiscovering feeds for {site_url}\n" + "-" * 40)
     found = []
     try:
-        req = urllib.request.Request(site_url, headers={"User-Agent": USER_AGENT})
-        homepageHtml = urllib.request.urlopen(req, timeout=FETCH_TIMEOUT).read().decode("utf-8", "ignore")
+        homepageHtml = net_guard.open_url(site_url, {"User-Agent": USER_AGENT}, FETCH_TIMEOUT).read().decode("utf-8", "ignore")
         for m in re.finditer(
             r'<link[^>]+type=["\']application/(?:rss|atom)\+xml["\'][^>]*>', homepageHtml, re.I):
             href = re.search(r'href=["\']([^"\']+)["\']', m.group(0))
