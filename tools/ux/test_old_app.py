@@ -57,7 +57,8 @@ with tempfile.TemporaryDirectory(prefix="pk-old-", ignore_cleanup_errors=True) a
     now = json.loads((NEW / "data/ui/home.json").read_text(encoding="utf-8"))["rows"]
     have = {int(f.stem) for f in (NEW / "data/events").glob("*.json")}
     both, left = [i for i in was if i in have], [i for i in was if i not in have]
-    small_site.take("HEAD", NEW, ["vercel.json"])
+    if not (NEW / "vercel.json").is_file():          # build_light.py writes the rules of the new program itself
+        small_site.take("HEAD", NEW, ["vercel.json"])
     csp = json.loads((NEW / "vercel.json").read_text(encoding="utf-8"))["routes"]
     csp = next(r["headers"]["Content-Security-Policy"] for r in csp if "Content-Security-Policy" in r.get("headers", {}))
     ok("the security header of the last edition still fits the new pages", csp == (NEW / "csp.txt").read_text(encoding="utf-8"))

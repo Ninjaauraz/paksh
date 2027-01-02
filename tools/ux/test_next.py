@@ -794,7 +794,7 @@ def no_accounts(b):
             check("%s answers 410 with a page (%s)" % (u, l), r.status == 410 and p.js("!!document.querySelector('.erv h1')") and "noindex" in p.js("document.querySelector('meta[name=robots]').content"), r.status)
         for u in ("/", "/settings", "/saved", "/search", "/privacy", "/about", "/story/%d" % P(b).go().ids()[0]):
             p.go(u, 250)
-            p.js("(document.querySelector('[data-a=sheet][data-x=menu]')||{click(){}}).click()")
+            p.js("(document.querySelector('[data-a=menu]')||{click(){}}).click()")
             p.g.wait_for_timeout(200)
             t = p.js("document.body.innerText") + p.js("[...document.querySelectorAll('a')].map(a=>a.getAttribute('href')).join(' ')")
             m = re.search(r"sign in|sign up|log in|/login|/account|/lens\b|/my-paksh|साइन इन|लॉग इन|पासवर्ड", t, re.I)

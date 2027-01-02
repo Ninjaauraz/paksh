@@ -16,7 +16,7 @@ export const SITE = {
   still: r => r.matches('.m-red,.m-none') || matchMedia('(prefers-reduced-motion: reduce)').matches,
   quiet: r => r.matches('.quiet'),
   sensitive: el => !!el.closest('[data-sens]'),                        // deaths, violence, abuse
-  blocked: r => ALL(r, '.sheet,[data-consent],.ban,.nt0,[data-notice],dialog[open],[aria-modal=true]').some(e => !e.closest('.qt') && e.getClientRects().length),
+  blocked: r => ALL(r, '.sheet:not(dialog),[data-consent],.ban,.nt0,[data-notice],dialog[open],[aria-modal=true]').some(e => !e.closest('.qt') && e.getClientRects().length),
   header: r => ALL(r, '.top,.t0,.tb'), footer: r => ALL(r, '.bot,.ts1,[data-consent]'),
   showHeader: r => r.classList.remove('sc-hid'),
   link: (r, to) => r.querySelector(to === 'home' ? '.wm' : 'a[data-tour=gaps],a[href$="/blindspot"]'),                       // the site's own links, for "Take a quick tour" and "Open Coverage Gaps"
