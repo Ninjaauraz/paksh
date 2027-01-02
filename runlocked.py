@@ -64,6 +64,34 @@ def _pid_alive(pid: int) -> bool:
         return True
 
 
+def _holder_alive(held) -> bool:
+    """True if the program that wrote this lock is still running. After a restart Windows gives the same number to another program:
+    one that began after the lock was written cannot be its holder. On any uncertainty True, as above."""
+    if not _pid_alive(held[1]):
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        written = datetime.strptime(held[2], "%Y-%m-%d %H:%M:%S").timestamp()
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype, k.OpenProcess.argtypes = wintypes.HANDLE, (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        k.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.POINTER(wintypes.FILETIME),) * 4
+        k.CloseHandle.argtypes = (wintypes.HANDLE,)
+        h = k.OpenProcess(0x1000, False, held[1])
+        if not h:
+            return True
+        try:
+            f = [wintypes.FILETIME() for _ in range(4)]
+            if not k.GetProcessTimes(h, *map(ctypes.byref, f)):
+                return True
+        finally:
+            k.CloseHandle(h)
+        began = ((f[0].dwHighDateTime << 32) + f[0].dwLowDateTime) / 1e7 - 11644473600
+        return began <= written + 60
+    except Exception:
+        return True
+
+
 def _read_lock():
     try:
         parts = LOCK.read_text(encoding="utf-8").splitlines()
@@ -120,7 +148,7 @@ def _reclaim_stale(label: str, stale_pid: int) -> bool:
         return False
     try:
         again = _read_lock()
-        if again is None or again[1] != stale_pid or _pid_alive(again[1]):
+        if again is None or again[1] != stale_pid or _holder_alive(again):
             return False
         if not _unlink_lock():
             return False        # someone is still reading it: report "held", never crash
@@ -148,7 +176,7 @@ def acquire(label: str) -> bool:
             print(f"[{_stamp()}] runlocked: acquired lock for '{label}' (pid {os.getpid()}).")
             return True
         held = _read_lock()
-        if held is None or _pid_alive(held[1]):
+        if held is None or _holder_alive(held):
             who = (f"'{held[0]}' still running (pid {held[1]}, since {held[2]})"
                    if held else "an unreadable lock file is present")
             print(f"[{_stamp()}] runlocked: SKIPPED '{label}' - {who}. "

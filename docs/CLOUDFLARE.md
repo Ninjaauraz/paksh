@@ -15,6 +15,7 @@ from an ordinary PowerShell window; Claude Code and Codex are not needed. Progra
 | Put the last finished edition on the website | `.\paksh.bat publish go` |
 | Check it without sending | `.\paksh.bat publish` |
 | What is shown, what waits | `.\paksh.bat publish status` |
+| Look again at what is shown, send nothing | `.\paksh.bat publish verify` (puts the record here right only when all is good) |
 | Show the edition before | `.\paksh.bat publish back` (the next regular update replaces it) |
 | Earlier uploads still readable | `.\paksh.bat publish old` (`old --delete` removes them) |
 
@@ -28,7 +29,25 @@ recognised and needs no cleaning. Another host: stop with Ctrl+C, start again wi
 3. `check.py`: every story against the edition in Git, every held story absent, limits. `private_check.py`: nothing private.
 4. Wrangler sends what Cloudflare does not have yet. Cloudflare switches in one step, so a visitor never gets half an edition.
    Three attempts, 30 and 120 seconds apart; before each it looks whether the last one did arrive. Then it waits for the next update.
-5. It asks the website for the edition, four pages and every held story. Otherwise: exit 2 and `LOOK AT IT` in the status.
+5. It asks the website (about 45 questions): the edition, the newest, a middle and the oldest story, the newest also on www, every held story on
+   both, the last story that left the site, and the upload's own address. A page that fails is asked again after 5, 10, 20 and 30 seconds; a held
+   story that answers is a fault at once. Every failed answer is in `publish.log` with time, status and Cloudflare's own number (CF-Ray).
+   What is still wrong then: exit 2 and `LOOK AT IT` in the status. The regular updates go on.
+
+## What stops new editions, and how you notice
+
+`.\paksh.bat publish status` says whether the regular updates run, when the next one comes and what is on show. Nothing sends a message by itself.
+
+| What happens | What the programs do | What you do |
+|---|---|---|
+| Window closed, Ctrl+C, computer restarted | nothing more is published; the website stays as it is | start the regular updates again |
+| Laptop asleep | no update meanwhile; a minute after waking up the update that is due (cut off in the middle of one: that one fails, the next comes after 3 hours) | nothing |
+| Started a second time by mistake | the second window says NOT STARTED and ends | nothing |
+| No internet, Cloudflare not reachable | three attempts, then the next update; the edition before stays | nothing |
+| Upload cut off | the edition before stays; the next update sends the rest | nothing, or `publish go` |
+| Cloudflare wants a new sign-in | one attempt, `publish.log` says so; the same at every update until you sign in | `publish signin`, then `publish go` |
+| A fault in a check before the upload | nothing is sent | read `publish status` |
+| LOOK AT IT after an upload | the new edition is on show; the next update comes as usual | `publish verify`; still wrong: `publish back` |
 
 A correction or a hold needs a new edition (regular update, or `.\paksh.bat export`, then a commit, as live.py does it) and reaches readers with
 the next upload; browsers ask again each time. With `--host cloudflare` the edition is committed here and not pushed to GitHub.

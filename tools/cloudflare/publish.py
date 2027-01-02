@@ -2,6 +2,7 @@
 
     py tools/cloudflare/publish.py              build and check only; nothing leaves this computer
     py tools/cloudflare/publish.py --go         the same, then upload and look at the result   (--again: also an edition that is there already)
+    py tools/cloudflare/publish.py verify       look again at the edition on show; sends nothing, and puts the record here right only when all is good
     py tools/cloudflare/publish.py status       what is shown now, what waits here, how the last attempt went
     py tools/cloudflare/publish.py back         show the edition before this one again
     py tools/cloudflare/publish.py old          earlier uploads that are still readable at their own address   (--delete removes them)
@@ -31,6 +32,7 @@ SHOWN, BEFORE = WORK / "site.shown", WORK / "site.before"      # second names fo
 STATE, LOG, SETTINGS = WORK / "state.json", WORK / "publish.log", WORK / "settings.json"
 PROJECT = "paksh"
 URL = os.environ.get("PAKSH_CF_URL", "https://paksh.pages.dev")
+SETTLE = (5, 10, 20, 30)            # seconds between looks at a page that does not answer yet after the switch
 WAITS = (30, 120)                   # seconds before the second and the third attempt; then it waits for the next update
 UPLOAD_LIMIT = 40 * 60
 SIGNED_OUT = re.compile(r"(?i)not logged in|not authenticated|authentication error|CLOUDFLARE_API_TOKEN|failed to fetch auth token|\bcode: (?:10000|9109|10001)\b|wrangler login")
@@ -110,14 +112,32 @@ def run(*a):
     return r.stdout
 
 
-def get(path, base=None):
+def ask(path, base=None):
+    """One answer: status, body, and the few headers that explain a fault. Never the body in a log."""
+    base = base or URL
+    a = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "host": base.split("//")[-1], "path": path, "status": 0, "body": b""}
     try:
-        with urllib.request.urlopen(urllib.request.Request((base or URL) + path, headers={"User-Agent": "paksh-publish"}), timeout=30) as f:
-            return f.status, f.read()
+        with urllib.request.urlopen(urllib.request.Request(base + path, headers={"User-Agent": "paksh-publish"}), timeout=30) as f:
+            a.update(status=f.status, body=f.read(), head=f.headers)
+            if f.url != base + path:
+                a["led to"] = f.url.split("?")[0][:200]
     except urllib.error.HTTPError as e:
-        return e.code, b""
-    except OSError:
-        return 0, b""
+        a.update(status=e.code, head=e.headers, length=e.headers.get("Content-Length") or "?")
+    except OSError as e:
+        a["error"] = type(getattr(e, "reason", e)).__name__
+    h = a.pop("head", None) or {}
+    a.update({k: h[k][:80] for k in ("CF-Ray", "CF-Cache-Status", "Age", "Cache-Control") if h.get(k)})
+    a.setdefault("length", len(a["body"]))
+    return a
+
+
+def get(path, base=None):
+    a = ask(path, base)
+    return a["status"], a["body"]
+
+
+def told(a):
+    return ", ".join("%s %s" % (k, v) for k, v in a.items() if k not in ("body", "host", "path", "status"))
 
 
 def shown(base=None):
@@ -133,14 +153,25 @@ def wrangler(*a, limit=300):
     env = dict(os.environ, WRANGLER_SEND_METRICS="false", CI="1")
     if (WORK / "signin").is_dir():
         env["XDG_CONFIG_HOME"] = str(WORK / "signin")
-    cmd = ["node", str(WORK / "wrangler/node_modules/wrangler/bin/wrangler.js"), *map(str, a)]
+    return bounded(["node", str(WORK / "wrangler/node_modules/wrangler/bin/wrangler.js"), *map(str, a)], WORK / "wrangler", env, limit)
+
+
+def bounded(cmd, cwd, env, limit):
+    """Never longer than limit. Ends the programs it started as well: one of them left alive would keep this one waiting for ever."""
     try:
-        r = subprocess.run(cmd, cwd=WORK / "wrangler", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit, env=env)
-        return r.returncode, r.stdout, r.stderr
-    except subprocess.TimeoutExpired:
-        return -1, "", "no result after %d s" % limit
+        p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", env=env)
     except OSError as e:
         return -1, "", "cannot start Wrangler: %s" % e
+    try:
+        out, err = p.communicate(timeout=limit)
+        return p.returncode, out, err
+    except subprocess.TimeoutExpired:
+        return -1, "", "no result after %d s" % limit
+    finally:
+        if p.poll() is None:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+            p.kill()
 
 
 def upload(folder, mark):
@@ -175,49 +206,118 @@ def story_ids(folder):
     return out
 
 
-def look(folder, mark):
-    """Cloudflare needs some seconds until every page of a new edition is there: a fault counts only when it is still there after a minute."""
-    for wait in (10, 20, 30, 0):
-        wrong = look_once(folder, mark)
-        if not wrong or not wait or "not seen at" in wrong[0]:
-            return wrong
-        time.sleep(wait)
+def other_hosts():
+    return read(SETTINGS).get("also_look_at", ["https://www.paksh.news"])
 
 
-def look_once(folder, mark):
-    """A few requests: the edition, one page of each kind compared with what was uploaded, and every story on hold."""
+def local(folder, path, mark):
+    """The same page on this computer, or None: what was uploaded, else the finished edition it was made from."""
+    name = "index.html" if path == "/" else path[1:] + (".html" if path.startswith("/story/") else "")
+    if (folder / name).is_file():
+        return (folder / name).read_bytes()
+    if (SITE / name).is_file() and read(SITE / "data/freshness.json").get("built_at") == mark["built_at"]:
+        return (SITE / name).read_bytes()
+    return None
+
+
+def fault(a, want, exact):
+    """What is wrong with an answer, or ''. At paksh.pages.dev every byte must agree. On the real address Cloudflare may add to a page,
+    so there the headline must be in it."""
+    if a["status"] != 200 or not a["body"]:
+        return "answers %s" % (a["status"] or "nothing")
+    if want is None or a["body"] == want:
+        return ""
+    title = re.search(rb"<title>.*?</title>", want, re.S)
+    return "" if not exact and title and title[0] in a["body"] else "answers with other content than was uploaded"
+
+
+def look(folder, mark, address=""):
+    """What is wrong with the edition on show, [] when nothing is. Few requests. A page that should be there gets about a minute, because
+    Cloudflare needs some seconds after the switch, and only pages that failed are asked again. A story on hold gets no second chance."""
     for _ in range(12):
         if shown().get("made") == mark["made"]:
             break
         time.sleep(10)
     else:
         return ["the new edition is not seen at " + URL]
-    ids = sorted(map(int, story_ids(folder)))
-    wrong = []
-    new = folder / "story" / ("%d.html" % ids[-1])
-    for path, want in (("/", folder / "index.html"), ("/story/%d" % ids[-1], new if new.is_file() else None), ("/story/%d" % ids[len(ids) // 2], None), ("/data/events/%d.json" % ids[0], None)):
-        s, b = get(path)
-        if s != 200 or not b or want and b != want.read_bytes():
-            wrong.append("%s answers %d" % (path, s))
-    wrong += ["story %s is on hold but answers" % h for h in sorted(held_now(SITE)) if get("/story/" + h)[0] not in (404, 410)]
-    for base in read(SETTINGS).get("also_look_at", ["https://www.paksh.news"]):
-        if shown(base).get("made") != mark["made"]:
-            wrong.append("%s does not show this edition" % base)
-    return wrong
+    have = story_ids(folder)
+    ids = sorted(map(int, have))
+    new = "/story/%d" % ids[-1]
+    todo = [(URL, p) for p in ("/", new, "/story/%d" % ids[len(ids) // 2], "/data/events/%d.json" % ids[0], "/data/events/%d.json" % ids[-1])]
+    todo += [(h, p) for h in other_hosts() for p in ("/data/host.json", new)]
+    gone = sorted(map(int, story_ids(SHOWN) - have))[-1:] if SHOWN.exists() else []       # a story that left the site with this edition
+    todo += [(URL, "/story/%d" % g) for g in gone]
+    left = {"/story/%d" % g for g in gone}
+    held, bad, failed = sorted(held_now(SITE)), [], {}
+    todo += [(h, p) for x in held for h, p in ((URL, "/story/" + x), (URL, "/data/events/%s.json" % x), *((h, "/story/" + x) for h in other_hosts()))]
+    secret = {p for x in held for p in ("/story/" + x, "/data/events/%s.json" % x)}
+    for wait in (*SETTLE, None):
+        again = []
+        for base, path in todo:
+            a = ask(path, base)
+            if path in secret:
+                why = "" if a["status"] in (404, 410) else "on hold, and could not be checked (%s)" % (a["status"] or "no answer")
+                if 200 <= a["status"] < 400:
+                    bad.append("%s%s is on hold but answers" % (a["host"], path))
+                    note("  %s%s IS ON HOLD BUT ANSWERS: %s" % (a["host"], path, told(a)))
+                    continue
+            elif path in left:
+                why = "" if a["status"] in (404, 410) else "left the site but answers %s" % (a["status"] or "nothing")
+            elif path == "/data/host.json":
+                why = "" if a["status"] == 200 and mark["made"].encode() in a["body"] else "does not show this edition"
+            else:
+                why = fault(a, local(folder, path, mark), base == URL)
+            if why:
+                note("  %s%s %s: status %s, %s" % (a["host"], path, why, a["status"], told(a)))
+                failed[base, path] = why
+                again.append((base, path))
+            elif failed.pop((base, path), None):
+                note("  %s%s is right now" % (a["host"], path))
+        todo = again
+        if not todo or bad or wait is None:
+            break
+        time.sleep(wait)
+    own = "https://%s.%s" % (address, URL.split("//")[-1]) if address else ""
+    if own:
+        m = shown(own)
+        if m and m.get("made") != mark["made"]:
+            bad.append("the upload's own address %s shows another edition" % address)
+        elif not m:
+            note("  %s could not be read; the public addresses count" % own)
+    for (base, path), why in failed.items():
+        if own and (path == "/" or (folder / (path[1:] + (".html" if path.startswith("/story/") else ""))).is_file()):      # not for pages the script makes: it leads on to the public address
+            a = ask(path, own)
+            f = fault(a, local(folder, path, mark), True)
+            note("  the same at the upload's own address: %s, %s" % (f or "good", told(a)))
+            why += "; missing in the upload itself" if f else "; the upload itself is good, so it has not reached this address"
+        bad.append("%s%s %s" % (base.split("//")[-1], path, why))
+    return bad
 
 
 def twin(src, dst):
-    """The same files under a second folder, without copying them."""
+    """The same files under a second folder, without copying them. Complete or not there at all."""
+    part = dst.with_name(dst.name + ".part")
+    shutil.rmtree(part, ignore_errors=True)
+    shutil.copytree(src, part, copy_function=os.link)
     if dst.exists():
         shutil.rmtree(dst)
-    shutil.copytree(src, dst, copy_function=os.link)
+    part.rename(dst)
+
+
+def keep(folder, edition):
+    """The good edition on show, and the one before it, for going back."""
+    if SHOWN.exists() and read(SHOWN / "data/host.json").get("edition") != edition:
+        if BEFORE.exists():
+            shutil.rmtree(BEFORE)
+        SHOWN.rename(BEFORE)
+    twin(folder, SHOWN)
 
 
 def finish(folder, mark, stories, name):
-    wrong = look(folder, mark)
+    wrong = look(folder, mark, name)
     remember(**mark, stories=stories, address=name, uploaded=time.strftime("%Y-%m-%d %H:%M:%S"), stage="LOOK AT IT" if wrong else "shown", wrong=wrong)
     if wrong:
-        note("UPLOADED, BUT LOOK AT: " + "; ".join(wrong[:6]) + ". To show the edition before: py tools\\cloudflare\\publish.py back")
+        note("UPLOADED, BUT LOOK AT: " + "; ".join(wrong[:6]) + ". Look again: py tools\\cloudflare\\publish.py verify   Show the edition before: py tools\\cloudflare\\publish.py back")
         return 2
     note("DONE: edition %s, %d stories, seen at %s" % (mark["edition"][:10], stories, URL))
     return 0
@@ -233,7 +333,7 @@ def publish(go, again):
         if not parent and ROOT == PROD:
             took = prod.acquire("cloudflare")
         held = prod._read_lock()
-        if not parent and not took and held and prod._pid_alive(held[1]):
+        if not parent and not took and held and prod._holder_alive(held):
             raise Stop("an update is at work; try again when it has finished")
         head, last = edition(), read(STATE)
         if last.get("edition") == head and last.get("stage") == "shown" and not again and go:
@@ -268,11 +368,7 @@ def publish(go, again):
         name = upload(OUT, mark)
         rc = finish(OUT, mark, n, name)
         if rc == 0:
-            if SHOWN.exists() and read(SHOWN / "data/host.json").get("edition") != head:
-                if BEFORE.exists():
-                    shutil.rmtree(BEFORE)
-                SHOWN.rename(BEFORE)
-            twin(OUT, SHOWN)
+            keep(OUT, head)
             if read(SETTINGS).get("delete_old") is True:      # only after the owner has allowed it, see settings.json
                 old(True)
         return rc
@@ -282,23 +378,57 @@ def publish(go, again):
         mine.release()
 
 
+def verify():
+    """Looks at the edition on show without sending anything. Only when everything is good it puts the record and the kept copies right."""
+    mine = lock(WORK / ".publish.lock")
+    if not mine.acquire("cloudflare"):
+        raise Stop("another upload is at work")
+    try:
+        m = shown()
+        if not m:
+            raise Stop("%s says nothing readable about its edition" % URL)
+        folder = next((f for f in (OUT, SHOWN, BEFORE) if read(f / "data/host.json").get("made") == m.get("made")), None)
+        if not folder:
+            raise Stop("the edition on show (%s, made %s) is not one that is kept here" % (m.get("edition", "?")[:10], m.get("made")))
+        mark, s = read(folder / "data/host.json"), read(STATE)
+        if mark != m:
+            raise Stop("the edition on show calls itself otherwise than the one kept here")
+        address, n = (s.get("address") or "") if s.get("made") == mark["made"] else "", len(story_ids(folder))
+        if s.get("made") == mark["made"] and s.get("stories") not in (None, n):
+            raise Stop("%d stories here, but %s were uploaded" % (n, s["stories"]))
+        wrong = look(folder, mark, address)
+        if wrong:
+            note("LOOKED AGAIN, NOT GOOD: " + "; ".join(wrong[:6]) + ". The record here was not changed")
+            return 2
+        if folder == OUT:
+            keep(OUT, mark["edition"])
+        remember(**mark, stories=n, address=address, uploaded=s.get("uploaded") if s.get("made") == mark["made"] else None, stage="shown", wrong=[], verified=time.strftime("%Y-%m-%d %H:%M:%S"))
+        note("LOOKED AGAIN, ALL GOOD: edition %s, %d stories. Nothing was uploaded" % (mark["edition"][:10], n))
+        return 0
+    finally:
+        mine.release()
+
+
 def back():
     mine = lock(WORK / ".publish.lock")
     if not mine.acquire("cloudflare"):
         raise Stop("another upload is at work")
     try:
-        mark = read(BEFORE / "data/host.json")
+        # After an upload that did not pass, the last good one is still in SHOWN: only good ones are kept.
+        s, good, older = read(STATE), *(read(f / "data/host.json").get("edition") for f in (SHOWN, BEFORE))
+        src = SHOWN if good and s.get("stage") != "shown" and s.get("edition") not in (good, older) else BEFORE
+        mark = read(src / "data/host.json")
         if not mark:
             raise Stop("no earlier edition is kept here")
-        ids, held = story_ids(BEFORE), held_now(SITE)
+        ids, held = story_ids(src), held_now(SITE)
         if ids & held:
             raise Stop("the edition before still has a story that is now on hold: %s" % sorted(ids & held))
         note("going back to edition %s, built %s" % (mark["edition"][:10], mark["built_at"]))
         mark["made"] = stamp()
-        f = BEFORE / "data/host.json"
+        f = src / "data/host.json"
         f.unlink()                                            # a second name for the same file exists; do not write into it
         f.write_text(json.dumps(mark), encoding="utf-8")
-        return finish(BEFORE, mark, len(ids), upload(BEFORE, mark))
+        return finish(src, mark, len(ids), upload(src, mark))
     finally:
         mine.release()
 
@@ -338,9 +468,15 @@ def status():
         print("Newest here:    %s" % e)
     held = lock(PROD / ".pipeline.lock")
     h = held._read_lock()
-    print("Update running: %s" % ("yes, since " + h[2] if h and held._pid_alive(h[1]) else "no"))
+    print("Update running: %s" % ("yes, since " + h[2] if h and held._holder_alive(h) else "no"))
+    loop = lock(PROD / ".pipeline.lock.loop")
+    h = loop._read_lock()
+    if h and loop._holder_alive(h):
+        print("Regular updates: running since %s, next one about %s" % (h[2], read(PROD / ".pipeline.lock.next").get("next") or "now"))
+    else:
+        print("Regular updates: NOT RUNNING. Nothing new appears until you start them: .\\paksh.bat live cloudflare")
     good = True
-    for base in [URL] + read(SETTINGS).get("also_look_at", ["https://www.paksh.news"]):
+    for base in [URL] + other_hosts():
         m = shown(base)
         good &= bool(m) and m.get("edition") == s.get("edition")
         print("%-28s %s" % (base.split("//")[1] + ":", "edition %s, built %s UTC" % (m["edition"][:10], m["built_at"]) if m else "no answer"))
@@ -357,7 +493,7 @@ def signin():
 
 
 def main(a):
-    known = {"--go", "--again", "--delete", "status", "back", "old", "signin"}
+    known = {"--go", "--again", "--delete", "verify", "status", "back", "old", "signin"}
     if set(a) - known:
         print(__doc__)
         return 1
@@ -368,6 +504,8 @@ def main(a):
             return signin()
         if "old" in a:
             return old("--delete" in a)
+        if "verify" in a:
+            return verify()
         if "back" in a:
             return back()
         return publish("--go" in a, "--again" in a)

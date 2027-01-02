@@ -121,6 +121,7 @@ echo   .\paksh.bat live cloudflare         the same, to Cloudflare only.   live 
 echo   .\paksh.bat publish                 Cloudflare: build and check the last edition, send nothing
 echo   .\paksh.bat publish go              Cloudflare: the same, then put it on the website
 echo   .\paksh.bat publish status          Cloudflare: what is shown, what waits, how the last attempt went
+echo   .\paksh.bat publish verify          Cloudflare: look again at what is on the website, send nothing
 echo   .\paksh.bat publish back            Cloudflare: show the edition before this one again
 echo   .\paksh.bat publish old             Cloudflare: earlier uploads that can still be read
 echo   .\paksh.bat publish signin          Cloudflare: sign in once, in the browser

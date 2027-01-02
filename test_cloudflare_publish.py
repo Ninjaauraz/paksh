@@ -93,11 +93,19 @@ def new_edition(c, built, n=100):
     for p in (P.SITE / "story").iterdir():
         p.unlink()
     for i in range(n):
-        (P.SITE / "story" / ("%d.html" % i)).touch()
+        (P.SITE / "story" / ("%d.html" % i)).write_text("x")
     (P.SITE / "data/freshness.json").write_text(json.dumps({"built_at": built}))
 
 
-P.run, P.get, P.wrangler, P.edition, P.held_now = fake_run, fake_get, fake_wrangler, lambda: head[0], lambda s: set(holds)
+def fake_ask(path, base=None):
+    asked.append((base or P.URL, path))
+    s, b = fake_get(path, base)
+    return {"time": "t", "host": (base or P.URL).split("//")[-1], "path": path, "status": s, "body": b, "length": len(b)}
+
+
+asked = []
+real_ask, real_bounded = P.ask, P.bounded
+P.run, P.ask, P.wrangler, P.edition, P.held_now = fake_run, fake_ask, fake_wrangler, lambda: head[0], lambda s: set(holds)
 P.time.sleep = sleeps.append
 answers, broken, leaks = [], [], set()
 
@@ -138,18 +146,84 @@ leaks.add("7000")
 check("a story on hold that answers is reported", go("--go") == 2 and P.read(P.STATE)["stage"] == "LOOK AT IT")
 leaks.clear()
 check("and that edition is not taken for finished", go("--go") == 0 and len(W) == 1)
-real_get, slow_page = P.get, [2]
-def late_page(path, base=None):
-    if path.startswith("/story/") and real_get(path, base)[0] == 200 and slow_page[0]:
-        slow_page[0] -= 1
-        return 404, b""
-    return real_get(path, base)
-P.get = late_page
-check("a page that answers only after some seconds is no fault", go("--go", "--again") == 0 and slow_page == [0] and 10 in sleeps and P.read(P.STATE)["stage"] == "shown")
-slow_page[0] = 99
-check("a page that stays away is reported, after a minute", go("--go", "--again") == 2 and sleeps[-3:] == [10, 20, 30])
-P.get = real_get
-check("the next attempt puts it right", go("--go") == 0)
+
+print("the look after an upload")
+WWW, OWN = "https://www.paksh.news", "https://0abc1234.paksh.pages.dev"
+tell = []
+P.note = (lambda real: lambda x: (tell.append(x), real(x))[1])(P.note)
+
+
+def odd(rule):
+    """rule(base, path, number of earlier questions for it) gives (status, body) instead of the usual answer, or None."""
+    seen = {}
+    def ask(path, base=None):
+        base = base or P.URL
+        n = seen[base, path] = seen.get((base, path), 0) + 1
+        a, r = fake_ask(path, base), rule(base, path, n - 1)
+        return dict(a, status=r[0], body=r[1], length=len(r[1])) if r else a
+    P.ask = ask
+
+
+def again(rule):
+    odd(rule), asked.clear(), tell.clear()
+    return go("--go", "--again")
+
+
+late = lambda k: lambda b, p, n: (404, b"") if p == "/story/100" and b == P.URL and n < k else None
+check("a page that answers only after 5 s is no fault", again(late(1)) == 0 and sleeps == [5] and P.read(P.STATE)["stage"] == "shown")
+check("only the page that failed is asked again", asked.count((P.URL, "/story/100")) == 2 and asked.count((P.URL, "/")) == 1 and asked.count((WWW, "/story/100")) == 1)
+check("the failed answer is written down", any("/story/100 answers 404: status 404, time" in x for x in tell))
+check("a page that stays away is a fault, after 65 s", again(late(99)) == 2 and sleeps == [5, 10, 20, 30] and P.read(P.STATE)["stage"] == "LOOK AT IT")
+check("the next attempt puts it right", (setattr(P, "ask", fake_ask), go("--go"))[1] == 0)
+check("the newest story missing only on www is a fault", again(lambda b, p, n: (404, b"") if b == WWW and p == "/story/100" else None) == 2 and "www.paksh.news/story/100" in P.read(P.STATE)["wrong"][0])
+check("www showing the edition before is a fault", again(lambda b, p, n: (200, b'{"made": "older"}') if b == WWW and p == "/data/host.json" else None) == 2)
+check("other content than uploaded is a fault", again(lambda b, p, n: (200, b"other") if b == P.URL and p == "/" else None) == 2)
+check("the upload's own address showing another edition is a fault", again(lambda b, p, n: (200, b'{"made": "older"}') if b == OWN and p == "/data/host.json" else None) == 2)
+check("the upload's own address not readable: the public ones count", again(lambda b, p, n: (403, b"") if b == OWN else None) == 0)
+again(lambda b, p, n: (404, b"") if p == "/" and b == P.URL else None)
+check("good at its own address, missing at the public one: said so", "has not reached this address" in P.read(P.STATE)["wrong"][0])
+again(lambda b, p, n: (404, b"") if p == "/" else None)
+check("missing in the upload itself: said so", "missing in the upload itself" in P.read(P.STATE)["wrong"][0])
+for where in ((P.URL, "/story/7000"), (P.URL, "/data/events/7000.json"), (WWW, "/story/7000")):
+    check("on hold but answers once at %s%s: a fault at once, no second chance" % where, again(lambda b, p, n: (200, b"x") if (b, p) == where and n == 0 else None) == 2 and not sleeps)
+check("a story on hold that cannot be checked is a fault in the end", again(lambda b, p, n: (0, b"") if p == "/story/7000" and b == P.URL else None) == 2 and len(sleeps) == 4)
+check("on www Cloudflare may add to a page, the headline must be there",
+      P.fault({"status": 200, "body": b"<title>A</title> added"}, b"<title>A</title>", False) == "" and P.fault({"status": 200, "body": b"<title>B</title>"}, b"<title>A</title>", False) and P.fault({"status": 200, "body": b"<title>A</title> added"}, b"<title>A</title>", True))
+
+print("verify")
+P.ask = fake_ask
+check("put right for the next part", go("--go", "--again") == 0)
+new_edition("g", "2027-01-02T04:30:00")
+was = P.read(P.SHOWN / "data/host.json")["edition"]
+check("as this morning: uploaded, a false alarm, the kept copy is the edition before", again(late(99)) == 2 and P.read(P.SHOWN / "data/host.json")["edition"] == was)
+s0 = P.STATE.read_text()
+odd(late(99))
+check("verify while the fault is there: nothing is changed", go("verify") == 2 and not W and not runs and P.STATE.read_text() == s0 and P.read(P.SHOWN / "data/host.json")["edition"] == was)
+odd(lambda b, p, n: (200, b"x") if p == "/story/7000" and b == P.URL else None)
+check("verify with a story on hold readable: nothing is changed", go("verify") == 2 and P.STATE.read_text() == s0)
+P.ask = fake_ask
+check("verify when all is good: record and copies right, nothing sent", go("verify") == 0 and not W and not runs and P.read(P.STATE)["stage"] == "shown" and P.read(P.STATE)["wrong"] == []
+      and P.read(P.SHOWN / "data/host.json")["edition"] == "g" * 40 and P.read(P.BEFORE / "data/host.json")["edition"] == was)
+check("after that the same edition is not sent again", go("--go") == 0 and not W)
+m = P.read(P.OUT / "data/host.json")
+(P.OUT / "data/host.json").unlink(), (P.OUT / "data/host.json").write_text(json.dumps(dict(m, made="other")))
+shutil.rmtree(P.SHOWN)
+check("verify of an edition that is not kept here: refused", go("verify") == 1)
+(P.OUT / "data/host.json").write_text(json.dumps(m)), P.keep(P.OUT, "g" * 40)
+P.remember(stage="uploading", edition="a" * 40, made="x", address="ffff0000")
+check("an upload cut off at the very end, but on show: verify completes the record", go("verify") == 0 and P.read(P.STATE)["edition"] == "g" * 40 and not P.read(P.STATE)["address"])
+new_edition("h", "2027-01-02T04:40:00")
+check("a bad upload after it", again(late(99)) == 2)
+P.ask = fake_ask
+check("back then shows the last good one, not the one before that", go("back") == 0 and P.shown()["edition"] == "g" * 40)
+check("and the next update goes on", go("--go") == 0 and P.shown()["edition"] == "h" * 40)
+
+print("a program that does not end")
+import time as clock         # noqa: E402
+t0 = clock.monotonic()
+child = "import subprocess,sys,time; subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']); time.sleep(60)"
+r = real_bounded([sys.executable, "-c", child], tmp, dict(os.environ), 3)
+check("it and what it started are ended, and the time limit holds", r[0] == -1 and clock.monotonic() - t0 < 20)
 
 new_edition("e", "2027-01-02T05:00:00", 90)
 check("a tenth of the stories gone: stopped", go("--go") == 1 and not W)
@@ -158,7 +232,7 @@ check("an older edition: stopped", go("--go") == 1 and not W)
 
 print("locks")
 new_edition("e", "2027-01-02T06:00:00")
-(P.PROD / ".pipeline.lock").write_text("live\n%d\n2027-01-02 06:00:00\n" % os.getppid())
+(P.PROD / ".pipeline.lock").write_text("live\n%d\n%s\n" % (os.getppid(), clock.strftime("%Y-%m-%d %H:%M:%S")))
 check("an update at work: stopped", go("--go") == 1 and not W)
 os.environ["PAKSH_LOCK_OWNER"] = str(os.getppid())
 check("started by that very update: goes on", go("--go") == 0 and len(W) == 1)

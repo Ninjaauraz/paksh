@@ -22,6 +22,8 @@ GEMINI_API_KEY you've set, so child runs use the same backend.
 import collections
 import datetime
 import glob
+import importlib.util
+import json
 import os
 import re
 import shutil
@@ -376,6 +378,39 @@ def cycle(deploy, backfill_n):
         runlocked.release()
 
 
+LOOP_LOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".pipeline.lock.loop")
+NEXT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".pipeline.lock.next")
+
+
+def _loop_lock():
+    """A second copy of runlocked's lock: held as long as the loop runs, so that there is only one loop in this folder."""
+    spec = importlib.util.spec_from_file_location("loop_lock", runlocked.__file__)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m.LOCK = Path(LOOP_LOCK)
+    return m
+
+
+def _say_next(text):
+    try:
+        with open(NEXT_FILE, "w", encoding="utf-8") as f:
+            json.dump({"next": text}, f)
+    except OSError:
+        pass
+
+
+def _rest(minutes):
+    """Waits by the clock on the wall. time.sleep alone stands still while the computer sleeps, so the next update came later by
+    just that time. After waking up it gives the network a minute."""
+    due, started = time.time() + minutes * 60, time.monotonic()
+    while time.time() < due and time.monotonic() - started < minutes * 60:
+        time.sleep(max(1, min(60, due - time.time())))
+    late = time.time() - due
+    if late > 120:
+        _log(f"  the computer was asleep; the update is {late/60:.0f} min late.")
+        time.sleep(60)
+
+
 def main():
     args = sys.argv[1:]
     deploy = "--deploy" in args
@@ -427,6 +462,12 @@ def main():
              "Set PAKSH_LLM_BACKEND=pool (Groq/Gemini) for a fast cadence.")
     if deploy and not _git_exe():
         _log("NOTE: --deploy set but git not found; pushes will be skipped.")
+    loop = None
+    if not once:
+        loop = _loop_lock()
+        if not loop.acquire("loop"):
+            _log("NOT STARTED: regular updates already run in another window.")
+            sys.exit(3)
     _log("Ctrl-C to stop.\n")
 
     try:
@@ -442,6 +483,8 @@ def main():
             # retry next cycle" pattern. KeyboardInterrupt/SystemExit are
             # BaseException, not Exception, so they still propagate to the
             # outer handler below untouched - Ctrl-C still stops the loop.
+            if loop:
+                _say_next("")
             try:
                 with timings.cycle(every, deploy, once):
                     cycle(deploy, backfill_n)
@@ -452,9 +495,13 @@ def main():
             if once:
                 break
             _log(f"  sleeping {every} min ...")
-            time.sleep(every * 60)
+            _say_next(time.strftime("%H:%M", time.localtime(time.time() + every * 60)))
+            _rest(every)
     except KeyboardInterrupt:
-        _log("\nstopped.")
+        _log("\nstopped. NOTHING NEW IS PUBLISHED until this is started again.")
+    finally:
+        if loop:
+            loop.release()
 
 
 if __name__ == "__main__":
