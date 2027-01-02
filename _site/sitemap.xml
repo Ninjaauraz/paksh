@@ -139,24 +139,25 @@
   <url><loc>https://paksh.news/sources/Gulf%20News</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/sources/Euronews</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/sources/Irish%20Independent</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
-  <url><loc>https://paksh.news/storyline/sl-34352</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
-  <url><loc>https://paksh.news/storyline/sl-32240</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
-  <url><loc>https://paksh.news/storyline/sl-32682</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
-  <url><loc>https://paksh.news/storyline/sl-31950</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
-  <url><loc>https://paksh.news/storyline/sl-33660</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-33469</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
+  <url><loc>https://paksh.news/storyline/sl-32240</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
+  <url><loc>https://paksh.news/storyline/sl-32223</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
+  <url><loc>https://paksh.news/storyline/sl-32682</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
+  <url><loc>https://paksh.news/storyline/sl-33660</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-32339</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-33983</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-31403</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-31388</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-33753</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-32723</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
+  <url><loc>https://paksh.news/storyline/sl-34002</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-31956</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-31927</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-33311</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-31811</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-31843</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-32136</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
+  <url><loc>https://paksh.news/storyline/sl-33723</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-32695</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-33112</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/storyline/sl-32530</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
@@ -233,42 +234,191 @@
   <url><loc>https://paksh.news/section/science-space</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/section/sports</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://paksh.news/section/culture-entertainment</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
+  <url><loc>https://paksh.news/story/34512</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34511</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34510</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34509</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34508</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34507</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34506</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34505</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34504</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34503</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34502</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34501</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34500</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34499</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34498</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34497</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34496</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34495</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34494</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34493</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34492</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34491</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34490</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34489</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34487</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34486</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34485</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34484</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34483</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34482</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34481</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34480</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34479</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34478</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34477</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34476</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34475</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34474</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34473</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34472</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34471</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34470</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34469</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34468</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34467</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34466</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34465</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34464</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34463</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34462</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34461</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34460</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34459</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34458</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34457</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34456</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33966</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34448</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34206</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34213</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34412</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33423</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34121</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34254</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34428</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34408</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33941</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34423</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34343</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34442</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34242</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33987</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34197</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34356</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34208</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33661</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34160</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34370</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34245</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34317</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34401</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34127</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34076</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34318</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33858</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34407</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34406</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34324</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34315</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34259</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34347</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34095</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34107</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34163</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34090</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34099</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33848</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34399</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34378</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34284</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34373</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33940</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34181</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34443</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34310</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33566</loc><lastmod>2027-01-02</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34176</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34162</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34455</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34454</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34453</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34451</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34450</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34449</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34447</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34446</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34445</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34444</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34441</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34439</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34437</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34436</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34434</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34433</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34432</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34431</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34430</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34429</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34427</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34426</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34425</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34424</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34422</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34421</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34420</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34419</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34418</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34417</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34416</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34415</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34414</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34411</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34400</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34157</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34394</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34272</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34178</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34079</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34348</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33939</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34280</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34161</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34183</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34010</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34263</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33909</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34379</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34380</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34328</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34337</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33995</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34377</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33665</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34386</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34398</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34393</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34381</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34125</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/33910</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34388</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34046</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://paksh.news/story/34177</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34405</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34404</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34403</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34402</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34401</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34400</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34399</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34398</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34397</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34396</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34395</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34394</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34393</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34392</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34391</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34390</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34389</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34388</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34387</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34386</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34385</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34384</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34383</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34382</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34381</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34380</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34379</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34378</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34377</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34374</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34373</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34372</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34371</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34370</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34369</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34368</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34367</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
@@ -279,114 +429,61 @@
   <url><loc>https://paksh.news/story/34362</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34361</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34360</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34359</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34358</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34357</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34356</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34355</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34354</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34353</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34352</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34351</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34350</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34349</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34348</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34347</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34346</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34345</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34344</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34343</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34342</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34160</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34225</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34281</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33987</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34333</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33631</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34329</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34328</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34254</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34186</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34121</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34140</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33973</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33941</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34300</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33423</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33758</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33756</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34163</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33661</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34084</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34287</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34095</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34340</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34277</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33566</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34110</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34107</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34122</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34204</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33523</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34341</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34286</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34259</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34261</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34092</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34199</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/31682</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34003</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34129</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34058</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33910</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34025</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34246</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34130</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34326</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34318</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34335</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34319</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34127</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34206</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34291</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34257</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33939</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34294</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34317</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34008</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34080</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34240</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34276</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34157</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34169</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34125</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34255</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34177</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34079</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34176</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34314</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34162</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34338</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34337</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34336</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34334</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34332</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34330</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34327</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34325</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34324</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34323</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34322</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34321</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34320</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34315</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34308</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34307</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34306</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34305</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34304</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34303</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34302</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34301</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34299</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34298</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
@@ -394,19 +491,15 @@
   <url><loc>https://paksh.news/story/34296</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34295</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34293</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34292</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34290</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34289</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34288</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34285</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34284</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34283</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34282</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34280</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34278</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34275</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34274</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34272</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34271</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34270</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34269</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
@@ -415,52 +508,32 @@
   <url><loc>https://paksh.news/story/34266</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34265</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34264</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34263</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34258</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33995</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33975</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34094</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34238</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33757</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34071</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34010</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34203</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34118</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34099</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33706</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34213</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34217</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33652</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33665</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34076</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34207</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34181</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33965</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34205</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34232</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34046</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34056</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33405</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33848</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34085</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34208</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34032</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33909</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33966</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33940</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34230</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34111</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34178</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33816</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34250</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34242</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34040</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34166</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34161</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34252</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34249</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34247</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34245</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34243</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34241</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34239</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
@@ -484,7 +557,6 @@
   <url><loc>https://paksh.news/story/34201</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34200</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34198</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34197</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34195</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34194</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34193</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
@@ -495,15 +567,12 @@
   <url><loc>https://paksh.news/story/34188</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34187</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34184</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34183</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34179</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34175</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34174</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34173</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34171</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34170</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34167</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/33858</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34150</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34103</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33979</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
@@ -515,8 +584,6 @@
   <url><loc>https://paksh.news/story/33952</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33793</loc><lastmod>2026-12-31</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34063</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34026</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://paksh.news/story/34090</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33549</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/34047</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://paksh.news/story/33945</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
